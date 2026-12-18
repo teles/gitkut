@@ -39,6 +39,7 @@ const props = withDefaults(
 );
 
 defineEmits<{
+  login: [];
   refresh: [];
   logout: [];
 }>();
@@ -59,6 +60,7 @@ const profilePath = computed(() => `/${props.profile?.slug ?? props.user.usernam
       :authenticated="authenticated"
       :loading="loading"
       :username="user.username"
+      @login="$emit('login')"
       @refresh="$emit('refresh')"
       @logout="$emit('logout')"
     />

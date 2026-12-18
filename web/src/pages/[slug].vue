@@ -114,6 +114,7 @@ useHead(() => {
     :communities="gitkutCommunitiesFixture"
     :badges="gitkutBadgesFixture"
     :loading="loading"
+    @login="loginWithGitHub"
   />
 
   <div v-else class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
