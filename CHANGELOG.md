@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0
+
+Released on 2026-12-18.
+
+### Features
+
+- **web**: ask the API for fresh GitHub data on Refresh ([37bc2d6](https://github.com/teles/gitkut/commit/37bc2d6b24603661d1bc43c046bde5e3b27b068c))
+- **api**: replace the GitHub token cookie with server-side sessions ([8754ba3](https://github.com/teles/gitkut/commit/8754ba309bb86d513d4c3f5a4133e6931e2d5151))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.3.3...v0.4.0)
+
 ## v0.3.3
 
 Released on 2026-12-18.
