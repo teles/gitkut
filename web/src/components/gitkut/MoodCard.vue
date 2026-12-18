@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Sparkles } from "lucide-vue-next";
+import { useGitkutI18n } from "../../i18n";
 import RetroCard from "../retro/RetroCard.vue";
 
 withDefaults(
@@ -12,10 +13,12 @@ withDefaults(
     currentlyHackingOn: "gitkut",
   },
 );
+
+const { t } = useGitkutI18n();
 </script>
 
 <template>
-  <RetroCard title="Mood" eyebrow="status">
+  <RetroCard :title="t('mood.title')" :eyebrow="t('mood.eyebrow')">
     <template #icon>
       <Sparkles class="h-5 w-5 text-gitkut-primary" />
     </template>
@@ -27,7 +30,7 @@ withDefaults(
         <p
           class="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-gitkut-muted"
         >
-          Gitkut mood
+          {{ t("mood.label") }}
         </p>
         <p class="mt-1 text-lg font-bold text-gitkut-primary">{{ mood }}</p>
       </div>
@@ -37,7 +40,7 @@ withDefaults(
         <p
           class="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-gitkut-muted"
         >
-          Currently hacking on
+          {{ t("mood.hackingOn") }}
         </p>
         <p class="mt-1 font-mono text-sm font-bold text-gitkut-ink">
           {{ currentlyHackingOn }}

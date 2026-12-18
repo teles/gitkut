@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Clock3, GitFork, Star } from "lucide-vue-next";
+import { useGitkutI18n } from "../../i18n";
 import type { GitkutRepo } from "../../types/gitkut";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import RetroBadge from "../retro/RetroBadge.vue";
@@ -7,6 +8,8 @@ import RetroBadge from "../retro/RetroBadge.vue";
 defineProps<{
   repo: GitkutRepo;
 }>();
+
+const { t, locale } = useGitkutI18n();
 </script>
 
 <template>
@@ -29,21 +32,21 @@ defineProps<{
     </header>
 
     <p class="mt-2 line-clamp-3 flex-1 text-sm leading-5 text-gitkut-muted">
-      {{ repo.description || "No description yet. Mystery repo energy." }}
+      {{ repo.description || t("repos.noDescription") }}
     </p>
 
     <footer class="mt-3 flex flex-wrap items-center gap-2">
       <RetroBadge v-if="repo.language" tone="blue">
         {{ repo.language }}
       </RetroBadge>
-      <RetroBadge v-if="repo.isFork" tone="gray">Fork</RetroBadge>
+      <RetroBadge v-if="repo.isFork" tone="gray">{{ t("repos.fork") }}</RetroBadge>
       <span class="inline-flex items-center gap-1 text-[11px] text-gitkut-muted">
         <GitFork class="h-3.5 w-3.5" />
         {{ repo.forks }}
       </span>
       <span class="inline-flex items-center gap-1 text-[11px] text-gitkut-muted">
         <Clock3 class="h-3.5 w-3.5" />
-        {{ formatGitkutDate(repo.updatedAt) }}
+        {{ formatGitkutDate(repo.updatedAt, locale) }}
       </span>
     </footer>
   </article>

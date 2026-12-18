@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Trophy } from "lucide-vue-next";
+import { useGitkutI18n } from "../../i18n";
 import type { GitkutBadge } from "../../types/gitkut";
 import RetroBadge from "../retro/RetroBadge.vue";
 import RetroCard from "../retro/RetroCard.vue";
@@ -7,10 +8,12 @@ import RetroCard from "../retro/RetroCard.vue";
 defineProps<{
   badges: GitkutBadge[];
 }>();
+
+const { t } = useGitkutI18n();
 </script>
 
 <template>
-  <RetroCard title="Trophy Case" eyebrow="git trophies">
+  <RetroCard :title="t('trophies.title')" :eyebrow="t('trophies.eyebrow')">
     <template #icon>
       <Trophy class="h-5 w-5 text-gitkut-primary" />
     </template>
@@ -30,7 +33,7 @@ defineProps<{
       v-else
       class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
     >
-      No trophies yet.
+      {{ t("trophies.empty") }}
     </p>
   </RetroCard>
 </template>

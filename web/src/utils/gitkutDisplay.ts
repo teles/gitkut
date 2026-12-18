@@ -1,7 +1,7 @@
 import type { GitkutRepo, GitkutUser } from "../types/gitkut";
 
-export function formatCompactNumber(value: number): string {
-  return new Intl.NumberFormat("en", {
+export function formatCompactNumber(value: number, locale = "en"): string {
+  return new Intl.NumberFormat(locale, {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(value);
@@ -10,12 +10,29 @@ export function formatCompactNumber(value: number): string {
 // Pinned to UTC so the server render and the visitor's browser print the same
 // day; a local time zone would make them disagree around midnight and break
 // hydration.
-export function formatGitkutDate(value: string): string {
-  return new Intl.DateTimeFormat("en", {
+export function formatGitkutDate(value: string, locale = "en"): string {
+  return new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+// Day and time on the reader's own clock. Only for the browser, after
+// hydration: the server does not know the reader's time zone.
+export function formatGitkutDateTime(
+  value: string,
+  locale = "en",
+  timeZone?: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
   }).format(new Date(value));
 }
 
