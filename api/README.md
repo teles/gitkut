@@ -164,6 +164,9 @@ The first migration creates the social data model for Gitkut:
 - `badges` and `user_badges`: trophy catalog and awards.
 - `profile_views_daily`: daily aggregated profile views.
 
+The second migration adds `sessions`: one row per signed-in browser, holding
+the SHA-256 hash of the session id, the user and the expiry date.
+
 Apply migrations locally:
 
 ```bash
@@ -176,8 +179,34 @@ Apply migrations to Cloudflare:
 pnpm db:migrations:apply:remote
 ```
 
-When OAuth succeeds, the callback syncs the GitHub user into `users` and
-creates a default row in `profiles` if one does not exist yet.
+Deploying the Worker does not apply migrations. When a release adds one, apply
+it to Cloudflare before the Worker that needs it goes live.
+
+When OAuth succeeds, the callback syncs the GitHub user into `users`, creates a
+default row in `profiles` if one does not exist yet, and starts a row in
+`sessions`.
+
+## Sessions
+
+- The callback uses the GitHub access token once, to learn who signed in, and
+  then drops it. The token is not stored and never reaches the browser.
+- The browser gets the `gitkut_session` cookie: a random id, `httpOnly`, valid
+  for 30 days. D1 keeps only the hash of that id, so a copy of the database
+  cannot be replayed as a session.
+- `/api/me`, `/api/profile` and `/api/repos` resolve the cookie in D1. A GitHub
+  token is not accepted in its place.
+- `POST /auth/logout` deletes the session row, which ends it on the server.
+- Requests that change data (anything but `GET`, `HEAD` and `OPTIONS`) must
+  carry an `Origin` header from the allowlist, or they are refused with 403.
+  With `curl`, add `-H "Origin: http://localhost:5173"`.
+
+## GitHub data
+
+The GitHub fields of a user and their recent public repositories are copies:
+the user in `users`, the repositories in the Workers cache. Both are renewed
+when they are more than 10 minutes old, using the OAuth app's own credentials
+instead of a user token. `?refresh=1` on `/api/me` and `/api/repos` lowers that
+to one minute; the dashboard's Refresh button sends it.
 
 Authenticated D1 profile endpoint:
 
@@ -240,9 +269,11 @@ COOKIE_SAME_SITE=Lax
 
 - `GITHUB_CLIENT_SECRET` stays in the Worker.
 - The frontend never receives the GitHub client secret.
-- The access token is stored in an `httpOnly` cookie.
-- Tokens are not stored in `localStorage`.
+- The GitHub access token is used once during sign-in and is not stored, sent
+  to the browser or logged.
+- The session id lives in an `httpOnly` cookie, never in `localStorage`, and
+  only its hash is stored in D1.
 - The OAuth scope is `read:user`; private repository access is not requested.
-- Access tokens are not logged.
+- State-changing requests are refused unless their `Origin` is in the allowlist.
 - CORS uses an explicit origin allowlist and keeps credentials enabled only for
   the configured frontend origins.

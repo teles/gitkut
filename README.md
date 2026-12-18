@@ -190,6 +190,9 @@ pnpm db:migrations:local
 pnpm db:migrations:remote
 ```
 
+O deploy nao aplica migrations. Quando uma versao traz uma migration nova,
+rode `pnpm db:migrations:remote` antes de publicar o Worker.
+
 Deploy futuro:
 
 ```bash
@@ -284,11 +287,15 @@ rota `web/src/pages/[slug].vue`, sem fallback de SPA em `_redirects`.
 
 - `GET /health`: retorna `{ "ok": true }`.
 - `GET /auth/github`: redireciona para o login do GitHub.
-- `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, salva o token em cookie `httpOnly` e volta para o front.
-- `POST /auth/logout`: remove o cookie local de autenticacao.
-- `GET /api/me`: retorna dados basicos do usuario autenticado.
+- `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
+- `POST /auth/logout`: apaga a sessao no D1 e remove o cookie. Exige o header `Origin` de uma origem autorizada.
+- `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1.
 - `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado.
 - `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 e repos publicos recentes do GitHub.
-- `GET /api/repos`: retorna repositorios publicos recentes do usuario autenticado.
+- `GET /api/repos`: retorna repositorios publicos recentes do usuario autenticado, pelo mesmo cache do perfil publico.
+
+Os dados do GitHub (usuario e repositorios) sao uma copia renovada a cada 10
+minutos. `GET /api/me?refresh=1` e `GET /api/repos?refresh=1`, usados pelo botao
+Refresh do dashboard, forcam a releitura, no maximo uma vez por minuto.
 
 O `GITHUB_CLIENT_SECRET` fica somente no backend. O frontend nunca recebe nem envia esse valor.

@@ -100,32 +100,41 @@ export async function fetchGitHubUser(token: string): Promise<GitHubUser> {
   return response.json() as Promise<GitHubUser>;
 }
 
-export async function fetchRecentPublicRepos(token: string): Promise<GitHubRepo[]> {
-  const params = new URLSearchParams({
-    visibility: "public",
-    sort: "updated",
-    direction: "desc",
-    per_page: "12",
-  });
-
-  const response = await fetch(`https://api.github.com/user/repos?${params}`, {
-    headers: {
-      ...GITHUB_API_HEADERS,
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!response.ok) {
-    throw new GitHubRequestError("GitHub repos request", response);
-  }
-
-  return response.json() as Promise<GitHubRepo[]>;
-}
-
 // Anonymous GitHub calls share 60 requests/hour per egress IP, and a Worker
 // shares its egress IPs with every other Cloudflare customer, so that quota is
 // usually already spent. Authenticating as the OAuth app gives the app its own
 // 5,000 requests/hour, whatever IP the request leaves from.
+function publicApiHeaders(credentials?: GitHubAppCredentials): Record<string, string> {
+  const headers: Record<string, string> = { ...GITHUB_API_HEADERS };
+
+  if (credentials?.clientId && credentials.clientSecret) {
+    headers.Authorization = `Basic ${btoa(
+      `${credentials.clientId}:${credentials.clientSecret}`,
+    )}`;
+  }
+
+  return headers;
+}
+
+/**
+ * Reads the public data of a GitHub account by its numeric id, which stays the
+ * same when the account is renamed. It needs no token from that user.
+ */
+export async function fetchGitHubUserById(
+  githubId: number,
+  credentials?: GitHubAppCredentials,
+): Promise<GitHubUser> {
+  const response = await fetch(`https://api.github.com/user/${githubId}`, {
+    headers: publicApiHeaders(credentials),
+  });
+
+  if (!response.ok) {
+    throw new GitHubRequestError("GitHub user by id request", response);
+  }
+
+  return response.json() as Promise<GitHubUser>;
+}
+
 export async function fetchPublicReposByUsername(
   username: string,
   credentials?: GitHubAppCredentials,
@@ -136,18 +145,10 @@ export async function fetchPublicReposByUsername(
     per_page: "12",
   });
 
-  const headers: Record<string, string> = { ...GITHUB_API_HEADERS };
-
-  if (credentials?.clientId && credentials.clientSecret) {
-    headers.Authorization = `Basic ${btoa(
-      `${credentials.clientId}:${credentials.clientSecret}`,
-    )}`;
-  }
-
   const response = await fetch(
     `https://api.github.com/users/${encodeURIComponent(username)}/repos?${params}`,
     {
-      headers,
+      headers: publicApiHeaders(credentials),
     },
   );
 

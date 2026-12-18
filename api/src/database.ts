@@ -1,4 +1,5 @@
 import type { GitHubUser } from "./github.js";
+import { hashSessionId } from "./sessions.js";
 import { profileSlugFromGitHubUsername } from "./slugs.js";
 
 export type GitkutProfileRecord = {
@@ -26,6 +27,8 @@ export type GitkutProfileRecord = {
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;
+  /** When the GitHub fields of this user were last copied from GitHub. */
+  githubSyncedAt: string;
 };
 
 type GitkutProfileRow = {
@@ -53,17 +56,53 @@ type GitkutProfileRow = {
   profile_created_at: string;
   profile_updated_at: string;
   last_login_at: string | null;
+  github_synced_at: string;
 };
 
+const PROFILE_COLUMNS = `
+  users.id AS user_id,
+  users.github_id,
+  users.username,
+  users.name,
+  users.avatar_url,
+  users.github_url,
+  users.bio AS github_bio,
+  users.company,
+  users.blog,
+  users.location,
+  users.public_repos,
+  users.followers,
+  users.following,
+  users.github_created_at,
+  users.updated_at AS github_synced_at,
+  users.last_login_at,
+  profiles.slug,
+  profiles.display_name,
+  profiles.gitkut_bio,
+  profiles.mood,
+  profiles.currently_hacking_on,
+  profiles.theme,
+  profiles.is_public,
+  profiles.created_at AS profile_created_at,
+  profiles.updated_at AS profile_updated_at
+`;
+
+/**
+ * Copies the GitHub fields of a user into D1 and creates the Gitkut profile on
+ * the first visit. `login: true` also records the sign-in time; a background
+ * refresh of the same data must not.
+ */
 export async function syncGitHubUserWithD1(
   db: D1Database | undefined,
   user: GitHubUser,
+  options: { login: boolean },
 ): Promise<void> {
   if (!db) {
     return;
   }
 
   const now = new Date().toISOString();
+  const lastLoginAt = options.login ? now : null;
   const userId = getGitkutUserId(user.id);
   const slug = profileSlugFromGitHubUsername(user.login);
 
@@ -90,7 +129,7 @@ export async function syncGitHubUserWithD1(
           updated_at,
           last_login_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15, ?15)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15, ?16)
         ON CONFLICT(github_id) DO UPDATE SET
           username = excluded.username,
           name = excluded.name,
@@ -105,7 +144,7 @@ export async function syncGitHubUserWithD1(
           following = excluded.following,
           github_created_at = excluded.github_created_at,
           updated_at = excluded.updated_at,
-          last_login_at = excluded.last_login_at
+          last_login_at = COALESCE(excluded.last_login_at, users.last_login_at)
       `,
       )
       .bind(
@@ -124,6 +163,7 @@ export async function syncGitHubUserWithD1(
         user.following,
         user.created_at,
         now,
+        lastLoginAt,
       ),
     db
       .prepare(
@@ -158,39 +198,43 @@ export async function findGitkutProfileByGitHubId(
   const row = await db
     .prepare(
       `
-      SELECT
-        users.id AS user_id,
-        users.github_id,
-        users.username,
-        users.name,
-        users.avatar_url,
-        users.github_url,
-        users.bio AS github_bio,
-        users.company,
-        users.blog,
-        users.location,
-        users.public_repos,
-        users.followers,
-        users.following,
-        users.github_created_at,
-        users.created_at,
-        users.updated_at,
-        users.last_login_at,
-        profiles.slug,
-        profiles.display_name,
-        profiles.gitkut_bio,
-        profiles.mood,
-        profiles.currently_hacking_on,
-        profiles.theme,
-        profiles.is_public,
-        profiles.created_at AS profile_created_at,
-        profiles.updated_at AS profile_updated_at
+      SELECT ${PROFILE_COLUMNS}
       FROM users
       INNER JOIN profiles ON profiles.user_id = users.id
       WHERE users.github_id = ?1
     `,
     )
     .bind(githubId)
+    .first<GitkutProfileRow>();
+
+  return row ? mapProfileRow(row) : null;
+}
+
+/**
+ * Resolves the session id a browser presented to the profile of its user, or
+ * to null when the session does not exist or has expired.
+ */
+export async function findGitkutProfileBySessionId(
+  db: D1Database | undefined,
+  sessionId: string,
+  now: Date = new Date(),
+): Promise<GitkutProfileRecord | null> {
+  if (!db) {
+    return null;
+  }
+
+  const row = await db
+    .prepare(
+      `
+      SELECT ${PROFILE_COLUMNS}
+      FROM sessions
+      INNER JOIN users ON users.id = sessions.user_id
+      INNER JOIN profiles ON profiles.user_id = users.id
+      WHERE sessions.id_hash = ?1
+        AND sessions.expires_at > ?2
+    `,
+    )
+    .bind(await hashSessionId(sessionId), now.toISOString())
     .first<GitkutProfileRow>();
 
   return row ? mapProfileRow(row) : null;
@@ -207,31 +251,7 @@ export async function findPublicGitkutProfileBySlug(
   const row = await db
     .prepare(
       `
-      SELECT
-        users.id AS user_id,
-        users.github_id,
-        users.username,
-        users.name,
-        users.avatar_url,
-        users.github_url,
-        users.bio AS github_bio,
-        users.company,
-        users.blog,
-        users.location,
-        users.public_repos,
-        users.followers,
-        users.following,
-        users.github_created_at,
-        users.last_login_at,
-        profiles.slug,
-        profiles.display_name,
-        profiles.gitkut_bio,
-        profiles.mood,
-        profiles.currently_hacking_on,
-        profiles.theme,
-        profiles.is_public,
-        profiles.created_at AS profile_created_at,
-        profiles.updated_at AS profile_updated_at
+      SELECT ${PROFILE_COLUMNS}
       FROM profiles
       INNER JOIN users ON users.id = profiles.user_id
       WHERE profiles.slug = ?1
@@ -244,7 +264,7 @@ export async function findPublicGitkutProfileBySlug(
   return row ? mapProfileRow(row) : null;
 }
 
-function getGitkutUserId(githubId: number): string {
+export function getGitkutUserId(githubId: number): string {
   return `github:${githubId}`;
 }
 
@@ -274,5 +294,6 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     createdAt: row.profile_created_at,
     updatedAt: row.profile_updated_at,
     lastLoginAt: row.last_login_at,
+    githubSyncedAt: row.github_synced_at,
   };
 }

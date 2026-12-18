@@ -5,7 +5,7 @@ import {
   type GitHubRepo,
 } from "./github.js";
 
-const FRESH_FOR_MS = 10 * 60 * 1000;
+export const GITHUB_DATA_FRESH_FOR_MS = 10 * 60 * 1000;
 const KEEP_FOR_SECONDS = 24 * 60 * 60;
 
 export type RepoCacheStore = {
@@ -38,16 +38,19 @@ export async function loadPublicRepos(options: {
   cacheOrigin: string;
   credentials?: GitHubAppCredentials;
   cache?: RepoCacheStore | null;
+  /** How old a cached copy may be before GitHub is asked again. */
+  freshForMs?: number;
   now?: number;
 }): Promise<PublicReposResult> {
   const now = options.now ?? Date.now();
+  const freshForMs = options.freshForMs ?? GITHUB_DATA_FRESH_FOR_MS;
   const cache = options.cache ?? null;
   const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v1/${encodeURIComponent(
     options.username.toLowerCase(),
   )}`;
   const cached = cache ? await readCachedRepos(cache, cacheKey) : null;
 
-  if (cached && now - cached.fetchedAt < FRESH_FOR_MS) {
+  if (cached && now - cached.fetchedAt < freshForMs) {
     return { repos: cached.repos, source: "cache" };
   }
 
