@@ -23,6 +23,18 @@ import {
   loadPublicRepos,
   type RepoCacheStore,
 } from "./publicRepos.js";
+import {
+  countNewScraps,
+  createScrap,
+  deleteScrap,
+  listScraps,
+  markScrapsSeen,
+  normalizeScrapMessage,
+  SCRAP_MAX_LENGTH,
+  scrapCooldownSeconds,
+  SCRAPS_MAX_PAGE_SIZE,
+  SCRAPS_PAGE_SIZE,
+} from "./scraps.js";
 import { createSession, deleteSession, SESSION_MAX_AGE_SECONDS } from "./sessions.js";
 import { isReservedProfileSlug, normalizeProfileSlug } from "./slugs.js";
 
@@ -56,7 +68,16 @@ const STRICT_TRANSPORT_SECURITY = "max-age=31536000";
 // subresources or be framed.
 const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
 // Responses that depend on the visitor's session must never be stored.
-const PRIVATE_ROUTES = ["/auth/*", "/api/me", "/api/profile", "/api/repos"];
+const PRIVATE_ROUTES = [
+  "/auth/*",
+  "/api/me",
+  "/api/profile",
+  "/api/repos",
+  "/api/scraps/*",
+  "/api/scrapbook/*",
+];
+// A scrap is at most 500 characters; nothing the API accepts needs more.
+const MAX_JSON_BODY_LENGTH = 8000;
 
 export function createApp(config: GitkutConfig, dependencies: AppDependencies = {}) {
   const app = new Hono<AppEnv>();
@@ -117,7 +138,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       },
       credentials: true,
       allowHeaders: ["Content-Type", "Authorization"],
-      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
       maxAge: 600,
     }),
   );
@@ -157,7 +178,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/me",
         "/api/profile",
         "/api/profiles/:slug",
+        "/api/profiles/:slug/scraps",
         "/api/repos",
+        "/api/scraps/:id",
+        "/api/scrapbook/seen",
       ],
     });
   });
@@ -292,6 +316,11 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     const profile = await withFreshGitHubData(c, session);
+    const newScraps = await countNewScraps(
+      database(c),
+      profile.userId,
+      profile.scrapsSeenAt,
+    );
 
     return c.json({
       id: profile.githubId,
@@ -304,6 +333,9 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       following: profile.following,
       publicRepos: profile.publicRepos,
       githubCreatedAt: profile.githubCreatedAt,
+      slug: profile.slug,
+      newScraps,
+      scrapsSeenAt: profile.scrapsSeenAt,
     });
   });
 
@@ -318,20 +350,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   });
 
   app.get("/api/profiles/:slug", async (c) => {
-    const slug = normalizeProfileSlug(c.req.param("slug"));
+    const profile = await findPublicProfile(c);
 
-    if (!slug || isReservedProfileSlug(slug)) {
-      return c.json({ error: "Public profile was not found." }, 404);
-    }
-
-    if (!c.env.DB) {
-      return c.json({ error: "D1 database is not configured." }, 500);
-    }
-
-    const profile = await findPublicGitkutProfileBySlug(c.env.DB, slug);
-
-    if (!profile) {
-      return c.json({ error: "Public profile was not found." }, 404);
+    if (profile instanceof Response) {
+      return profile;
     }
 
     const repos = await loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS);
@@ -375,6 +397,134 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     return c.json(repos.map(serializeRepo));
   });
+
+  // A scrapbook is as public as the profile it belongs to: anyone can read
+  // it, newest scrap first.
+  app.get("/api/profiles/:slug/scraps", async (c) => {
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const page = positiveInteger(c.req.query("page")) ?? 1;
+    const pageSize = Math.min(
+      positiveInteger(c.req.query("limit")) ?? SCRAPS_PAGE_SIZE,
+      SCRAPS_MAX_PAGE_SIZE,
+    );
+    const { scraps, total } = await listScraps(database(c), owner.userId, {
+      page,
+      pageSize,
+    });
+
+    return c.json({ scraps, page, pageSize, total });
+  });
+
+  app.post("/api/profiles/:slug/scraps", async (c) => {
+    const author = await authenticate(c);
+
+    if (author instanceof Response) {
+      return author;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const body = await readJsonBody(c);
+    const message = normalizeScrapMessage(body.message);
+
+    if (!message) {
+      return c.json(
+        {
+          error: `A scrap needs between 1 and ${SCRAP_MAX_LENGTH} characters.`,
+          code: "invalid_message",
+        },
+        400,
+      );
+    }
+
+    const cooldown = await scrapCooldownSeconds(database(c), author.userId);
+
+    if (cooldown > 0) {
+      c.header("Retry-After", String(cooldown));
+
+      return c.json(
+        {
+          error: "You are writing scraps too fast. Try again in a moment.",
+          code: "rate_limited",
+        },
+        429,
+      );
+    }
+
+    const scrap = await createScrap(database(c), {
+      profileUserId: owner.userId,
+      author: {
+        userId: author.userId,
+        username: author.username,
+        name: author.displayName ?? author.name ?? author.username,
+        avatarUrl: author.avatarUrl,
+      },
+      message,
+    });
+
+    return c.json({ scrap }, 201);
+  });
+
+  // The writer of a scrap and the owner of the page it is on can remove it.
+  app.delete("/api/scraps/:id", async (c) => {
+    const actor = await authenticate(c);
+
+    if (actor instanceof Response) {
+      return actor;
+    }
+
+    const deleted = await deleteScrap(database(c), {
+      scrapId: c.req.param("id"),
+      actorUserId: actor.userId,
+    });
+
+    return deleted
+      ? c.json({ ok: true })
+      : c.json({ error: "Scrap was not found." }, 404);
+  });
+
+  // Called when the owner opens their scrapbook: from here on, only scraps
+  // written later count as new.
+  app.post("/api/scrapbook/seen", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const seenAt = await markScrapsSeen(database(c), user.userId);
+
+    return c.json({ ok: true, seenAt });
+  });
+
+  // Resolves the :slug of a route to a profile anyone may see, or to the
+  // response that says there is none.
+  async function findPublicProfile(
+    c: Context<AppEnv>,
+  ): Promise<GitkutProfileRecord | Response> {
+    const slug = normalizeProfileSlug(c.req.param("slug") ?? "");
+
+    if (!slug || isReservedProfileSlug(slug)) {
+      return c.json({ error: "Public profile was not found." }, 404);
+    }
+
+    if (!c.env.DB) {
+      return c.json({ error: "D1 database is not configured." }, 500);
+    }
+
+    const profile = await findPublicGitkutProfileBySlug(c.env.DB, slug);
+
+    return profile ?? c.json({ error: "Public profile was not found." }, 404);
+  }
 
   // Resolves the session cookie to the profile of the signed-in user, or to
   // the 401 to send back. A cookie that matches no live session is expired on
@@ -458,6 +608,43 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   }
 
   return app;
+}
+
+function database(c: Context<AppEnv>): D1Database {
+  if (!c.env.DB) {
+    throw new HTTPException(500, {
+      res: Response.json({ error: "D1 database is not configured." }, { status: 500 }),
+    });
+  }
+
+  return c.env.DB;
+}
+
+/** The JSON object a request carries, or an empty one when it carries none. */
+async function readJsonBody(c: Context<AppEnv>): Promise<Record<string, unknown>> {
+  const text = await c.req.text();
+
+  if (text.length > MAX_JSON_BODY_LENGTH) {
+    return {};
+  }
+
+  try {
+    const body: unknown = JSON.parse(text);
+
+    return typeof body === "object" && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function positiveInteger(value: string | undefined): number | null {
+  if (!value || !/^[1-9]\d{0,5}$/.test(value)) {
+    return null;
+  }
+
+  return Number(value);
 }
 
 // `?refresh=1` is what the dashboard's Refresh button sends.

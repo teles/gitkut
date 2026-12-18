@@ -29,6 +29,8 @@ export type GitkutProfileRecord = {
   lastLoginAt: string | null;
   /** When the GitHub fields of this user were last copied from GitHub. */
   githubSyncedAt: string;
+  /** When the user last opened their scrapbook; null if they never did. */
+  scrapsSeenAt: string | null;
 };
 
 type GitkutProfileRow = {
@@ -57,6 +59,7 @@ type GitkutProfileRow = {
   profile_updated_at: string;
   last_login_at: string | null;
   github_synced_at: string;
+  scraps_seen_at: string | null;
 };
 
 const PROFILE_COLUMNS = `
@@ -83,6 +86,7 @@ const PROFILE_COLUMNS = `
   profiles.currently_hacking_on,
   profiles.theme,
   profiles.is_public,
+  profiles.scraps_seen_at,
   profiles.created_at AS profile_created_at,
   profiles.updated_at AS profile_updated_at
 `;
@@ -295,5 +299,6 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     updatedAt: row.profile_updated_at,
     lastLoginAt: row.last_login_at,
     githubSyncedAt: row.github_synced_at,
+    scrapsSeenAt: row.scraps_seen_at,
   };
 }

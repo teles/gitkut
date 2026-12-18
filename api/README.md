@@ -167,6 +167,9 @@ The first migration creates the social data model for Gitkut:
 The second migration adds `sessions`: one row per signed-in browser, holding
 the SHA-256 hash of the session id, the user and the expiry date.
 
+The third migration adds `profiles.scraps_seen_at`, the moment the owner last
+opened their scrapbook, and an index used by the posting limits.
+
 Apply migrations locally:
 
 ```bash
@@ -232,6 +235,30 @@ repositories from GitHub by username.
 Reserved profile slugs are handled in `src/slugs.ts`. Product routes such as
 `api`, `auth`, `settings`, `profile`, `repos`, `communities`, `privacy`, and
 `terms` are not treated as public usernames.
+
+## Scrapbook
+
+Scraps are the public messages people leave on a profile.
+
+```text
+GET    /api/profiles/:slug/scraps?page=1&limit=10
+POST   /api/profiles/:slug/scraps      { "message": "..." }
+DELETE /api/scraps/:id
+POST   /api/scrapbook/seen
+```
+
+- Reading is open to anyone, like the profile itself. The list is newest first
+  and comes in pages of 10 (`limit` goes up to 20); there is no other ordering.
+- Writing needs a session. The author is always the signed-in user. A message
+  is plain text of 1 to 500 characters; control characters and the invisible
+  characters that reorder text are removed before it is stored.
+- One person can write 5 scraps a minute and 100 a day, counted across every
+  scrapbook. Past that the API answers 429 with `Retry-After`.
+- A scrap can be removed by its author and by the owner of the page it is on.
+  Anyone else gets 404. Removed scraps stay in the table with `deleted_at` set.
+- `GET /api/me` includes `newScraps`: how many scraps other people wrote on the
+  user's page since `scrapsSeenAt`. `POST /api/scrapbook/seen` moves that mark
+  to now; the web app calls it when the owner opens their scrapbook.
 
 ## Production variables
 

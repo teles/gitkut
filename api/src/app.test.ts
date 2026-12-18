@@ -76,6 +76,35 @@ const serializedUser = {
   githubCreatedAt: "2011-05-04T19:38:47Z",
 };
 
+// What /api/me says about someone who has no scraps and never opened their
+// scrapbook.
+const serializedMe = {
+  ...serializedUser,
+  slug: "teles",
+  newScraps: 0,
+  scrapsSeenAt: null,
+};
+
+const octocat: GitHubUser = {
+  ...githubUser,
+  id: 583231,
+  login: "octocat",
+  name: "The Octocat",
+  avatar_url: "https://avatars.githubusercontent.com/u/583231?v=4",
+  html_url: "https://github.com/octocat",
+  bio: null,
+};
+
+const hubot: GitHubUser = {
+  ...githubUser,
+  id: 480938,
+  login: "hubot",
+  name: "Hubot",
+  avatar_url: "https://avatars.githubusercontent.com/u/480938?v=4",
+  html_url: "https://github.com/hubot",
+  bio: null,
+};
+
 const SESSION_ROUTES = ["/api/me", "/api/repos", "/api/profile"];
 
 type FetchInit = {
@@ -330,7 +359,7 @@ describe("GET /auth/github/callback", () => {
     );
 
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual(serializedUser);
+    expect(await me.json()).toEqual(serializedMe);
   });
 
   it("never hands the GitHub token to the browser or stores it", async () => {
@@ -449,7 +478,7 @@ describe("signed-in requests", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(serializedUser);
+    expect(await response.json()).toEqual(serializedMe);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -498,7 +527,7 @@ describe("signed-in requests", () => {
     vi.setSystemTime(NOW + 11 * MINUTE);
     const renewed = await (await request()).json();
 
-    expect(renewed).toEqual({ ...serializedUser, followers: 300, name: "Teles M." });
+    expect(renewed).toEqual({ ...serializedMe, followers: 300, name: "Teles M." });
     expect(requestedUrls(fetchMock)).toEqual(["https://api.github.com/user/762639"]);
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
@@ -544,7 +573,7 @@ describe("signed-in requests", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(serializedUser);
+    expect(await response.json()).toEqual(serializedMe);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(cookiesNamed(response, "gitkut_session")).toHaveLength(0);
   });
@@ -1085,5 +1114,605 @@ describe("response hardening", () => {
     expect(response.headers.get("access-control-allow-origin")).toBe(
       "http://localhost:5173",
     );
+  });
+});
+
+describe("scrapbook", () => {
+  type ScrapBody = {
+    id: string;
+    message: string;
+    createdAt: string;
+    authorUsername: string | null;
+    authorName: string;
+    authorAvatarUrl: string | null;
+    authorSlug: string | null;
+  };
+  type ScrapListBody = {
+    scraps: ScrapBody[];
+    page: number;
+    pageSize: number;
+    total: number;
+  };
+  type App = ReturnType<typeof createProductionApp>["app"];
+
+  let app: App;
+  let env: WorkerBindings;
+  let teles: string;
+  let octo: string;
+
+  beforeEach(async () => {
+    stubGitHub();
+    ({ app, env } = createProductionApp());
+    teles = await signIn(githubUser);
+    octo = await signIn(octocat);
+  });
+
+  function postScrap(
+    options: {
+      slug?: string;
+      session?: string | null;
+      message?: unknown;
+      origin?: string | null;
+      body?: string;
+    } = {},
+  ) {
+    const session = options.session === undefined ? octo : options.session;
+    const origin = options.origin === undefined ? "https://gitkut.com" : options.origin;
+
+    return app.request(
+      `https://api.gitkut.com/api/profiles/${options.slug ?? "teles"}/scraps`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(origin ? { origin } : {}),
+          ...(session ? { cookie: `gitkut_session=${session}` } : {}),
+        },
+        body: options.body ?? JSON.stringify({ message: options.message ?? "Oi!" }),
+      },
+      env,
+    );
+  }
+
+  /** Writes a scrap as octocat on teles's page and returns it. */
+  async function writeScrap(
+    message: string,
+    options: { slug?: string; session?: string } = {},
+  ): Promise<ScrapBody> {
+    const response = await postScrap({ ...options, message });
+
+    expect(response.status).toBe(201);
+
+    return ((await response.json()) as { scrap: ScrapBody }).scrap;
+  }
+
+  async function listScraps(
+    path = "/api/profiles/teles/scraps",
+  ): Promise<ScrapListBody> {
+    const response = await app.request(`https://api.gitkut.com${path}`, {}, env);
+
+    expect(response.status).toBe(200);
+
+    return (await response.json()) as ScrapListBody;
+  }
+
+  function deleteScrap(
+    id: string,
+    options: { session?: string | null; origin?: string } = {},
+  ) {
+    const session = options.session === undefined ? teles : options.session;
+
+    return app.request(
+      `https://api.gitkut.com/api/scraps/${id}`,
+      {
+        method: "DELETE",
+        headers: {
+          origin: options.origin ?? "https://gitkut.com",
+          ...(session ? { cookie: `gitkut_session=${session}` } : {}),
+        },
+      },
+      env,
+    );
+  }
+
+  async function me(session: string) {
+    const response = await app.request(
+      "https://api.gitkut.com/api/me",
+      { headers: { cookie: `gitkut_session=${session}` } },
+      env,
+    );
+
+    return (await response.json()) as {
+      newScraps: number;
+      scrapsSeenAt: string | null;
+    };
+  }
+
+  function markSeen(session: string | null = teles, origin = "https://gitkut.com") {
+    return app.request(
+      "https://api.gitkut.com/api/scrapbook/seen",
+      {
+        method: "POST",
+        headers: {
+          origin,
+          ...(session ? { cookie: `gitkut_session=${session}` } : {}),
+        },
+      },
+      env,
+    );
+  }
+
+  function scrapRows(): Promise<number> {
+    return database.db
+      .prepare("SELECT COUNT(*) AS total FROM scraps")
+      .first<{ total: number }>()
+      .then((row) => row?.total ?? 0);
+  }
+
+  describe("reading", () => {
+    it("starts empty", async () => {
+      expect(await listScraps()).toEqual({
+        scraps: [],
+        page: 1,
+        pageSize: 10,
+        total: 0,
+      });
+    });
+
+    it("lists the newest scrap first, with who wrote it", async () => {
+      await writeScrap("first");
+      vi.setSystemTime(NOW + MINUTE);
+      await writeScrap("second");
+
+      const body = await listScraps();
+
+      expect(body.total).toBe(2);
+      expect(body.scraps.map((scrap) => scrap.message)).toEqual(["second", "first"]);
+      expect(body.scraps[0]).toEqual({
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        message: "second",
+        createdAt: new Date(NOW + MINUTE).toISOString(),
+        authorUsername: "octocat",
+        authorName: "The Octocat",
+        authorAvatarUrl: octocat.avatar_url,
+        authorSlug: "octocat",
+      });
+    });
+
+    it("can be read by anyone, signed in or not", async () => {
+      await writeScrap("public");
+
+      const response = await app.request(
+        "https://api.gitkut.com/api/profiles/teles/scraps",
+        { headers: { origin: "https://gitkut.com" } },
+        env,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("access-control-allow-origin")).toBe(
+        "https://gitkut.com",
+      );
+    });
+
+    it("splits the list into pages", async () => {
+      for (let index = 1; index <= 12; index += 1) {
+        // One scrap every 20 seconds stays inside the posting limit.
+        vi.setSystemTime(NOW + index * 20 * 1000);
+        await writeScrap(`scrap ${index}`);
+      }
+
+      const first = await listScraps();
+      const second = await listScraps("/api/profiles/teles/scraps?page=2");
+      const beyond = await listScraps("/api/profiles/teles/scraps?page=9");
+
+      expect(first.total).toBe(12);
+      expect(first.scraps).toHaveLength(10);
+      expect(first.scraps[0]?.message).toBe("scrap 12");
+      expect(second.page).toBe(2);
+      expect(second.scraps.map((scrap) => scrap.message)).toEqual([
+        "scrap 2",
+        "scrap 1",
+      ]);
+      expect(beyond.scraps).toEqual([]);
+      expect(beyond.total).toBe(12);
+    });
+
+    it("accepts a smaller page and caps a larger one", async () => {
+      for (let index = 1; index <= 4; index += 1) {
+        vi.setSystemTime(NOW + index * 20 * 1000);
+        await writeScrap(`scrap ${index}`);
+      }
+
+      const small = await listScraps("/api/profiles/teles/scraps?limit=3");
+      const huge = await listScraps("/api/profiles/teles/scraps?limit=5000");
+
+      expect(small.pageSize).toBe(3);
+      expect(small.scraps).toHaveLength(3);
+      expect(huge.pageSize).toBe(20);
+    });
+
+    it.each(["0", "-1", "abc", "1.5", "1e3"])(
+      "falls back to the first page for page=%s",
+      async (page) => {
+        await writeScrap("only one");
+
+        const body = await listScraps(`/api/profiles/teles/scraps?page=${page}`);
+
+        expect(body.page).toBe(1);
+        expect(body.scraps).toHaveLength(1);
+      },
+    );
+
+    it("returns 404 for a profile that does not exist", async () => {
+      const response = await app.request(
+        "https://api.gitkut.com/api/profiles/nobody/scraps",
+        {},
+        env,
+      );
+
+      expect(response.status).toBe(404);
+    });
+
+    it("shows the author's current name instead of the one stored with the scrap", async () => {
+      await writeScrap("hello");
+      await syncGitHubUserWithD1(
+        database.db,
+        { ...octocat, login: "octocat-renamed" },
+        { login: false },
+      );
+      await database.db
+        .prepare("UPDATE profiles SET display_name = ?1 WHERE user_id = ?2")
+        .bind("Mona", getGitkutUserId(octocat.id))
+        .run();
+
+      const [scrap] = (await listScraps()).scraps;
+
+      expect(scrap?.authorName).toBe("Mona");
+      expect(scrap?.authorUsername).toBe("octocat-renamed");
+    });
+
+    it("keeps a scrap readable after its author's account is gone", async () => {
+      await writeScrap("I was here");
+      await database.db
+        .prepare("DELETE FROM users WHERE id = ?1")
+        .bind(getGitkutUserId(octocat.id))
+        .run();
+
+      const [scrap] = (await listScraps()).scraps;
+
+      expect(scrap).toMatchObject({
+        message: "I was here",
+        authorName: "The Octocat",
+        authorUsername: "octocat",
+        authorSlug: null,
+      });
+    });
+
+    it("does not link to an author whose profile is private", async () => {
+      await writeScrap("shy");
+      await database.db
+        .prepare("UPDATE profiles SET is_public = 0 WHERE user_id = ?1")
+        .bind(getGitkutUserId(octocat.id))
+        .run();
+
+      const [scrap] = (await listScraps()).scraps;
+
+      expect(scrap?.authorSlug).toBeNull();
+      expect(scrap?.authorUsername).toBe("octocat");
+    });
+  });
+
+  describe("writing", () => {
+    it("stores the scrap under the signed-in author", async () => {
+      const response = await postScrap({ message: "Valeu pelo review!" });
+      const body = (await response.json()) as { scrap: ScrapBody };
+
+      expect(response.status).toBe(201);
+      expect(response.headers.get("cache-control")).toBeNull();
+      expect(body.scrap).toMatchObject({
+        message: "Valeu pelo review!",
+        authorUsername: "octocat",
+        authorSlug: "octocat",
+        createdAt: new Date(NOW).toISOString(),
+      });
+      expect((await listScraps()).scraps[0]?.id).toBe(body.scrap.id);
+    });
+
+    it("ignores an author named in the request", async () => {
+      const response = await postScrap({
+        body: JSON.stringify({
+          message: "trust me",
+          authorUsername: "teles",
+          authorName: "Teles",
+          author_user_id: getGitkutUserId(githubUser.id),
+        }),
+      });
+      const { scrap } = (await response.json()) as { scrap: ScrapBody };
+
+      expect(response.status).toBe(201);
+      expect(scrap.authorUsername).toBe("octocat");
+      expect(scrap.authorName).toBe("The Octocat");
+    });
+
+    it("lets people write on their own page", async () => {
+      const scrap = await writeScrap("note to self", { session: teles });
+
+      expect(scrap.authorUsername).toBe("teles");
+    });
+
+    it("tidies the text before storing it", async () => {
+      const scrap = await writeScrap(
+        "  line one  \r\n\r\n\r\n\r\nline\ttwo\u202E\u0000  ",
+      );
+
+      expect(scrap.message).toBe("line one\n\nline two");
+    });
+
+    it("stores markup as plain text", async () => {
+      const message = '<img src=x onerror="alert(1)"> & <b>bold</b>';
+
+      expect((await writeScrap(message)).message).toBe(message);
+    });
+
+    it("requires a session", async () => {
+      const response = await postScrap({ session: null });
+
+      expect(response.status).toBe(401);
+      expect(await scrapRows()).toBe(0);
+    });
+
+    it("does not accept a session that has expired", async () => {
+      vi.setSystemTime(NOW + 31 * DAY);
+
+      const response = await postScrap();
+
+      expect(response.status).toBe(401);
+      expect(await scrapRows()).toBe(0);
+    });
+
+    it.each([
+      ["an empty message", JSON.stringify({ message: "" })],
+      ["only spaces", JSON.stringify({ message: " \n \t " })],
+      ["only invisible characters", JSON.stringify({ message: "\u200B\u2060\uFEFF" })],
+      ["a message that is too long", JSON.stringify({ message: "a".repeat(501) })],
+      ["a message that is not text", JSON.stringify({ message: { $ne: "" } })],
+      ["no message", JSON.stringify({})],
+      ["a list instead of an object", JSON.stringify(["hello"])],
+      ["a body that is not JSON", "message=hello"],
+      [
+        "an oversized body",
+        JSON.stringify({ message: "ok", padding: "x".repeat(9000) }),
+      ],
+    ])("refuses %s", async (_name, body) => {
+      const response = await postScrap({ body });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "invalid_message" });
+      expect(await scrapRows()).toBe(0);
+    });
+
+    it("accepts a message of exactly 500 characters, counting an emoji as one", async () => {
+      const message = `${"a".repeat(499)}🎉`;
+
+      expect((await writeScrap(message)).message).toBe(message);
+    });
+
+    it("returns 404 for a profile that does not exist or is private", async () => {
+      await database.db
+        .prepare("UPDATE profiles SET is_public = 0 WHERE user_id = ?1")
+        .bind(getGitkutUserId(githubUser.id))
+        .run();
+
+      const unknown = await postScrap({ slug: "nobody" });
+      const hidden = await postScrap({ slug: "teles" });
+
+      expect(unknown.status).toBe(404);
+      expect(hidden.status).toBe(404);
+      expect(await scrapRows()).toBe(0);
+    });
+
+    it.each([
+      ["another site", "https://evil.example"],
+      ["no origin at all", null],
+    ])("refuses a request sent from %s", async (_name, origin) => {
+      const response = await postScrap({ origin });
+
+      expect(response.status).toBe(403);
+      expect(await scrapRows()).toBe(0);
+    });
+
+    it("limits how fast one person can write, across every scrapbook", async () => {
+      for (let index = 0; index < 5; index += 1) {
+        await writeScrap(`scrap ${index}`, { slug: index % 2 ? "teles" : "octocat" });
+      }
+
+      const sixth = await postScrap({ message: "one too many" });
+
+      expect(sixth.status).toBe(429);
+      expect(sixth.headers.get("retry-after")).toBe("60");
+      expect(await sixth.json()).toMatchObject({ code: "rate_limited" });
+      expect(await scrapRows()).toBe(5);
+
+      // Other people are not held back by it.
+      expect((await postScrap({ session: teles })).status).toBe(201);
+
+      vi.setSystemTime(NOW + MINUTE + 1000);
+
+      expect((await postScrap({ message: "after the wait" })).status).toBe(201);
+    });
+
+    it("keeps counting scraps that were deleted", async () => {
+      for (let index = 0; index < 5; index += 1) {
+        const scrap = await writeScrap(`scrap ${index}`);
+
+        expect((await deleteScrap(scrap.id, { session: octo })).status).toBe(200);
+      }
+
+      expect((await postScrap()).status).toBe(429);
+    });
+
+    it("limits how many scraps one person can write in a day", async () => {
+      const author = getGitkutUserId(octocat.id);
+      const owner = getGitkutUserId(githubUser.id);
+
+      await database.db.batch(
+        Array.from({ length: 100 }, (_, index) =>
+          database.db
+            .prepare(
+              "INSERT INTO scraps (id, profile_user_id, author_user_id, author_name, message, created_at) VALUES (?1, ?2, ?3, 'The Octocat', 'earlier', ?4)",
+            )
+            .bind(
+              `seed-${index}`,
+              owner,
+              author,
+              new Date(NOW - 2 * 60 * MINUTE - index * 1000).toISOString(),
+            ),
+        ),
+      );
+
+      const blocked = await postScrap();
+
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers.get("retry-after")).toBe("3600");
+
+      vi.setSystemTime(NOW + DAY);
+
+      expect((await postScrap()).status).toBe(201);
+    });
+  });
+
+  describe("deleting", () => {
+    it("lets the owner of the page remove a scrap", async () => {
+      const scrap = await writeScrap("to be removed");
+
+      const response = await deleteScrap(scrap.id, { session: teles });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect((await listScraps()).total).toBe(0);
+      // The row stays, marked as deleted.
+      expect(await scrapRows()).toBe(1);
+    });
+
+    it("lets the author remove their own scrap", async () => {
+      const scrap = await writeScrap("changed my mind");
+
+      expect((await deleteScrap(scrap.id, { session: octo })).status).toBe(200);
+      expect((await listScraps()).total).toBe(0);
+    });
+
+    it("does not let anyone else remove it", async () => {
+      const scrap = await writeScrap("stays");
+      const stranger = await signIn(hubot);
+
+      const response = await deleteScrap(scrap.id, { session: stranger });
+
+      expect(response.status).toBe(404);
+      expect((await listScraps()).total).toBe(1);
+    });
+
+    it("requires a session", async () => {
+      const scrap = await writeScrap("stays");
+
+      expect((await deleteScrap(scrap.id, { session: null })).status).toBe(401);
+      expect((await listScraps()).total).toBe(1);
+    });
+
+    it("refuses a request sent from another site", async () => {
+      const scrap = await writeScrap("stays");
+
+      const response = await deleteScrap(scrap.id, { origin: "https://evil.example" });
+
+      expect(response.status).toBe(403);
+      expect((await listScraps()).total).toBe(1);
+    });
+
+    it("answers 404 for a scrap that is already gone or never existed", async () => {
+      const scrap = await writeScrap("once");
+
+      await deleteScrap(scrap.id);
+
+      expect((await deleteScrap(scrap.id)).status).toBe(404);
+      expect((await deleteScrap("no-such-scrap")).status).toBe(404);
+    });
+
+    it("tells browsers on the web app that DELETE is allowed", async () => {
+      const response = await app.request(
+        "https://api.gitkut.com/api/scraps/some-id",
+        {
+          method: "OPTIONS",
+          headers: {
+            origin: "https://gitkut.com",
+            "access-control-request-method": "DELETE",
+          },
+        },
+        env,
+      );
+
+      expect(response.headers.get("access-control-allow-origin")).toBe(
+        "https://gitkut.com",
+      );
+      expect(response.headers.get("access-control-allow-methods")).toContain("DELETE");
+      expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+    });
+  });
+
+  describe("new scraps", () => {
+    it("counts what other people wrote since the owner last looked", async () => {
+      await writeScrap("one");
+      await writeScrap("two");
+
+      expect(await me(teles)).toMatchObject({ newScraps: 2, scrapsSeenAt: null });
+      // The writer's own counter is untouched.
+      expect((await me(octo)).newScraps).toBe(0);
+    });
+
+    it("does not count what the owner wrote on their own page", async () => {
+      await writeScrap("note to self", { session: teles });
+
+      expect((await me(teles)).newScraps).toBe(0);
+    });
+
+    it("does not count scraps that were removed", async () => {
+      const scrap = await writeScrap("oops");
+
+      await deleteScrap(scrap.id, { session: octo });
+
+      expect((await me(teles)).newScraps).toBe(0);
+    });
+
+    it("starts over once the owner opens the scrapbook", async () => {
+      await writeScrap("before");
+      vi.setSystemTime(NOW + MINUTE);
+
+      const response = await markSeen();
+      const seenAt = new Date(NOW + MINUTE).toISOString();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ ok: true, seenAt });
+      expect(await me(teles)).toMatchObject({ newScraps: 0, scrapsSeenAt: seenAt });
+
+      vi.setSystemTime(NOW + 2 * MINUTE);
+      await writeScrap("after");
+
+      expect((await me(teles)).newScraps).toBe(1);
+      // Nothing is hidden: the earlier scrap is still on the page.
+      expect((await listScraps()).total).toBe(2);
+    });
+
+    it("only marks the scrapbook of the person who asked", async () => {
+      await writeScrap("for teles");
+
+      await markSeen(octo);
+
+      expect((await me(teles)).newScraps).toBe(1);
+    });
+
+    it("requires a session and a request from the web app", async () => {
+      expect((await markSeen(null)).status).toBe(401);
+      expect((await markSeen(teles, "https://evil.example")).status).toBe(403);
+      expect((await me(teles)).scrapsSeenAt).toBeNull();
+    });
   });
 });

@@ -1,0 +1,278 @@
+export const SCRAP_MAX_LENGTH = 500;
+export const SCRAPS_PAGE_SIZE = 10;
+export const SCRAPS_MAX_PAGE_SIZE = 20;
+
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+
+/** How many scraps one person may write, on all scrapbooks together. */
+export const SCRAP_LIMITS = {
+  perMinute: 5,
+  perDay: 100,
+};
+
+export type ScrapRecord = {
+  id: string;
+  message: string;
+  createdAt: string;
+  authorUsername: string | null;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  /** The author's public page, when they have one. */
+  authorSlug: string | null;
+};
+
+export type ScrapAuthor = {
+  userId: string;
+  username: string;
+  name: string;
+  avatarUrl: string;
+};
+
+type ScrapRow = {
+  id: string;
+  message: string;
+  created_at: string;
+  author_username: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_slug: string | null;
+};
+
+// The author's current name and avatar come from their account. The copy
+// stored with the scrap is what remains if the account is deleted.
+const SCRAP_COLUMNS = `
+  scraps.id,
+  scraps.message,
+  scraps.created_at,
+  COALESCE(authors.username, scraps.author_username) AS author_username,
+  COALESCE(author_profiles.display_name, authors.name, scraps.author_name) AS author_name,
+  COALESCE(authors.avatar_url, scraps.author_avatar_url) AS author_avatar_url,
+  CASE WHEN author_profiles.is_public = 1 THEN author_profiles.slug END AS author_slug
+`;
+
+const SCRAP_JOINS = `
+  LEFT JOIN users AS authors ON authors.id = scraps.author_user_id
+  LEFT JOIN profiles AS author_profiles ON author_profiles.user_id = scraps.author_user_id
+`;
+
+// Control characters other than the line break, plus the invisible characters
+// that reorder or hide text and are used to disguise what a message says. The
+// joiners that emoji and some scripts need (U+200C, U+200D) are left alone.
+const UNSAFE_CHARACTERS =
+  /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+
+/**
+ * Cleans the text someone typed into a scrap. Returns null when what is left
+ * is empty or longer than a scrap may be.
+ */
+export function normalizeScrapMessage(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const message = value
+    .replace(/\r\n?/g, "\n")
+    .replace(/\t/g, " ")
+    .replace(UNSAFE_CHARACTERS, "")
+    .replace(/[ ]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  // Count characters as people see them, so an emoji is not worth two.
+  const length = [...message].length;
+
+  return length > 0 && length <= SCRAP_MAX_LENGTH ? message : null;
+}
+
+/** The scraps left on one person's page, newest first. */
+export async function listScraps(
+  db: D1Database,
+  profileUserId: string,
+  options: { page: number; pageSize: number },
+): Promise<{ scraps: ScrapRecord[]; total: number }> {
+  const offset = (options.page - 1) * options.pageSize;
+
+  const [rows, count] = await db.batch([
+    db
+      .prepare(
+        `
+        SELECT ${SCRAP_COLUMNS}
+        FROM scraps
+        ${SCRAP_JOINS}
+        WHERE scraps.profile_user_id = ?1
+          AND scraps.deleted_at IS NULL
+        ORDER BY scraps.created_at DESC, scraps.id DESC
+        LIMIT ?2 OFFSET ?3
+      `,
+      )
+      .bind(profileUserId, options.pageSize, offset),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS total FROM scraps WHERE profile_user_id = ?1 AND deleted_at IS NULL",
+      )
+      .bind(profileUserId),
+  ]);
+
+  return {
+    scraps: ((rows?.results ?? []) as ScrapRow[]).map(mapScrapRow),
+    total: (count?.results?.[0] as { total: number } | undefined)?.total ?? 0,
+  };
+}
+
+/**
+ * How long the author has to wait before writing again, in seconds, or 0 when
+ * they are within the limits. Deleted scraps count: removing one must not buy
+ * another.
+ */
+export async function scrapCooldownSeconds(
+  db: D1Database,
+  authorUserId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const minuteAgo = new Date(now.getTime() - MINUTE).toISOString();
+  const dayAgo = new Date(now.getTime() - DAY).toISOString();
+
+  const row = await db
+    .prepare(
+      `
+      SELECT
+        COUNT(*) AS last_day,
+        COALESCE(SUM(created_at > ?2), 0) AS last_minute
+      FROM scraps
+      WHERE author_user_id = ?1
+        AND created_at > ?3
+    `,
+    )
+    .bind(authorUserId, minuteAgo, dayAgo)
+    .first<{ last_day: number; last_minute: number }>();
+
+  if ((row?.last_day ?? 0) >= SCRAP_LIMITS.perDay) {
+    return 60 * 60;
+  }
+
+  return (row?.last_minute ?? 0) >= SCRAP_LIMITS.perMinute ? 60 : 0;
+}
+
+export async function createScrap(
+  db: D1Database,
+  input: { profileUserId: string; author: ScrapAuthor; message: string },
+  now: Date = new Date(),
+): Promise<ScrapRecord> {
+  const id = crypto.randomUUID();
+
+  await db
+    .prepare(
+      `
+      INSERT INTO scraps (
+        id,
+        profile_user_id,
+        author_user_id,
+        author_name,
+        author_username,
+        author_avatar_url,
+        message,
+        created_at
+      )
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+    `,
+    )
+    .bind(
+      id,
+      input.profileUserId,
+      input.author.userId,
+      input.author.name,
+      input.author.username,
+      input.author.avatarUrl,
+      input.message,
+      now.toISOString(),
+    )
+    .run();
+
+  const row = await db
+    .prepare(`SELECT ${SCRAP_COLUMNS} FROM scraps ${SCRAP_JOINS} WHERE scraps.id = ?1`)
+    .bind(id)
+    .first<ScrapRow>();
+
+  if (!row) {
+    throw new Error("The scrap that was just written could not be read back.");
+  }
+
+  return mapScrapRow(row);
+}
+
+/**
+ * Removes a scrap on behalf of the person who wrote it or of the owner of the
+ * page it sits on. Returns false when there is no such scrap for them: one
+ * that does not exist and one they may not touch look the same from outside.
+ */
+export async function deleteScrap(
+  db: D1Database,
+  input: { scrapId: string; actorUserId: string },
+  now: Date = new Date(),
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `
+      UPDATE scraps
+      SET deleted_at = ?3
+      WHERE id = ?1
+        AND deleted_at IS NULL
+        AND (profile_user_id = ?2 OR author_user_id = ?2)
+    `,
+    )
+    .bind(input.scrapId, input.actorUserId, now.toISOString())
+    .run();
+
+  return (result.meta.changes ?? 0) > 0;
+}
+
+/** Scraps other people left on the user's page since they last opened it. */
+export async function countNewScraps(
+  db: D1Database,
+  userId: string,
+  seenAt: string | null,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `
+      SELECT COUNT(*) AS total
+      FROM scraps
+      WHERE profile_user_id = ?1
+        AND deleted_at IS NULL
+        AND (author_user_id IS NULL OR author_user_id != ?1)
+        AND (?2 IS NULL OR created_at > ?2)
+    `,
+    )
+    .bind(userId, seenAt)
+    .first<{ total: number }>();
+
+  return row?.total ?? 0;
+}
+
+export async function markScrapsSeen(
+  db: D1Database,
+  userId: string,
+  now: Date = new Date(),
+): Promise<string> {
+  const seenAt = now.toISOString();
+
+  await db
+    .prepare("UPDATE profiles SET scraps_seen_at = ?2 WHERE user_id = ?1")
+    .bind(userId, seenAt)
+    .run();
+
+  return seenAt;
+}
+
+function mapScrapRow(row: ScrapRow): ScrapRecord {
+  return {
+    id: row.id,
+    message: row.message,
+    createdAt: row.created_at,
+    authorUsername: row.author_username,
+    authorName: row.author_name,
+    authorAvatarUrl: row.author_avatar_url,
+    authorSlug: row.author_slug,
+  };
+}
