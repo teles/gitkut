@@ -22,6 +22,9 @@ export default defineNuxtConfig({
     preset:
       process.env.NITRO_PRESET ??
       (process.env.NODE_ENV === "production" ? "cloudflare_pages" : "node-server"),
+    // The mock service worker is only registered by the dev server and by
+    // Storybook, so builds must not publish it.
+    ignore: ["**/mockServiceWorker.js"],
     routeRules: {
       "/": {
         ssr: false,
