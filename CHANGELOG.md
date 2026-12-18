@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.1
+
+Released on 2026-12-18.
+
+### Bug Fixes
+
+- **api**: keep public profiles up when GitHub rate limits repo lookups ([42a0880](https://github.com/teles/gitkut/commit/42a0880b7e1fab2671975b2c321e39bd8a2f1ece))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.3.0...v0.3.1)
+
 ## v0.3.0
 
 Released on 2026-05-13.
