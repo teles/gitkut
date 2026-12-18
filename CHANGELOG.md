@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.2
+
+Released on 2026-12-18.
+
+### Bug Fixes
+
+- **web**: format dates in UTC to avoid hydration mismatches ([f20f9ab](https://github.com/teles/gitkut/commit/f20f9ab526e3246a8748d91d55291ca5fcf0334d))
+- **web**: make the sign-in button work on public profiles ([75c3019](https://github.com/teles/gitkut/commit/75c30195f0b26b653694d921f3910dce265fdc72))
+- **web**: stop /dashboard from hanging on the loading skeleton ([b1471eb](https://github.com/teles/gitkut/commit/b1471ebf8e8566f590c588d257cb1589a6677551))
+- **api**: clear the session cookie on logout and end revoked sessions ([cb3ff5a](https://github.com/teles/gitkut/commit/cb3ff5a725cdf59acb4bc540ce1ab9d7a3d87061))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.3.1...v0.3.2)
+
 ## v0.3.1
 
 Released on 2026-12-18.
