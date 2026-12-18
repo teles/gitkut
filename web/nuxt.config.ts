@@ -25,11 +25,6 @@ export default defineNuxtConfig({
     // The mock service worker is only registered by the dev server and by
     // Storybook, so builds must not publish it.
     ignore: ["**/mockServiceWorker.js"],
-    routeRules: {
-      "/": {
-        ssr: false,
-      },
-    },
   },
   postcss: {
     plugins: {

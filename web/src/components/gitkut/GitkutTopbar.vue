@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { LogIn, LogOut, RotateCcw, Share2 } from "lucide-vue-next";
+import { LogIn, LogOut, RotateCcw } from "lucide-vue-next";
+import { computed } from "vue";
+import { LOCALES, useGitkutI18n, type Locale } from "../../i18n";
+import type { GitkutMe, TopbarSection } from "../../types/gitkut";
+import { scrapbookPath } from "../../utils/scraps";
 import RetroButton from "../retro/RetroButton.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
-    authenticated?: boolean;
+    /** The signed-in person, or null when nobody is signed in. */
+    me?: GitkutMe | null;
     loading?: boolean;
-    username?: string;
+    /** The section being shown, when it is one of the signed-in person's own. */
+    current?: TopbarSection | null;
+    /** Offer the button that reads GitHub again. */
+    refreshable?: boolean;
   }>(),
   {
-    authenticated: false,
+    me: null,
     loading: false,
-    username: "",
+    current: null,
+    refreshable: false,
   },
 );
 
@@ -20,6 +29,21 @@ defineEmits<{
   logout: [];
   refresh: [];
 }>();
+
+const { t, locale, setLocale } = useGitkutI18n();
+
+const authenticated = computed(() => Boolean(props.me));
+const slug = computed(() => props.me?.slug ?? "");
+const newScraps = computed(() => props.me?.newScraps ?? 0);
+
+const LOCALE_LABELS: Record<Locale, { short: string; name: string }> = {
+  en: { short: "EN", name: "English" },
+  "pt-BR": { short: "PT", name: "Português" },
+};
+
+const linkClass = "rounded px-2 py-1 hover:bg-white/40 hover:text-gitkut-primary";
+const currentClass =
+  "rounded px-2 py-1 text-gitkut-primary underline decoration-2 underline-offset-8";
 </script>
 
 <template>
@@ -30,55 +54,88 @@ defineEmits<{
       class="mx-auto flex min-h-16 max-w-gitkut flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
     >
       <div class="flex flex-wrap items-center gap-5">
-        <a class="text-3xl font-bold italic text-gitkut-primary" href="/"> Gitkut </a>
+        <a
+          class="text-3xl font-bold italic text-gitkut-primary"
+          :href="authenticated ? '/dashboard' : '/'"
+        >
+          Gitkut
+        </a>
 
         <nav
           v-if="authenticated"
           class="flex flex-wrap items-center gap-1 text-sm font-bold text-gitkut-muted md:text-base"
-          aria-label="Gitkut sections"
+          :aria-label="t('nav.sections')"
         >
           <a
-            class="rounded px-2 py-1 text-gitkut-primary underline decoration-2 underline-offset-8"
-            :href="username ? `/${username}` : '/'"
+            :class="current === 'home' ? currentClass : linkClass"
+            :aria-current="current === 'home' ? 'page' : undefined"
+            href="/dashboard"
           >
-            Profile
+            {{ t("nav.home") }}
           </a>
           <a
-            class="rounded px-2 py-1 hover:bg-white/40 hover:text-gitkut-primary"
-            href="#repositories"
+            :class="current === 'profile' ? currentClass : linkClass"
+            :aria-current="current === 'profile' ? 'page' : undefined"
+            :href="`/${slug}`"
           >
-            Repositories
+            {{ t("nav.profile") }}
           </a>
           <a
-            class="rounded px-2 py-1 hover:bg-white/40 hover:text-gitkut-primary"
-            href="#scrapbook"
+            :class="current === 'scrapbook' ? currentClass : linkClass"
+            :aria-current="current === 'scrapbook' ? 'page' : undefined"
+            :href="scrapbookPath(slug)"
           >
-            Scrapbook
-          </a>
-          <a
-            class="rounded px-2 py-1 hover:bg-white/40 hover:text-gitkut-primary"
-            href="#communities"
-          >
-            Communities
+            {{ t("nav.scrapbook") }}
+            <span
+              v-if="newScraps > 0"
+              class="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-gitkut-primary px-1.5 font-mono text-[11px] leading-5 text-white no-underline"
+              :title="t('nav.newScraps', { count: newScraps })"
+            >
+              <span aria-hidden="true">{{ newScraps > 99 ? "99+" : newScraps }}</span>
+              <span class="sr-only">{{
+                t("nav.newScraps", { count: newScraps })
+              }}</span>
+            </span>
           </a>
         </nav>
       </div>
 
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div class="flex flex-wrap items-center gap-2">
+        <div
+          class="flex items-center gap-1 font-mono text-[11px] font-bold text-gitkut-muted"
+          role="group"
+          :aria-label="t('nav.language')"
+        >
+          <template v-for="(option, index) in LOCALES" :key="option">
+            <span v-if="index > 0" aria-hidden="true">|</span>
+            <button
+              class="gitkut-focus rounded px-1 py-0.5"
+              :class="
+                option === locale
+                  ? 'text-gitkut-primary underline decoration-2 underline-offset-4'
+                  : 'hover:text-gitkut-primary'
+              "
+              type="button"
+              :lang="option"
+              :title="LOCALE_LABELS[option].name"
+              :aria-label="LOCALE_LABELS[option].name"
+              :aria-pressed="option === locale"
+              @click="setLocale(option)"
+            >
+              {{ LOCALE_LABELS[option].short }}
+            </button>
+          </template>
+        </div>
+
         <RetroButton
-          v-if="authenticated"
+          v-if="authenticated && refreshable"
           variant="ghost"
           size="sm"
           :disabled="loading"
           @click="$emit('refresh')"
         >
           <RotateCcw class="h-4 w-4" :class="{ 'animate-spin': loading }" />
-          Refresh
-        </RetroButton>
-
-        <RetroButton v-if="authenticated" size="sm" :disabled="loading">
-          <Share2 class="h-4 w-4" />
-          Share Profile
+          {{ t("nav.refresh") }}
         </RetroButton>
 
         <RetroButton
@@ -89,12 +146,12 @@ defineEmits<{
           @click="$emit('logout')"
         >
           <LogOut class="h-4 w-4" />
-          Sign out
+          {{ t("nav.signOut") }}
         </RetroButton>
 
-        <RetroButton v-else size="sm" @click="$emit('login')">
+        <RetroButton v-else size="sm" :disabled="loading" @click="$emit('login')">
           <LogIn class="h-4 w-4" />
-          Sign in
+          {{ t("nav.signIn") }}
         </RetroButton>
       </div>
     </div>

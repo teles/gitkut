@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CalendarDays, Copy, Link as LinkIcon, Pencil, Share2 } from "lucide-vue-next";
+import { CalendarDays, Link as LinkIcon } from "lucide-vue-next";
 import { computed } from "vue";
+import { useGitkutI18n } from "../../i18n";
 import type { GitkutUser } from "../../types/gitkut";
 import {
   formatCompactNumber,
@@ -8,8 +9,8 @@ import {
   getYearFromDate,
 } from "../../utils/gitkutDisplay";
 import RetroAvatar from "../retro/RetroAvatar.vue";
-import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
+import CopyLinkButton from "./CopyLinkButton.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -27,9 +28,14 @@ const props = withDefaults(
   },
 );
 
-const githubSinceYear = computed(
-  () => getYearFromDate(props.user.githubCreatedAt) ?? "unknown",
-);
+const { t, locale } = useGitkutI18n();
+
+const githubSince = computed(() => {
+  const year = getYearFromDate(props.user.githubCreatedAt);
+
+  return year ? t("profile.githubSince", { year }) : t("profile.githubSinceUnknown");
+});
+const path = computed(() => props.profilePath || `/${props.user.username}`);
 </script>
 
 <template>
@@ -37,7 +43,7 @@ const githubSinceYear = computed(
     <div class="flex flex-col items-center text-center">
       <RetroAvatar
         :src="user.avatarUrl"
-        :alt="`${user.username}'s avatar`"
+        :alt="t('profile.avatarAlt', { name: getDisplayName(user) })"
         :name="getDisplayName(user)"
         size="lg"
       />
@@ -57,7 +63,7 @@ const githubSinceYear = computed(
       <p
         class="mt-3 rounded-full border border-gitkut-pink bg-gitkut-pinkSoft px-3 py-1 text-xs font-medium text-gitkut-primaryDark"
       >
-        Currently hacking on: {{ currentlyHackingOn }}
+        {{ t("profile.hackingOn", { project: currentlyHackingOn }) }}
       </p>
 
       <div
@@ -68,22 +74,19 @@ const githubSinceYear = computed(
         >
           "
         </span>
-        {{ user.bio || "This profile is still waiting for a retro bio." }}
+        {{ user.bio || t("profile.noBio") }}
       </div>
     </div>
 
     <div class="mt-5 space-y-2 text-sm text-gitkut-muted">
       <p class="flex items-center gap-2">
         <CalendarDays class="h-4 w-4" />
-        GitHub since {{ githubSinceYear }}
+        {{ githubSince }}
       </p>
       <p class="flex items-center gap-2">
         <LinkIcon class="h-4 w-4" />
-        <a
-          :href="profilePath || `/${user.username}`"
-          class="hover:text-gitkut-primary hover:underline"
-        >
-          gitkut.com{{ profilePath || `/${user.username}` }}
+        <a :href="path" class="hover:text-gitkut-primary hover:underline">
+          gitkut.com{{ path }}
         </a>
       </p>
     </div>
@@ -93,7 +96,7 @@ const githubSinceYear = computed(
         class="flex items-center justify-between rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-3 shadow-inset"
       >
         <span class="font-mono text-xs font-bold text-gitkut-muted">
-          Gitkut Mood:
+          {{ t("profile.mood") }}
         </span>
         <strong class="text-sm text-gitkut-ink">{{ mood }}</strong>
       </div>
@@ -101,29 +104,16 @@ const githubSinceYear = computed(
         class="flex items-center justify-between rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-3 shadow-inset"
       >
         <span class="font-mono text-xs font-bold text-gitkut-muted">
-          Profile Views:
+          {{ t("profile.views") }}
         </span>
         <strong class="text-xl text-gitkut-primary">
-          {{ formatCompactNumber(profileViews) }}
+          {{ formatCompactNumber(profileViews, locale) }}
         </strong>
       </div>
     </div>
 
-    <div class="mt-6 space-y-2">
-      <RetroButton variant="secondary" block>
-        <Pencil class="h-4 w-4" />
-        Edit Profile
-      </RetroButton>
-      <div class="grid grid-cols-2 gap-2">
-        <RetroButton variant="ghost" size="sm">
-          <Share2 class="h-4 w-4" />
-          Share
-        </RetroButton>
-        <RetroButton variant="ghost" size="sm">
-          <Copy class="h-4 w-4" />
-          Copy
-        </RetroButton>
-      </div>
+    <div class="mt-6">
+      <CopyLinkButton :path="path" block />
     </div>
   </RetroCard>
 </template>

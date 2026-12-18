@@ -1,0 +1,276 @@
+<script setup lang="ts">
+import { CornerUpLeft, Trash2 } from "lucide-vue-next";
+import { onMounted, ref } from "vue";
+import { useGitkutI18n } from "../../i18n";
+import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
+import { formatGitkutDate, formatGitkutDateTime } from "../../utils/gitkutDisplay";
+import {
+  canDeleteScrap,
+  canReplyToScrap,
+  isNewScrap,
+  scrapbookPath,
+} from "../../utils/scraps";
+import RetroAvatar from "../retro/RetroAvatar.vue";
+import ScrapComposer from "./ScrapComposer.vue";
+
+const props = withDefaults(
+  defineProps<{
+    scraps: GitkutScrap[];
+    /** Whose page these scraps are on. */
+    ownerUsername: string;
+    /** The signed-in person, if any. */
+    viewer?: { username: string } | null;
+    /**
+     * When the owner last opened their scrapbook. Pass it only to the owner:
+     * it marks what is new for them. `undefined` marks nothing.
+     */
+    seenAt?: string | null;
+    actions?: ScrapActions;
+  }>(),
+  {
+    viewer: null,
+    seenAt: undefined,
+    actions: () => ({}),
+  },
+);
+
+const { t, locale } = useGitkutI18n();
+
+// The server does not know the reader's time zone, so it prints the day in
+// UTC. Once the page is running in the browser, the local day and time replace it.
+const inBrowser = ref(false);
+onMounted(() => {
+  inBrowser.value = true;
+});
+
+const replyingTo = ref<string | null>(null);
+const confirmingDelete = ref<string | null>(null);
+const busy = ref<string | null>(null);
+const failure = ref<{ id: string; message: string } | null>(null);
+const repliedTo = ref<string | null>(null);
+
+function when(scrap: GitkutScrap): string {
+  return inBrowser.value
+    ? formatGitkutDateTime(scrap.createdAt, locale.value)
+    : formatGitkutDate(scrap.createdAt, locale.value);
+}
+
+function isNew(scrap: GitkutScrap): boolean {
+  return (
+    props.seenAt !== undefined && isNewScrap(scrap, props.seenAt, props.ownerUsername)
+  );
+}
+
+function startReply(scrap: GitkutScrap) {
+  replyingTo.value = replyingTo.value === scrap.id ? null : scrap.id;
+  confirmingDelete.value = null;
+  repliedTo.value = null;
+  failure.value = null;
+}
+
+function askDelete(scrap: GitkutScrap) {
+  confirmingDelete.value = scrap.id;
+  replyingTo.value = null;
+  failure.value = null;
+}
+
+async function sendReply(
+  scrap: GitkutScrap,
+  message: string,
+  done: (posted: boolean) => void,
+) {
+  if (!props.actions.reply) {
+    return;
+  }
+
+  busy.value = scrap.id;
+  failure.value = null;
+
+  const error = await props.actions.reply(scrap, message);
+
+  busy.value = null;
+  done(!error);
+
+  if (error) {
+    failure.value = { id: scrap.id, message: error };
+    return;
+  }
+
+  replyingTo.value = null;
+  repliedTo.value = scrap.id;
+}
+
+async function confirmDelete(scrap: GitkutScrap) {
+  if (!props.actions.remove) {
+    return;
+  }
+
+  busy.value = scrap.id;
+  failure.value = null;
+
+  const error = await props.actions.remove(scrap);
+
+  busy.value = null;
+
+  if (error) {
+    failure.value = { id: scrap.id, message: error };
+    return;
+  }
+
+  confirmingDelete.value = null;
+}
+</script>
+
+<template>
+  <ul class="space-y-4">
+    <li
+      v-for="scrap in scraps"
+      :key="scrap.id"
+      class="flex gap-3 rounded-lg border bg-gitkut-cardSoft p-3 shadow-inset"
+      :class="isNew(scrap) ? 'border-gitkut-pink' : 'border-gitkut-lineSoft'"
+    >
+      <component
+        :is="scrap.authorSlug ? 'a' : 'span'"
+        :href="scrap.authorSlug ? `/${scrap.authorSlug}` : undefined"
+        class="shrink-0"
+        tabindex="-1"
+        aria-hidden="true"
+      >
+        <RetroAvatar
+          :src="scrap.authorAvatarUrl"
+          alt=""
+          :name="scrap.authorName"
+          size="sm"
+        />
+      </component>
+
+      <div class="min-w-0 flex-1">
+        <p
+          class="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] font-bold text-gitkut-muted"
+        >
+          <a
+            v-if="scrap.authorSlug"
+            class="text-gitkut-primary hover:underline"
+            :href="`/${scrap.authorSlug}`"
+          >
+            {{ scrap.authorName }}
+          </a>
+          <span v-else class="text-gitkut-ink">{{ scrap.authorName }}</span>
+          <span v-if="scrap.authorUsername">@{{ scrap.authorUsername }}</span>
+          <span aria-hidden="true">·</span>
+          <time class="font-sans font-normal italic" :datetime="scrap.createdAt">
+            {{ when(scrap) }}
+          </time>
+          <span
+            v-if="isNew(scrap)"
+            class="rounded-full bg-gitkut-primary px-1.5 py-px text-[10px] uppercase tracking-[0.06em] text-white"
+          >
+            {{ t("scraps.new") }}
+          </span>
+        </p>
+
+        <p
+          class="relative mt-2 whitespace-pre-line break-words rounded-lg border border-gitkut-line bg-white p-3 text-sm leading-5 text-gitkut-ink shadow-sm"
+        >
+          <span
+            class="absolute -left-1 top-4 h-2 w-2 rotate-45 border-b border-l border-gitkut-line bg-white"
+          />
+          {{ scrap.message }}
+        </p>
+
+        <div
+          v-if="
+            (actions.reply && canReplyToScrap(scrap, viewer)) ||
+            (actions.remove && canDeleteScrap(scrap, viewer, ownerUsername))
+          "
+          class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[11px] font-bold"
+        >
+          <button
+            v-if="actions.reply && canReplyToScrap(scrap, viewer)"
+            class="gitkut-focus inline-flex items-center gap-1 rounded text-gitkut-primary hover:underline"
+            type="button"
+            :aria-expanded="replyingTo === scrap.id"
+            @click="startReply(scrap)"
+          >
+            <CornerUpLeft class="h-3.5 w-3.5" />
+            {{ t("scraps.reply") }}
+          </button>
+
+          <template
+            v-if="actions.remove && canDeleteScrap(scrap, viewer, ownerUsername)"
+          >
+            <span
+              v-if="confirmingDelete === scrap.id"
+              class="inline-flex flex-wrap items-center gap-2 text-gitkut-muted"
+            >
+              {{ t("scraps.deleteConfirm") }}
+              <button
+                class="gitkut-focus rounded text-gitkut-primaryDark hover:underline"
+                type="button"
+                :disabled="busy === scrap.id"
+                @click="confirmDelete(scrap)"
+              >
+                {{ busy === scrap.id ? t("scraps.deleting") : t("scraps.deleteYes") }}
+              </button>
+              <button
+                class="gitkut-focus rounded hover:underline"
+                type="button"
+                :disabled="busy === scrap.id"
+                @click="confirmingDelete = null"
+              >
+                {{ t("scraps.cancel") }}
+              </button>
+            </span>
+            <button
+              v-else
+              class="gitkut-focus inline-flex items-center gap-1 rounded text-gitkut-muted hover:text-gitkut-primaryDark hover:underline"
+              type="button"
+              @click="askDelete(scrap)"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+              {{ t("scraps.delete") }}
+            </button>
+          </template>
+        </div>
+
+        <div v-if="replyingTo === scrap.id && scrap.authorUsername" class="mt-3">
+          <ScrapComposer
+            signed-in
+            compact
+            cancellable
+            :busy="busy === scrap.id"
+            :placeholder="
+              t('scraps.replyPlaceholder', { username: scrap.authorUsername })
+            "
+            :error="failure?.id === scrap.id ? failure.message : ''"
+            @submit="(message, done) => sendReply(scrap, message, done)"
+            @cancel="replyingTo = null"
+          />
+          <p class="mt-1 text-xs text-gitkut-muted">{{ t("scraps.replyHint") }}</p>
+        </div>
+
+        <p
+          v-else-if="failure?.id === scrap.id"
+          class="mt-2 text-sm text-gitkut-primaryDark"
+          role="alert"
+        >
+          {{ failure.message }}
+        </p>
+
+        <p
+          v-if="repliedTo === scrap.id && scrap.authorSlug && scrap.authorUsername"
+          class="mt-2 text-xs text-gitkut-muted"
+          role="status"
+        >
+          {{ t("scraps.replySent", { username: scrap.authorUsername }) }}
+          <a
+            class="font-bold text-gitkut-primary hover:underline"
+            :href="scrapbookPath(scrap.authorSlug)"
+          >
+            {{ t("scraps.seeIt") }}
+          </a>
+        </p>
+      </div>
+    </li>
+  </ul>
+</template>

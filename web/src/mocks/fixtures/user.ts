@@ -1,4 +1,4 @@
-import type { GitkutUser } from "../../types/gitkut";
+import type { GitkutMe, GitkutUser } from "../../types/gitkut";
 
 export const gitkutUserFixture: GitkutUser = {
   id: 762639,
@@ -11,4 +11,12 @@ export const gitkutUserFixture: GitkutUser = {
   following: 97,
   publicRepos: 121,
   githubCreatedAt: "2011-05-04T19:38:47Z",
+};
+
+/** The same person as /api/me describes them while signed in. */
+export const gitkutMeFixture: GitkutMe = {
+  ...gitkutUserFixture,
+  slug: "teles",
+  newScraps: 2,
+  scrapsSeenAt: "2026-05-09T12:00:00Z",
 };

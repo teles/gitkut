@@ -1,4 +1,4 @@
-import type { GitkutScrap } from "../../types/gitkut";
+import type { GitkutScrap, GitkutScrapPage } from "../../types/gitkut";
 
 export const gitkutScrapsFixture: GitkutScrap[] = [
   {
@@ -6,6 +6,7 @@ export const gitkutScrapsFixture: GitkutScrap[] = [
     authorName: "Maya Chen",
     authorUsername: "mayacodes",
     authorAvatarUrl: null,
+    authorSlug: "mayacodes",
     message:
       "The profile importer feels delightfully old-school. Save me a seat in the CSS community.",
     createdAt: "2026-05-10T07:20:00Z",
@@ -15,8 +16,16 @@ export const gitkutScrapsFixture: GitkutScrap[] = [
     authorName: "Jon Bell",
     authorUsername: "jonbell",
     authorAvatarUrl: null,
+    authorSlug: "jonbell",
     message:
       "Left a star on awesome-seo. This is exactly the kind of curated web I miss.",
     createdAt: "2026-05-09T18:10:00Z",
   },
 ];
+
+export const gitkutScrapPageFixture: GitkutScrapPage = {
+  scraps: gitkutScrapsFixture,
+  page: 1,
+  pageSize: 10,
+  total: 23,
+};

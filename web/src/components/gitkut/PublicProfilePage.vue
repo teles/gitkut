@@ -14,25 +14,40 @@ import TrophyCaseCard from "./TrophyCaseCard.vue";
 import type {
   GitkutBadge,
   GitkutCommunity,
+  GitkutMe,
   GitkutProfile,
   GitkutRepo,
   GitkutScrap,
   GitkutUser,
+  ScrapActions,
 } from "../../types/gitkut";
 
 const props = withDefaults(
   defineProps<{
     user: GitkutUser;
     repos: GitkutRepo[];
+    /** The most recent scraps on this page. */
     scraps: GitkutScrap[];
+    /** How many scraps the page has in all. */
+    totalScraps?: number;
+    scrapsFailed?: boolean;
     communities: GitkutCommunity[];
     badges: GitkutBadge[];
     profile?: GitkutProfile | null;
-    authenticated?: boolean;
+    /** The signed-in person, if any. */
+    me?: GitkutMe | null;
+    scrapActions?: ScrapActions;
+    posting?: boolean;
+    postError?: string;
     loading?: boolean;
   }>(),
   {
-    authenticated: false,
+    totalScraps: undefined,
+    scrapsFailed: false,
+    me: null,
+    scrapActions: () => ({}),
+    posting: false,
+    postError: "",
     loading: false,
     profile: null,
   },
@@ -40,8 +55,8 @@ const props = withDefaults(
 
 defineEmits<{
   login: [];
-  refresh: [];
   logout: [];
+  postScrap: [message: string, done: (posted: boolean) => void];
 }>();
 
 const mood = computed(() => props.profile?.mood ?? "Hacking");
@@ -51,17 +66,20 @@ const currentlyHackingOn = computed(
 const profileViews = computed(
   () => props.user.followers * 7 + props.repos.length * 23 + 200,
 );
-const profilePath = computed(() => `/${props.profile?.slug ?? props.user.username}`);
+const slug = computed(() => props.profile?.slug ?? props.user.username);
+const profilePath = computed(() => `/${slug.value}`);
+const isOwner = computed(
+  () => props.me?.username.toLowerCase() === props.user.username.toLowerCase(),
+);
 </script>
 
 <template>
   <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
-      :authenticated="authenticated"
+      :me="me"
       :loading="loading"
-      :username="user.username"
+      :current="isOwner ? 'profile' : null"
       @login="$emit('login')"
-      @refresh="$emit('refresh')"
       @logout="$emit('logout')"
     />
 
@@ -85,7 +103,19 @@ const profilePath = computed(() => `/${props.profile?.slug ?? props.user.usernam
           <FeaturedReposCard :repos="repos" />
         </div>
         <div id="scrapbook">
-          <ScrapsCard :scraps="scraps" :username="user.username" />
+          <ScrapsCard
+            :scraps="scraps"
+            :total="totalScraps"
+            :load-failed="scrapsFailed"
+            :username="user.username"
+            :slug="slug"
+            :viewer="me"
+            :actions="scrapActions"
+            :posting="posting"
+            :post-error="postError"
+            @post="(message, done) => $emit('postScrap', message, done)"
+            @login="$emit('login')"
+          />
         </div>
       </section>
 

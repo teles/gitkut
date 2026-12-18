@@ -1,7 +1,10 @@
 import type {
+  GitkutMe,
   GitkutProfile,
   GitkutPublicProfile,
   GitkutRepo,
+  GitkutScrap,
+  GitkutScrapPage,
   GitkutUser,
 } from "../types/gitkut";
 
@@ -11,6 +14,8 @@ export class GitkutApiError extends Error {
   constructor(
     message: string,
     public readonly status?: number,
+    /** The machine-readable reason the API gave, such as `rate_limited`. */
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "GitkutApiError";
@@ -24,13 +29,24 @@ export class GitkutUnauthorizedError extends GitkutApiError {
   }
 }
 
+type SessionRequest = {
+  apiUrl?: string;
+  /** Headers to pass along: the visitor's cookie while rendering on the server. */
+  headers?: Record<string, string>;
+  /** Ask the API to read GitHub again instead of answering from its copy. */
+  refresh?: boolean;
+};
+
 export function getGitHubLoginUrl(apiUrl?: string) {
   return `${resolveApiUrl(apiUrl)}/auth/github`;
 }
 
-export async function getMe(apiUrl?: string): Promise<GitkutUser | null> {
+/** The signed-in user, or null when nobody is signed in. */
+export async function getMe(options: SessionRequest = {}): Promise<GitkutMe | null> {
   const data = await requestJson<unknown>("/api/me", {
-    apiUrl,
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+    query: options.refresh ? { refresh: "1" } : undefined,
     allowUnauthorized: true,
   });
 
@@ -38,15 +54,21 @@ export async function getMe(apiUrl?: string): Promise<GitkutUser | null> {
     return null;
   }
 
-  if (!isGitkutUser(data)) {
+  const me = toGitkutMe(data);
+
+  if (!me) {
     throw new GitkutApiError("Invalid response while loading the profile.");
   }
 
-  return data;
+  return me;
 }
 
-export async function getRepos(apiUrl?: string): Promise<GitkutRepo[]> {
-  const data = await requestJson<unknown>("/api/repos", { apiUrl });
+export async function getRepos(options: SessionRequest = {}): Promise<GitkutRepo[]> {
+  const data = await requestJson<unknown>("/api/repos", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+    query: options.refresh ? { refresh: "1" } : undefined,
+  });
 
   if (!Array.isArray(data) || !data.every(isGitkutRepo)) {
     throw new GitkutApiError("Invalid response while loading repositories.");
@@ -70,6 +92,63 @@ export async function getPublicProfile(
   return data;
 }
 
+/** One page of the scraps on a profile, newest first. */
+export async function getScraps(
+  slug: string,
+  options: { apiUrl?: string; page?: number; limit?: number } = {},
+): Promise<GitkutScrapPage> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/scraps`,
+    {
+      apiUrl: options.apiUrl,
+      query: { page: options.page, limit: options.limit },
+    },
+  );
+
+  if (!isGitkutScrapPage(data)) {
+    throw new GitkutApiError("Invalid response while loading scraps.");
+  }
+
+  return data;
+}
+
+/** Writes a scrap on someone's page as the signed-in user. */
+export async function postScrap(
+  slug: string,
+  message: string,
+  apiUrl?: string,
+): Promise<GitkutScrap> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/scraps`,
+    {
+      apiUrl,
+      method: "POST",
+      body: { message },
+    },
+  );
+
+  if (!isRecord(data) || !isGitkutScrap(data.scrap)) {
+    throw new GitkutApiError("Invalid response while posting the scrap.");
+  }
+
+  return data.scrap;
+}
+
+export async function deleteScrap(id: string, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>(`/api/scraps/${encodeURIComponent(id)}`, {
+    apiUrl,
+    method: "DELETE",
+  });
+}
+
+/** Tells the API the owner has opened their scrapbook, which resets the counter. */
+export async function markScrapsSeen(apiUrl?: string): Promise<void> {
+  await requestJson<unknown>("/api/scrapbook/seen", {
+    apiUrl,
+    method: "POST",
+  });
+}
+
 export async function logout(apiUrl?: string): Promise<void> {
   await requestJson<{ ok: boolean }>("/auth/logout", {
     apiUrl,
@@ -77,20 +156,47 @@ export async function logout(apiUrl?: string): Promise<void> {
   });
 }
 
+/**
+ * Reads what /api/me returned. An API one release behind does not send the
+ * scrapbook fields yet, so those fall back to "nothing new".
+ */
+export function toGitkutMe(value: unknown): GitkutMe | null {
+  if (!isGitkutUser(value)) {
+    return null;
+  }
+
+  const extra = value as GitkutUser & Record<string, unknown>;
+
+  return {
+    ...value,
+    slug: typeof extra.slug === "string" && extra.slug ? extra.slug : value.username,
+    newScraps: typeof extra.newScraps === "number" ? extra.newScraps : 0,
+    scrapsSeenAt: typeof extra.scrapsSeenAt === "string" ? extra.scrapsSeenAt : null,
+  };
+}
+
 async function requestJson<T>(
   path: string,
   options: {
     allowUnauthorized?: boolean;
     apiUrl?: string;
-    method?: "GET" | "POST";
+    body?: unknown;
+    headers?: Record<string, string>;
+    method?: "GET" | "POST" | "DELETE";
+    query?: Record<string, string | number | undefined>;
   } = {},
 ): Promise<T | null> {
   let response: Response;
 
   try {
-    response = await fetch(`${resolveApiUrl(options.apiUrl)}${path}`, {
+    response = await fetch(buildUrl(path, options.apiUrl, options.query), {
       credentials: "include",
       method: options.method ?? "GET",
+      headers: {
+        ...options.headers,
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
     throw new GitkutApiError("Could not connect to the Gitkut API.");
@@ -108,6 +214,7 @@ async function requestJson<T>(
     throw new GitkutApiError(
       `Unexpected Gitkut API error (${response.status}).`,
       response.status,
+      await readErrorCode(response),
     );
   }
 
@@ -115,6 +222,34 @@ async function requestJson<T>(
     return (await response.json()) as T;
   } catch {
     throw new GitkutApiError("The API returned invalid JSON.");
+  }
+}
+
+function buildUrl(
+  path: string,
+  apiUrl: string | undefined,
+  query: Record<string, string | number | undefined> | undefined,
+): string {
+  const params = new URLSearchParams();
+
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined) {
+      params.set(name, String(value));
+    }
+  }
+
+  const search = params.toString();
+
+  return `${resolveApiUrl(apiUrl)}${path}${search ? `?${search}` : ""}`;
+}
+
+async function readErrorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+
+    return isRecord(body) && typeof body.code === "string" ? body.code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -187,6 +322,36 @@ function isGitkutRepo(value: unknown): value is GitkutRepo {
     typeof value.forks === "number" &&
     typeof value.isFork === "boolean" &&
     typeof value.updatedAt === "string"
+  );
+}
+
+function isGitkutScrapPage(value: unknown): value is GitkutScrapPage {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    Array.isArray(value.scraps) &&
+    value.scraps.every(isGitkutScrap) &&
+    typeof value.page === "number" &&
+    typeof value.pageSize === "number" &&
+    typeof value.total === "number"
+  );
+}
+
+function isGitkutScrap(value: unknown): value is GitkutScrap {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.authorName === "string" &&
+    (typeof value.authorUsername === "string" || value.authorUsername === null) &&
+    (typeof value.authorAvatarUrl === "string" || value.authorAvatarUrl === null) &&
+    (typeof value.authorSlug === "string" || value.authorSlug === null) &&
+    typeof value.message === "string" &&
+    typeof value.createdAt === "string"
   );
 }
 

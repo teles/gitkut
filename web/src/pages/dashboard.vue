@@ -1,79 +1,74 @@
 <script setup lang="ts">
 import { RotateCcw } from "lucide-vue-next";
+import GitkutNotice from "../components/gitkut/GitkutNotice.vue";
 import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
-import GitkutTopbar from "../components/gitkut/GitkutTopbar.vue";
-import PublicProfilePage from "../components/gitkut/PublicProfilePage.vue";
+import HomePage from "../components/gitkut/HomePage.vue";
 import RetroButton from "../components/retro/RetroButton.vue";
-import { gitkutBadgesFixture } from "../mocks/fixtures/badges";
-import { gitkutCommunitiesFixture } from "../mocks/fixtures/communities";
-import { gitkutScrapsFixture } from "../mocks/fixtures/scraps";
-import { getGitHubLoginUrl, logout } from "../services/gitkutApi";
-import type { GitkutRepo, GitkutUser } from "../types/gitkut";
+import { useGitkutI18n } from "../i18n";
+import { pickFortune } from "../i18n/fortunes";
+import { getRepos } from "../services/gitkutApi";
+import type { GitkutRepo } from "../types/gitkut";
 
-type DashboardData = {
-  user: GitkutUser | null;
-  repos: GitkutRepo[];
-};
+// The home of whoever is signed in: what arrived on their page, and their numbers.
+const HOME_SCRAPS = 5;
 
-const config = useRuntimeConfig();
-const apiUrl = config.public.apiUrl;
+const { t, locale } = useGitkutI18n();
+const session = useGitkutSession();
+const { me, error: sessionError, pending, signingOut, signIn, signOut } = session;
+
+await session.ready;
+
+// Signed-out visitors go back to the landing page.
+if (isSignedOut()) {
+  await navigateTo("/", { replace: true });
+}
+
 const requestHeaders = useRequestHeaders(["cookie"]);
-
-const logoutLoading = ref(false);
 
 // The API answers from its own copy of the GitHub data, renewed every ten
 // minutes. The Refresh button asks it to read GitHub again right away.
 let forceRefresh = false;
 
-const { data, pending, error, refresh } = await useAsyncData(
-  "dashboard",
-  async (): Promise<DashboardData> => {
-    const query = forceRefresh ? { refresh: "1" } : undefined;
-
-    const user = await $fetch<GitkutUser>(`${apiUrl}/api/me`, {
-      headers: requestHeaders,
-      credentials: "include",
-      query,
-    }).catch((err) => {
-      if (err?.status === 401 || err?.statusCode === 401) return null;
-      throw err;
-    });
-
-    if (!user) {
-      return { user: null, repos: [] };
-    }
-
-    const repos = await $fetch<GitkutRepo[]>(`${apiUrl}/api/repos`, {
-      headers: requestHeaders,
-      credentials: "include",
-      query,
-    }).catch(() => [] as GitkutRepo[]);
-
-    return { user, repos };
-  },
+const scrapbook = useScrapbook({
+  key: "home-scraps",
+  slug: () => me.value?.slug ?? "",
+  limit: HOME_SCRAPS,
+});
+const reposRequest = useAsyncData<GitkutRepo[]>("home-repos", () =>
+  me.value
+    ? getRepos({
+        apiUrl: session.apiUrl,
+        headers: requestHeaders,
+        refresh: forceRefresh,
+      }).catch(() => [])
+    : Promise.resolve([]),
 );
 
-const me = computed(() => data.value?.user ?? null);
-const repos = computed(() => data.value?.repos ?? []);
-const loading = computed(() => pending.value || logoutLoading.value);
-const loadFailed = computed(() => Boolean(error.value) && !loading.value);
+await Promise.all([scrapbook.ready, reposRequest]);
 
-// Signed-out visitors go back to the landing page. Redirect from here and not
-// from inside the fetcher above: after its first `await` the fetcher no longer
-// has the Nuxt context on the server, and navigateTo() throws there.
-if (isSignedOut()) {
-  await navigateTo("/", { replace: true });
-}
+const { data: scraps, failed: scrapsFailed } = scrapbook;
+const repos = computed(() => reposRequest.data.value ?? []);
+
+// The day is decided once, on the server, so the browser shows the same
+// fortune even when it loads the page a moment after midnight.
+const today = useState("gitkut-today", () => new Date().toISOString().slice(0, 10));
+const fortune = computed(() =>
+  me.value ? pickFortune(locale.value, me.value.username, today.value) : "",
+);
+
+const loading = computed(() => pending.value || signingOut.value);
+const loadFailed = computed(() => Boolean(sessionError.value) && !me.value);
 
 function isSignedOut() {
-  return Boolean(data.value) && !data.value?.user;
+  return !me.value && !sessionError.value;
 }
 
-async function refreshDashboard() {
+async function refreshHome() {
   forceRefresh = true;
 
   try {
-    await refresh();
+    await session.refresh({ force: true });
+    await Promise.all([reposRequest.refresh(), scrapbook.refresh()]);
   } finally {
     forceRefresh = false;
   }
@@ -83,68 +78,37 @@ async function refreshDashboard() {
   }
 }
 
-function loginWithGitHub() {
-  window.location.href = getGitHubLoginUrl(apiUrl);
-}
-
-async function logoutFromGitkut() {
-  logoutLoading.value = true;
-  try {
-    await logout(apiUrl);
-    await navigateTo("/");
-  } catch {
-    logoutLoading.value = false;
-  }
-}
+useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
 </script>
 
 <template>
-  <div
+  <GitkutNotice
     v-if="loadFailed"
-    class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink"
+    alert
+    :eyebrow="t('nav.home')"
+    :title="t('home.error.title')"
+    :body="t('home.error.body')"
+    @login="signIn"
   >
-    <GitkutTopbar @login="loginWithGitHub" />
+    <RetroButton :disabled="loading" @click="refreshHome">
+      <RotateCcw class="h-4 w-4" :class="{ 'animate-spin': loading }" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
 
-    <main class="mx-auto flex w-full max-w-3xl flex-grow items-center px-6 py-12">
-      <section
-        class="w-full rounded-lg border border-gitkut-lineSoft bg-white p-8 text-center shadow-retro"
-        role="alert"
-      >
-        <p
-          class="font-mono text-xs font-bold uppercase tracking-[0.08em] text-gitkut-primary"
-        >
-          dashboard
-        </p>
-        <h1 class="mt-2 text-3xl font-bold text-gitkut-ink">
-          We couldn't load your dashboard
-        </h1>
-        <p class="mt-3 text-sm leading-6 text-gitkut-muted">
-          Gitkut had trouble reaching its API. Try again in a moment.
-        </p>
-        <RetroButton class="mt-6" @click="refreshDashboard">
-          <RotateCcw class="h-4 w-4" />
-          Try again
-        </RetroButton>
-      </section>
-    </main>
-  </div>
+  <GitkutProfilePageSkeleton v-else-if="!me" />
 
-  <GitkutProfilePageSkeleton
-    v-else-if="loading || !me"
-    authenticated
-    :username="me?.username ?? ''"
-  />
-
-  <PublicProfilePage
+  <HomePage
     v-else
-    :user="me"
+    :me="me"
     :repos="repos"
-    :scraps="gitkutScrapsFixture"
-    :communities="gitkutCommunitiesFixture"
-    :badges="gitkutBadgesFixture"
-    authenticated
+    :scraps="scraps?.scraps ?? []"
+    :total-scraps="scraps?.total"
+    :scraps-failed="scrapsFailed"
+    :fortune="fortune"
+    :actions="scrapbook.actions"
     :loading="loading"
-    @refresh="refreshDashboard"
-    @logout="logoutFromGitkut"
+    @refresh="refreshHome"
+    @logout="signOut"
   />
 </template>

@@ -1,11 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutReposFixture } from "./fixtures/repos";
-import { gitkutUserFixture } from "./fixtures/user";
+import { gitkutScrapPageFixture } from "./fixtures/scraps";
+import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
 
 export const handlers = [
   http.get("*/api/me", () => {
-    return HttpResponse.json(gitkutUserFixture);
+    return HttpResponse.json(gitkutMeFixture);
   }),
   http.get("*/api/repos", () => {
     return HttpResponse.json(gitkutReposFixture);
@@ -27,6 +28,33 @@ export const handlers = [
       },
       repos: gitkutReposFixture,
     });
+  }),
+  http.get("*/api/profiles/:slug/scraps", () => {
+    return HttpResponse.json(gitkutScrapPageFixture);
+  }),
+  http.post("*/api/profiles/:slug/scraps", async ({ request }) => {
+    const body = (await request.json()) as { message?: string };
+
+    return HttpResponse.json(
+      {
+        scrap: {
+          id: `scrap-${Date.now()}`,
+          authorName: gitkutMeFixture.name ?? gitkutMeFixture.username,
+          authorUsername: gitkutMeFixture.username,
+          authorAvatarUrl: gitkutMeFixture.avatarUrl,
+          authorSlug: gitkutMeFixture.slug,
+          message: body.message ?? "",
+          createdAt: new Date().toISOString(),
+        },
+      },
+      { status: 201 },
+    );
+  }),
+  http.delete("*/api/scraps/:id", () => {
+    return HttpResponse.json({ ok: true });
+  }),
+  http.post("*/api/scrapbook/seen", () => {
+    return HttpResponse.json({ ok: true, seenAt: new Date().toISOString() });
   }),
   http.post("*/auth/logout", () => {
     return HttpResponse.json({ ok: true });

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3";
 import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
+import { gitkutMeFixture } from "../mocks/fixtures/user";
 
 const meta: Meta<typeof GitkutProfilePageSkeleton> = {
   title: "Pages/GitkutProfilePageSkeleton",
@@ -11,7 +12,6 @@ type Story = StoryObj<typeof GitkutProfilePageSkeleton>;
 
 export const Default: Story = {
   args: {
-    authenticated: true,
-    username: "teles",
+    me: gitkutMeFixture,
   },
 };
