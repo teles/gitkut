@@ -14,25 +14,25 @@
   },
   "dependencies": {
     "lucide-vue-next": "^1.0.0",
-    "nuxt": "^4.4.4",
-    "vue": "^3.5.13"
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@storybook/addon-essentials": "^8.6.18",
-    "@storybook/vue3": "^8.6.18",
-    "@storybook/vue3-vite": "^8.6.18",
-    "@types/node": "^22.19.18",
-    "@vitejs/plugin-vue": "^5.2.1",
-    "autoprefixer": "^10.5.0",
-    "msw": "^2.14.5",
+    "@storybook/addon-essentials": "^8.6.20",
+    "@storybook/vue3": "^8.6.20",
+    "@storybook/vue3-vite": "^8.6.20",
+    "@types/node": "^22.20.8",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "autoprefixer": "^10.7.1",
+    "msw": "^2.15.0",
     "msw-storybook-addon": "^2.0.7",
-    "postcss": "^8.5.14",
-    "storybook": "^8.6.18",
+    "postcss": "^8.5.35",
+    "storybook": "^8.6.20",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5.7.2",
-    "vite": "^6.4.2",
-    "vitest": "^3.2.4",
-    "vue-tsc": "^2.2.0"
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^2.2.12"
   },
   "msw": {
     "workerDirectory": [
