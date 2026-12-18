@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.3
+
+Released on 2026-12-18.
+
+### Bug Fixes
+
+- **web**: send HSTS, tighten the CSP and stop publishing the mock worker ([06aa30d](https://github.com/teles/gitkut/commit/06aa30d37266f4e3189d00e7306d6cb8eb056b8c))
+- **api**: harden response headers and production CORS ([bc53a2b](https://github.com/teles/gitkut/commit/bc53a2b7f90157b480da4c35b420f8bddd3f8a88))
+
+### Other Changes
+
+- chore(deps): update dependencies to patched versions ([bd2106e](https://github.com/teles/gitkut/commit/bd2106efdb2760da120fbfa73b405f59e6409c6d))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.3.2...v0.3.3)
+
 ## v0.3.2
 
 Released on 2026-12-18.
