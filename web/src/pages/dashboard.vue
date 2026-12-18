@@ -21,12 +21,19 @@ const requestHeaders = useRequestHeaders(["cookie"]);
 
 const logoutLoading = ref(false);
 
+// The API answers from its own copy of the GitHub data, renewed every ten
+// minutes. The Refresh button asks it to read GitHub again right away.
+let forceRefresh = false;
+
 const { data, pending, error, refresh } = await useAsyncData(
   "dashboard",
   async (): Promise<DashboardData> => {
+    const query = forceRefresh ? { refresh: "1" } : undefined;
+
     const user = await $fetch<GitkutUser>(`${apiUrl}/api/me`, {
       headers: requestHeaders,
       credentials: "include",
+      query,
     }).catch((err) => {
       if (err?.status === 401 || err?.statusCode === 401) return null;
       throw err;
@@ -39,6 +46,7 @@ const { data, pending, error, refresh } = await useAsyncData(
     const repos = await $fetch<GitkutRepo[]>(`${apiUrl}/api/repos`, {
       headers: requestHeaders,
       credentials: "include",
+      query,
     }).catch(() => [] as GitkutRepo[]);
 
     return { user, repos };
@@ -62,7 +70,13 @@ function isSignedOut() {
 }
 
 async function refreshDashboard() {
-  await refresh();
+  forceRefresh = true;
+
+  try {
+    await refresh();
+  } finally {
+    forceRefresh = false;
+  }
 
   if (isSignedOut()) {
     await navigateTo("/", { replace: true });
