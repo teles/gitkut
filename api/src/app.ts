@@ -10,20 +10,28 @@ import {
 import {
   exchangeCodeForToken,
   fetchGitHubUser,
-  fetchPublicReposByUsername,
   fetchRecentPublicRepos,
   type GitHubRepo,
 } from "./github.js";
+import {
+  getDefaultRepoCache,
+  loadPublicRepos,
+  type RepoCacheStore,
+} from "./publicRepos.js";
 import { isReservedProfileSlug, normalizeProfileSlug } from "./slugs.js";
 
 type AppVariables = {
   config: GitkutConfig;
 };
 
+type AppDependencies = {
+  repoCache?: RepoCacheStore | null;
+};
+
 const TOKEN_COOKIE = "gitkut_github_token";
 const STATE_COOKIE = "gitkut_oauth_state";
 
-export function createApp(config: GitkutConfig) {
+export function createApp(config: GitkutConfig, dependencies: AppDependencies = {}) {
   const app = new Hono<{
     Bindings: WorkerBindings;
     Variables: AppVariables;
@@ -223,6 +231,7 @@ export function createApp(config: GitkutConfig) {
   });
 
   app.get("/api/profiles/:slug", async (c) => {
+    const appConfig = c.get("config");
     const slug = normalizeProfileSlug(c.req.param("slug"));
 
     if (!slug || isReservedProfileSlug(slug)) {
@@ -239,7 +248,18 @@ export function createApp(config: GitkutConfig) {
       return c.json({ error: "Public profile was not found." }, 404);
     }
 
-    const repos = await fetchPublicReposByUsername(profile.username);
+    const { repos } = await loadPublicRepos({
+      username: profile.username,
+      cacheOrigin: new URL(c.req.url).origin,
+      credentials: {
+        clientId: appConfig.githubClientId,
+        clientSecret: appConfig.githubClientSecret,
+      },
+      cache:
+        dependencies.repoCache === undefined
+          ? getDefaultRepoCache()
+          : dependencies.repoCache,
+    });
 
     return c.json({
       profile: {

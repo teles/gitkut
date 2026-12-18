@@ -1,0 +1,149 @@
+import {
+  fetchPublicReposByUsername,
+  GitHubRequestError,
+  type GitHubAppCredentials,
+  type GitHubRepo,
+} from "./github.js";
+
+const FRESH_FOR_MS = 10 * 60 * 1000;
+const KEEP_FOR_SECONDS = 24 * 60 * 60;
+
+export type RepoCacheStore = {
+  match(key: string): Promise<Response | undefined>;
+  put(key: string, response: Response): Promise<void>;
+};
+
+export type PublicReposResult = {
+  repos: GitHubRepo[];
+  source: "github" | "cache" | "stale-cache" | "unavailable";
+};
+
+type CachedRepos = {
+  fetchedAt: number;
+  repos: GitHubRepo[];
+};
+
+export function getDefaultRepoCache(): RepoCacheStore | null {
+  const storage = (globalThis as { caches?: { default?: RepoCacheStore } }).caches;
+
+  return storage?.default ?? null;
+}
+
+// A public profile must still render when GitHub is slow, down or rate
+// limiting us: serve repos from the cache while they are fresh, fall back to
+// the last copy we have when GitHub fails, and to an empty list as a last
+// resort. This function never throws.
+export async function loadPublicRepos(options: {
+  username: string;
+  cacheOrigin: string;
+  credentials?: GitHubAppCredentials;
+  cache?: RepoCacheStore | null;
+  now?: number;
+}): Promise<PublicReposResult> {
+  const now = options.now ?? Date.now();
+  const cache = options.cache ?? null;
+  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v1/${encodeURIComponent(
+    options.username.toLowerCase(),
+  )}`;
+  const cached = cache ? await readCachedRepos(cache, cacheKey) : null;
+
+  if (cached && now - cached.fetchedAt < FRESH_FOR_MS) {
+    return { repos: cached.repos, source: "cache" };
+  }
+
+  let repos: GitHubRepo[];
+
+  try {
+    repos = (
+      await fetchPublicReposByUsername(options.username, options.credentials)
+    ).map(pickRepoFields);
+  } catch (cause) {
+    console.error("Failed to load public repos from GitHub.", {
+      username: options.username,
+      fallback: cached ? "stale-cache" : "none",
+      ...describeFailure(cause),
+    });
+
+    return cached
+      ? { repos: cached.repos, source: "stale-cache" }
+      : { repos: [], source: "unavailable" };
+  }
+
+  if (cache) {
+    await writeCachedRepos(cache, cacheKey, { fetchedAt: now, repos });
+  }
+
+  return { repos, source: "github" };
+}
+
+async function readCachedRepos(
+  cache: RepoCacheStore,
+  cacheKey: string,
+): Promise<CachedRepos | null> {
+  try {
+    const response = await cache.match(cacheKey);
+
+    if (!response) {
+      return null;
+    }
+
+    const value = (await response.json()) as Partial<CachedRepos> | null;
+
+    if (!value || typeof value.fetchedAt !== "number" || !Array.isArray(value.repos)) {
+      return null;
+    }
+
+    return { fetchedAt: value.fetchedAt, repos: value.repos };
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedRepos(
+  cache: RepoCacheStore,
+  cacheKey: string,
+  entry: CachedRepos,
+): Promise<void> {
+  try {
+    await cache.put(
+      cacheKey,
+      new Response(JSON.stringify(entry), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": `public, max-age=${KEEP_FOR_SECONDS}`,
+        },
+      }),
+    );
+  } catch (cause) {
+    console.error("Failed to cache public repos.", cause);
+  }
+}
+
+// GitHub sends about a hundred fields per repository; keep only the ones the
+// API serves so a cache entry stays small.
+function pickRepoFields(repo: GitHubRepo): GitHubRepo {
+  return {
+    id: repo.id,
+    name: repo.name,
+    full_name: repo.full_name,
+    html_url: repo.html_url,
+    description: repo.description,
+    language: repo.language,
+    stargazers_count: repo.stargazers_count,
+    forks_count: repo.forks_count,
+    fork: repo.fork,
+    updated_at: repo.updated_at,
+  };
+}
+
+function describeFailure(cause: unknown): Record<string, unknown> {
+  if (cause instanceof GitHubRequestError) {
+    return {
+      status: cause.status,
+      rateLimitRemaining: cause.rateLimitRemaining,
+      rateLimitReset: cause.rateLimitReset,
+    };
+  }
+
+  return { error: cause instanceof Error ? cause.message : String(cause) };
+}

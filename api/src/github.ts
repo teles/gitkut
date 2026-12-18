@@ -35,6 +35,25 @@ export type GitHubTokenResponse = {
   error_description?: string;
 };
 
+export type GitHubAppCredentials = {
+  clientId: string;
+  clientSecret: string;
+};
+
+export class GitHubRequestError extends Error {
+  readonly status: number;
+  readonly rateLimitRemaining: string | null;
+  readonly rateLimitReset: string | null;
+
+  constructor(label: string, response: Response) {
+    super(`${label} failed: ${response.status}`);
+    this.name = "GitHubRequestError";
+    this.status = response.status;
+    this.rateLimitRemaining = response.headers.get("x-ratelimit-remaining");
+    this.rateLimitReset = response.headers.get("x-ratelimit-reset");
+  }
+}
+
 const GITHUB_API_HEADERS = {
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
@@ -75,7 +94,7 @@ export async function fetchGitHubUser(token: string): Promise<GitHubUser> {
   });
 
   if (!response.ok) {
-    throw new Error(`GitHub user request failed: ${response.status}`);
+    throw new GitHubRequestError("GitHub user request", response);
   }
 
   return response.json() as Promise<GitHubUser>;
@@ -97,14 +116,19 @@ export async function fetchRecentPublicRepos(token: string): Promise<GitHubRepo[
   });
 
   if (!response.ok) {
-    throw new Error(`GitHub repos request failed: ${response.status}`);
+    throw new GitHubRequestError("GitHub repos request", response);
   }
 
   return response.json() as Promise<GitHubRepo[]>;
 }
 
+// Anonymous GitHub calls share 60 requests/hour per egress IP, and a Worker
+// shares its egress IPs with every other Cloudflare customer, so that quota is
+// usually already spent. Authenticating as the OAuth app gives the app its own
+// 5,000 requests/hour, whatever IP the request leaves from.
 export async function fetchPublicReposByUsername(
   username: string,
+  credentials?: GitHubAppCredentials,
 ): Promise<GitHubRepo[]> {
   const params = new URLSearchParams({
     sort: "updated",
@@ -112,15 +136,23 @@ export async function fetchPublicReposByUsername(
     per_page: "12",
   });
 
+  const headers: Record<string, string> = { ...GITHUB_API_HEADERS };
+
+  if (credentials?.clientId && credentials.clientSecret) {
+    headers.Authorization = `Basic ${btoa(
+      `${credentials.clientId}:${credentials.clientSecret}`,
+    )}`;
+  }
+
   const response = await fetch(
     `https://api.github.com/users/${encodeURIComponent(username)}/repos?${params}`,
     {
-      headers: GITHUB_API_HEADERS,
+      headers,
     },
   );
 
   if (!response.ok) {
-    throw new Error(`GitHub public repos request failed: ${response.status}`);
+    throw new GitHubRequestError("GitHub public repos request", response);
   }
 
   return response.json() as Promise<GitHubRepo[]>;
