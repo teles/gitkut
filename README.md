@@ -119,9 +119,20 @@ Depois abra `http://localhost:5173` e clique em "Entrar com GitHub".
 
 ## Frontend tooling
 
-O frontend usa Nuxt em modo hibrido no Cloudflare Pages: a home autenticada
-continua client-side e os perfis publicos de um segmento, como `/teles`, podem
-ser renderizados com SSR na edge.
+O frontend usa Nuxt no Cloudflare Pages e todas as paginas sao renderizadas com
+SSR na edge: a landing (`/`), o inicio de quem esta logado (`/dashboard`), os
+perfis publicos (`/teles`) e os recados de cada perfil (`/teles/scrapbook`).
+
+### Idiomas
+
+A interface existe em ingles e em portugues do Brasil. Os textos ficam em
+`web/src/i18n/messages.ts`: o ingles e a referencia, e o TypeScript recusa uma
+traducao que deixe de fora uma chave ou um parametro. Todo texto novo de
+interface entra ali, nas duas linguas, e e lido com `useGitkutI18n()`.
+
+O idioma e escolhido no servidor: primeiro o cookie `gitkut_lang`, gravado pelo
+seletor "EN | PT" do topo, depois o `Accept-Language` do navegador, e por fim
+ingles.
 
 Storybook:
 
@@ -280,8 +291,23 @@ O frontend trata URLs com um unico segmento como perfil publico, exceto slugs
 reservados do produto como `api`, `auth`, `settings`, `communities`,
 `profile`, `repos`, `privacy` e `terms`.
 
-Com SSR habilitado no Nuxt, essas rotas publicas sao atendidas pela propria
-rota `web/src/pages/[slug].vue`, sem fallback de SPA em `_redirects`.
+Com SSR habilitado no Nuxt, essas rotas publicas sao atendidas pelas proprias
+rotas `web/src/pages/[slug]/index.vue` (perfil) e
+`web/src/pages/[slug]/scrapbook.vue` (recados, com `?page=N`), sem fallback de
+SPA em `_redirects`.
+
+## Recados
+
+Recados (scraps) sao mensagens publicas deixadas no perfil de alguem.
+
+- Qualquer pessoa le; para escrever e preciso estar logado.
+- A lista e sempre cronologica, do mais recente para o mais antigo, em paginas
+  de 10. Nao ha outra ordenacao.
+- Texto puro de ate 500 caracteres. Responder a um recado escreve na pagina de
+  quem o enviou, como no Orkut.
+- Quem escreveu e o dono da pagina podem apagar um recado.
+- O dono ve no topo quantos recados chegaram desde a ultima vez que abriu a
+  propria pagina de recados. Nao ha e-mail nem outra notificacao.
 
 ## Rotas da API
 
@@ -289,10 +315,14 @@ rota `web/src/pages/[slug].vue`, sem fallback de SPA em `_redirects`.
 - `GET /auth/github`: redireciona para o login do GitHub.
 - `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
 - `POST /auth/logout`: apaga a sessao no D1 e remove o cookie. Exige o header `Origin` de uma origem autorizada.
-- `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1.
+- `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1, com o `slug` da pagina dele e `newScraps`, a contagem de recados novos.
 - `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado.
 - `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 e repos publicos recentes do GitHub.
 - `GET /api/repos`: retorna repositorios publicos recentes do usuario autenticado, pelo mesmo cache do perfil publico.
+- `GET /api/profiles/:slug/scraps?page=1`: lista os recados de um perfil publico, do mais recente para o mais antigo.
+- `POST /api/profiles/:slug/scraps`: escreve um recado como o usuario autenticado. Limite de 5 por minuto e 100 por dia por pessoa.
+- `DELETE /api/scraps/:id`: apaga um recado. Vale para quem escreveu e para o dono da pagina.
+- `POST /api/scrapbook/seen`: marca os recados do usuario autenticado como vistos, o que zera o contador.
 
 Os dados do GitHub (usuario e repositorios) sao uma copia renovada a cada 10
 minutos. `GET /api/me?refresh=1` e `GET /api/repos?refresh=1`, usados pelo botao
