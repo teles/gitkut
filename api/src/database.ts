@@ -31,7 +31,11 @@ export type GitkutProfileRecord = {
   githubSyncedAt: string;
   /** When the user last opened their scrapbook; null if they never did. */
   scrapsSeenAt: string | null;
+  /** Who may write on their scrapbook. */
+  scrapsPolicy: ScrapsPolicy;
 };
+
+export type ScrapsPolicy = "anyone" | "friends";
 
 type GitkutProfileRow = {
   user_id: string;
@@ -60,6 +64,7 @@ type GitkutProfileRow = {
   last_login_at: string | null;
   github_synced_at: string;
   scraps_seen_at: string | null;
+  scraps_policy: string;
 };
 
 const PROFILE_COLUMNS = `
@@ -87,6 +92,7 @@ const PROFILE_COLUMNS = `
   profiles.theme,
   profiles.is_public,
   profiles.scraps_seen_at,
+  profiles.scraps_policy,
   profiles.created_at AS profile_created_at,
   profiles.updated_at AS profile_updated_at
 `;
@@ -300,5 +306,17 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     lastLoginAt: row.last_login_at,
     githubSyncedAt: row.github_synced_at,
     scrapsSeenAt: row.scraps_seen_at,
+    scrapsPolicy: row.scraps_policy === "friends" ? "friends" : "anyone",
   };
+}
+
+export async function setScrapsPolicy(
+  db: D1Database,
+  userId: string,
+  policy: ScrapsPolicy,
+): Promise<void> {
+  await db
+    .prepare("UPDATE profiles SET scraps_policy = ?2 WHERE user_id = ?1")
+    .bind(userId, policy)
+    .run();
 }

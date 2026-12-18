@@ -158,3 +158,39 @@ export async function fetchPublicReposByUsername(
 
   return response.json() as Promise<GitHubRepo[]>;
 }
+
+export type GitHubFollowKind = "following" | "followers";
+
+/**
+ * The numeric ids of the accounts someone follows, or of their followers, read
+ * a hundred at a time up to `maxPages` pages.
+ */
+export async function fetchGitHubFollowIds(
+  username: string,
+  kind: GitHubFollowKind,
+  options: { credentials?: GitHubAppCredentials; maxPages: number },
+): Promise<number[]> {
+  const ids: number[] = [];
+
+  for (let page = 1; page <= options.maxPages; page += 1) {
+    const params = new URLSearchParams({ per_page: "100", page: String(page) });
+    const response = await fetch(
+      `https://api.github.com/users/${encodeURIComponent(username)}/${kind}?${params}`,
+      { headers: publicApiHeaders(options.credentials) },
+    );
+
+    if (!response.ok) {
+      throw new GitHubRequestError(`GitHub ${kind} request`, response);
+    }
+
+    const accounts = (await response.json()) as { id: number }[];
+
+    ids.push(...accounts.map((account) => account.id));
+
+    if (accounts.length < 100) {
+      break;
+    }
+  }
+
+  return ids;
+}

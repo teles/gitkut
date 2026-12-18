@@ -170,6 +170,11 @@ the SHA-256 hash of the session id, the user and the expiry date.
 The third migration adds `profiles.scraps_seen_at`, the moment the owner last
 opened their scrapbook, and an index used by the posting limits.
 
+The fourth migration adds `friendships` (one row per pair of people, with who
+asked and whether the request is pending, ignored or accepted),
+`friend_request_log` (the requests sent in the last day, for the daily limit)
+and `profiles.scraps_policy` (who may write on the scrapbook).
+
 Apply migrations locally:
 
 ```bash
@@ -233,8 +238,8 @@ This endpoint reads the public Gitkut profile from D1 and fetches recent public
 repositories from GitHub by username.
 
 Reserved profile slugs are handled in `src/slugs.ts`. Product routes such as
-`api`, `auth`, `settings`, `profile`, `repos`, `communities`, `privacy`, and
-`terms` are not treated as public usernames.
+`api`, `auth`, `settings`, `profile`, `repos`, `communities`, `friends`,
+`privacy`, and `terms` are not treated as public usernames.
 
 ## Scrapbook
 
@@ -259,6 +264,48 @@ POST   /api/scrapbook/seen
 - `GET /api/me` includes `newScraps`: how many scraps other people wrote on the
   user's page since `scrapsSeenAt`. `POST /api/scrapbook/seen` moves that mark
   to now; the web app calls it when the owner opens their scrapbook.
+- `POST /api/scrapbook/settings { "whoCanWrite": "anyone" | "friends" }` lets
+  the owner keep their scrapbook for friends. Others then get 403 with
+  `code: "friends_only"`; the owner can always write. The profile and
+  `/api/me` include `whoCanWrite`.
+
+## Friends
+
+Friendship works both ways: one person asks, the other accepts.
+
+```text
+GET    /api/profiles/:slug/friends?page=1&limit=24
+GET    /api/profiles/:slug/friendship
+POST   /api/profiles/:slug/friendship
+DELETE /api/profiles/:slug/friendship
+GET    /api/friends?page=1&limit=24
+GET    /api/friends/requests
+GET    /api/friends/suggestions
+```
+
+- Anyone can see someone's friends, A to Z, in pages of 24 (`limit` up to 48).
+  Friends whose profile is private are left out of that list, not out of one's
+  own list at `/api/friends`.
+- `GET .../friendship` says where the signed-in person stands with the owner:
+  `self`, `none`, `sent`, `received` or `friends` (with `since`), plus up to 9
+  friends in common and their total.
+- `POST .../friendship` sends a request (201), or accepts one when the other
+  person asked first (200). Sending one again changes nothing.
+- `DELETE .../friendship` cancels a request one sent, ends a friendship, or
+  ignores a request one received. Nobody is told: whoever sent an ignored
+  request keeps seeing it as sent. Asking back later still accepts it.
+- One person can send 50 new requests a day; cancelled ones still count.
+  Accepting a request is never limited. Past that the API answers 429 with
+  `Retry-After`.
+- `GET /api/me` includes `friendRequests`: requests waiting for an answer.
+- Suggestions come only from GitHub: people on Gitkut whom the user follows
+  there, who follow them, or both, each with its `reason` (`following`,
+  `follower`, `mutual`). Friends, open requests, private profiles and people
+  the user ignored are left out. The follow lists are read with the OAuth app
+  credentials, 300 accounts each way at most, and kept for an hour in the
+  Workers cache. When GitHub fails and there is no copy, the answer has
+  `unavailable: true`. `followingNotOnGitkut` counts the accounts the user
+  follows that have no Gitkut account yet.
 
 ## Production variables
 

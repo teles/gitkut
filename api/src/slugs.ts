@@ -13,6 +13,7 @@ const RESERVED_PROFILE_SLUGS = new Set([
   "docs",
   "explore",
   "favicon.ico",
+  "friends",
   "help",
   "home",
   "login",

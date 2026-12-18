@@ -8,15 +8,33 @@ import {
   findGitkutProfileBySessionId,
   findPublicGitkutProfileBySlug,
   getGitkutUserId,
+  setScrapsPolicy,
   syncGitHubUserWithD1,
   type GitkutProfileRecord,
 } from "./database.js";
+import {
+  areFriends,
+  countGitkutUsersAmong,
+  countIncomingRequests,
+  findFriendship,
+  findSuggestions,
+  friendRequestCooldownSeconds,
+  FRIENDS_MAX_PAGE_SIZE,
+  FRIENDS_PAGE_SIZE,
+  friendsInCommon,
+  getRelation,
+  listFriends,
+  listIncomingRequests,
+  removeFriendship,
+  requestFriendship,
+} from "./friendships.js";
 import {
   exchangeCodeForToken,
   fetchGitHubUser,
   fetchGitHubUserById,
   type GitHubRepo,
 } from "./github.js";
+import { loadGitHubFollows } from "./githubFollows.js";
 import {
   getDefaultRepoCache,
   GITHUB_DATA_FRESH_FOR_MS,
@@ -75,7 +93,13 @@ const PRIVATE_ROUTES = [
   "/api/repos",
   "/api/scraps/*",
   "/api/scrapbook/*",
+  "/api/friends",
+  "/api/friends/*",
+  "/api/profiles/:slug/friendship",
 ];
+// How many suggestions and friends-in-common one answer carries.
+const SUGGESTIONS_LIMIT = 24;
+const IN_COMMON_LIMIT = 9;
 // A scrap is at most 500 characters; nothing the API accepts needs more.
 const MAX_JSON_BODY_LENGTH = 8000;
 
@@ -179,9 +203,15 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profile",
         "/api/profiles/:slug",
         "/api/profiles/:slug/scraps",
+        "/api/profiles/:slug/friends",
+        "/api/profiles/:slug/friendship",
         "/api/repos",
         "/api/scraps/:id",
         "/api/scrapbook/seen",
+        "/api/scrapbook/settings",
+        "/api/friends",
+        "/api/friends/requests",
+        "/api/friends/suggestions",
       ],
     });
   });
@@ -316,11 +346,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     const profile = await withFreshGitHubData(c, session);
-    const newScraps = await countNewScraps(
-      database(c),
-      profile.userId,
-      profile.scrapsSeenAt,
-    );
+    const [newScraps, friendRequests] = await Promise.all([
+      countNewScraps(database(c), profile.userId, profile.scrapsSeenAt),
+      countIncomingRequests(database(c), profile.userId),
+    ]);
 
     return c.json({
       id: profile.githubId,
@@ -336,6 +365,8 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       slug: profile.slug,
       newScraps,
       scrapsSeenAt: profile.scrapsSeenAt,
+      friendRequests,
+      whoCanWrite: profile.scrapsPolicy,
     });
   });
 
@@ -367,6 +398,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         currentlyHackingOn: profile.currentlyHackingOn,
         theme: profile.theme,
         isPublic: profile.isPublic,
+        whoCanWrite: profile.scrapsPolicy,
         createdAt: profile.createdAt,
         updatedAt: profile.updatedAt,
       },
@@ -431,6 +463,22 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     if (owner instanceof Response) {
       return owner;
+    }
+
+    // The owner can keep their scrapbook for friends only. They can always
+    // write on it themselves.
+    if (
+      owner.scrapsPolicy === "friends" &&
+      owner.userId !== author.userId &&
+      !(await areFriends(database(c), owner.userId, author.userId))
+    ) {
+      return c.json(
+        {
+          error: "Only friends of this person can write on their scrapbook.",
+          code: "friends_only",
+        },
+        403,
+      );
     }
 
     const body = await readJsonBody(c);
@@ -504,6 +552,227 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     const seenAt = await markScrapsSeen(database(c), user.userId);
 
     return c.json({ ok: true, seenAt });
+  });
+
+  app.post("/api/scrapbook/settings", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const { whoCanWrite } = await readJsonBody(c);
+
+    if (whoCanWrite !== "anyone" && whoCanWrite !== "friends") {
+      return c.json(
+        {
+          error: 'whoCanWrite must be "anyone" or "friends".',
+          code: "invalid_setting",
+        },
+        400,
+      );
+    }
+
+    await setScrapsPolicy(database(c), user.userId, whoCanWrite);
+
+    return c.json({ whoCanWrite });
+  });
+
+  // Anyone can see who someone's friends are, as on the profile itself.
+  // Friends whose own profile is private are left out.
+  app.get("/api/profiles/:slug/friends", async (c) => {
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const page = positiveInteger(c.req.query("page")) ?? 1;
+    const pageSize = Math.min(
+      positiveInteger(c.req.query("limit")) ?? FRIENDS_PAGE_SIZE,
+      FRIENDS_MAX_PAGE_SIZE,
+    );
+    const { friends, total } = await listFriends(database(c), owner.userId, {
+      page,
+      pageSize,
+      publicOnly: true,
+    });
+
+    return c.json({ friends, page, pageSize, total });
+  });
+
+  // Where the signed-in person stands with the owner of a profile, and the
+  // friends they share.
+  app.get("/api/profiles/:slug/friendship", async (c) => {
+    const viewer = await authenticate(c);
+
+    if (viewer instanceof Response) {
+      return viewer;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const { relation, since } = await getRelation(
+      database(c),
+      viewer.userId,
+      owner.userId,
+    );
+    const inCommon =
+      relation === "self"
+        ? { friends: [], total: 0 }
+        : await friendsInCommon(
+            database(c),
+            viewer.userId,
+            owner.userId,
+            IN_COMMON_LIMIT,
+          );
+
+    return c.json({ relation, since, inCommon });
+  });
+
+  // Asks the owner of a profile to be friends, or accepts their request when
+  // they asked first.
+  app.post("/api/profiles/:slug/friendship", async (c) => {
+    const viewer = await authenticate(c);
+
+    if (viewer instanceof Response) {
+      return viewer;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    if (owner.userId === viewer.userId) {
+      return c.json(
+        { error: "You cannot be friends with yourself.", code: "self" },
+        400,
+      );
+    }
+
+    // Only a brand new request counts toward the daily limit.
+    if (!(await findFriendship(database(c), viewer.userId, owner.userId))) {
+      const cooldown = await friendRequestCooldownSeconds(database(c), viewer.userId);
+
+      if (cooldown > 0) {
+        c.header("Retry-After", String(cooldown));
+
+        return c.json(
+          {
+            error: "You have sent many friend requests today. Try again later.",
+            code: "rate_limited",
+          },
+          429,
+        );
+      }
+    }
+
+    const { relation, since, requested } = await requestFriendship(
+      database(c),
+      viewer.userId,
+      owner.userId,
+    );
+
+    return c.json({ relation, since }, requested ? 201 : 200);
+  });
+
+  // Cancels a request the viewer sent, ends a friendship, or ignores a
+  // request the viewer received. Nobody is told.
+  app.delete("/api/profiles/:slug/friendship", async (c) => {
+    const viewer = await authenticate(c);
+
+    if (viewer instanceof Response) {
+      return viewer;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    if (owner.userId === viewer.userId) {
+      return c.json(
+        { error: "You cannot be friends with yourself.", code: "self" },
+        400,
+      );
+    }
+
+    return c.json(await removeFriendship(database(c), viewer.userId, owner.userId));
+  });
+
+  app.get("/api/friends", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const page = positiveInteger(c.req.query("page")) ?? 1;
+    const pageSize = Math.min(
+      positiveInteger(c.req.query("limit")) ?? FRIENDS_PAGE_SIZE,
+      FRIENDS_MAX_PAGE_SIZE,
+    );
+    const { friends, total } = await listFriends(database(c), user.userId, {
+      page,
+      pageSize,
+      publicOnly: false,
+    });
+
+    return c.json({ friends, page, pageSize, total });
+  });
+
+  app.get("/api/friends/requests", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json({ requests: await listIncomingRequests(database(c), user.userId) });
+  });
+
+  // People to add, found through GitHub: who the user follows there and who
+  // follows them. Nothing else is used to pick them, and each one says why it
+  // is there.
+  app.get("/api/friends/suggestions", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const follows = await loadGitHubFollows({
+      username: user.username,
+      cacheOrigin: new URL(c.req.url).origin,
+      credentials: {
+        clientId: config.githubClientId,
+        clientSecret: config.githubClientSecret,
+      },
+      cache:
+        dependencies.repoCache === undefined
+          ? getDefaultRepoCache()
+          : dependencies.repoCache,
+    });
+    const [suggestions, followingOnGitkut] = await Promise.all([
+      findSuggestions(database(c), user.userId, follows),
+      countGitkutUsersAmong(database(c), follows.following),
+    ]);
+
+    return c.json({
+      suggestions: suggestions
+        .slice(0, SUGGESTIONS_LIMIT)
+        .map(({ githubId: _githubId, ...suggestion }) => suggestion),
+      total: suggestions.length,
+      followingNotOnGitkut: Math.max(0, user.following - followingOnGitkut),
+      unavailable: follows.source === "unavailable",
+    });
   });
 
   // Resolves the :slug of a route to a profile anyone may see, or to the

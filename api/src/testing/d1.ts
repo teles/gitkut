@@ -2,10 +2,16 @@ import { getPlatformProxy } from "wrangler";
 import initialMigration from "../../migrations/0001_initial_gitkut_social_graph.sql?raw";
 import sessionsMigration from "../../migrations/0002_sessions.sql?raw";
 import scrapbookMigration from "../../migrations/0003_scrapbook.sql?raw";
+import friendshipsMigration from "../../migrations/0004_friendships.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
-const MIGRATIONS = [initialMigration, sessionsMigration, scrapbookMigration];
+const MIGRATIONS = [
+  initialMigration,
+  sessionsMigration,
+  scrapbookMigration,
+  friendshipsMigration,
+];
 
 export type TestDatabase = {
   db: D1Database;
@@ -31,6 +37,8 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     async reset() {
       await db.batch([
         db.prepare("DELETE FROM sessions"),
+        db.prepare("DELETE FROM friend_request_log"),
+        db.prepare("DELETE FROM friendships"),
         db.prepare("DELETE FROM scraps"),
         db.prepare("DELETE FROM profiles"),
         db.prepare("DELETE FROM users"),

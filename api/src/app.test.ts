@@ -83,6 +83,8 @@ const serializedMe = {
   slug: "teles",
   newScraps: 0,
   scrapsSeenAt: null,
+  friendRequests: 0,
+  whoCanWrite: "anyone",
 };
 
 const octocat: GitHubUser = {
@@ -191,6 +193,8 @@ function stubGitHub(
     user?: GitHubReply;
     userById?: GitHubReply;
     repos?: GitHubReply;
+    following?: (url: URL) => Response;
+    followers?: (url: URL) => Response;
   } = {},
 ) {
   const fetchMock = vi.fn(async (url: string, _init?: FetchInit) => {
@@ -204,6 +208,14 @@ function stubGitHub(
 
     if (url.startsWith("https://api.github.com/user/")) {
       return (replies.userById ?? (() => Response.json(githubUser)))();
+    }
+
+    if (/^https:\/\/api\.github\.com\/users\/[^/]+\/following/.test(url)) {
+      return (replies.following ?? (() => Response.json([])))(new URL(url));
+    }
+
+    if (/^https:\/\/api\.github\.com\/users\/[^/]+\/followers/.test(url)) {
+      return (replies.followers ?? (() => Response.json([])))(new URL(url));
     }
 
     if (url.startsWith("https://api.github.com/users/")) {
@@ -1713,6 +1725,720 @@ describe("scrapbook", () => {
       expect((await markSeen(null)).status).toBe(401);
       expect((await markSeen(teles, "https://evil.example")).status).toBe(403);
       expect((await me(teles)).scrapsSeenAt).toBeNull();
+    });
+  });
+});
+
+describe("friendships", () => {
+  type FriendCardBody = {
+    username: string;
+    name: string;
+    avatarUrl: string;
+    slug: string | null;
+  };
+  type App = ReturnType<typeof createProductionApp>["app"];
+
+  const mona: GitHubUser = {
+    ...githubUser,
+    id: 9919,
+    login: "mona",
+    name: "Mona Lisa",
+    avatar_url: "https://avatars.githubusercontent.com/u/9919?v=4",
+    html_url: "https://github.com/mona",
+    bio: null,
+  };
+
+  let app: App;
+  let env: WorkerBindings;
+  let teles: string;
+  let octo: string;
+
+  beforeEach(async () => {
+    stubGitHub();
+    ({ app, env } = createProductionApp());
+    teles = await signIn(githubUser);
+    octo = await signIn(octocat);
+  });
+
+  function call(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    options: { session?: string | null; origin?: string | null; body?: unknown } = {},
+  ) {
+    const origin = options.origin === undefined ? "https://gitkut.com" : options.origin;
+
+    return app.request(
+      `https://api.gitkut.com${path}`,
+      {
+        method,
+        headers: {
+          ...(origin && method !== "GET" ? { origin } : {}),
+          ...(options.session ? { cookie: `gitkut_session=${options.session}` } : {}),
+          ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      },
+      env,
+    );
+  }
+
+  async function relation(session: string, slug: string) {
+    const response = await call("GET", `/api/profiles/${slug}/friendship`, { session });
+
+    expect(response.status).toBe(200);
+
+    return (await response.json()) as {
+      relation: string;
+      since: string | null;
+      inCommon: { total: number; friends: FriendCardBody[] };
+    };
+  }
+
+  const ask = (session: string, slug: string) =>
+    call("POST", `/api/profiles/${slug}/friendship`, { session });
+  const undo = (session: string, slug: string) =>
+    call("DELETE", `/api/profiles/${slug}/friendship`, { session });
+
+  async function befriend(a: string, aSlug: string, b: string, bSlug: string) {
+    expect((await ask(a, bSlug)).status).toBe(201);
+    expect((await ask(b, aSlug)).status).toBe(200);
+  }
+
+  async function me(session: string) {
+    return (await (await call("GET", "/api/me", { session })).json()) as {
+      friendRequests: number;
+      whoCanWrite: string;
+    };
+  }
+
+  function rowCount(table: string): Promise<number> {
+    return database.db
+      .prepare(`SELECT COUNT(*) AS total FROM ${table}`)
+      .first<{ total: number }>()
+      .then((row) => row?.total ?? 0);
+  }
+
+  describe("asking and answering", () => {
+    it("starts with nothing between two people", async () => {
+      expect(await relation(teles, "octocat")).toEqual({
+        relation: "none",
+        since: null,
+        inCommon: { total: 0, friends: [] },
+      });
+    });
+
+    it("says when the profile is the viewer's own", async () => {
+      expect((await relation(teles, "teles")).relation).toBe("self");
+    });
+
+    it("sends a request that the other person sees as received", async () => {
+      const response = await ask(octo, "teles");
+
+      expect(response.status).toBe(201);
+      expect(await response.json()).toEqual({ relation: "sent", since: null });
+      expect((await relation(octo, "teles")).relation).toBe("sent");
+      expect((await relation(teles, "octocat")).relation).toBe("received");
+      expect((await me(teles)).friendRequests).toBe(1);
+      expect((await me(octo)).friendRequests).toBe(0);
+    });
+
+    it("does not send the same request twice", async () => {
+      await ask(octo, "teles");
+
+      const again = await ask(octo, "teles");
+
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual({ relation: "sent", since: null });
+      expect(await rowCount("friendships")).toBe(1);
+      expect(await rowCount("friend_request_log")).toBe(1);
+    });
+
+    it("makes two people friends when the second one asks back", async () => {
+      await ask(octo, "teles");
+
+      const response = await ask(teles, "octocat");
+      const since = new Date(NOW).toISOString();
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ relation: "friends", since });
+      expect(await relation(teles, "octocat")).toMatchObject({
+        relation: "friends",
+        since,
+      });
+      expect(await relation(octo, "teles")).toMatchObject({
+        relation: "friends",
+        since,
+      });
+      expect((await me(teles)).friendRequests).toBe(0);
+    });
+
+    it("ignores a request without telling the person who sent it", async () => {
+      await ask(octo, "teles");
+
+      const response = await undo(teles, "octocat");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ relation: "none" });
+      expect((await relation(teles, "octocat")).relation).toBe("none");
+      expect((await relation(octo, "teles")).relation).toBe("sent");
+      expect((await me(teles)).friendRequests).toBe(0);
+
+      const list = await call("GET", "/api/friends/requests", { session: teles });
+
+      expect(await list.json()).toEqual({ requests: [] });
+    });
+
+    it("lets someone who ignored a request accept it later by asking", async () => {
+      await ask(octo, "teles");
+      await undo(teles, "octocat");
+
+      const response = await ask(teles, "octocat");
+
+      expect(await response.json()).toMatchObject({ relation: "friends" });
+      expect((await relation(octo, "teles")).relation).toBe("friends");
+    });
+
+    it("lets the person who asked cancel the request", async () => {
+      await ask(octo, "teles");
+
+      await undo(octo, "teles");
+
+      expect((await relation(octo, "teles")).relation).toBe("none");
+      expect((await relation(teles, "octocat")).relation).toBe("none");
+      expect((await me(teles)).friendRequests).toBe(0);
+      expect(await rowCount("friendships")).toBe(0);
+    });
+
+    it("lets either friend end the friendship", async () => {
+      await befriend(octo, "octocat", teles, "teles");
+
+      await undo(teles, "octocat");
+
+      expect((await relation(octo, "teles")).relation).toBe("none");
+      expect((await relation(teles, "octocat")).relation).toBe("none");
+    });
+
+    it("refuses a friendship with oneself", async () => {
+      const asked = await ask(teles, "teles");
+      const undone = await undo(teles, "teles");
+
+      expect(asked.status).toBe(400);
+      expect(await asked.json()).toMatchObject({ code: "self" });
+      expect(undone.status).toBe(400);
+      expect(await rowCount("friendships")).toBe(0);
+    });
+
+    it("returns 404 for a profile that does not exist", async () => {
+      expect((await ask(teles, "nobody")).status).toBe(404);
+      expect((await undo(teles, "nobody")).status).toBe(404);
+      expect(
+        (await call("GET", "/api/profiles/nobody/friendship", { session: teles }))
+          .status,
+      ).toBe(404);
+    });
+
+    it("requires a session", async () => {
+      expect((await call("POST", "/api/profiles/teles/friendship")).status).toBe(401);
+      expect((await call("DELETE", "/api/profiles/teles/friendship")).status).toBe(401);
+      expect((await call("GET", "/api/profiles/teles/friendship")).status).toBe(401);
+      expect(await rowCount("friendships")).toBe(0);
+    });
+
+    it.each([
+      ["another site", "https://evil.example"],
+      ["no origin at all", null],
+    ])("refuses a change sent from %s", async (_name, origin) => {
+      await ask(octo, "teles");
+
+      const asked = await call("POST", "/api/profiles/hubot/friendship", {
+        session: teles,
+        origin,
+      });
+      const undone = await call("DELETE", "/api/profiles/octocat/friendship", {
+        session: teles,
+        origin,
+      });
+
+      expect(asked.status).toBe(403);
+      expect(undone.status).toBe(403);
+      expect((await relation(teles, "octocat")).relation).toBe("received");
+    });
+
+    it("is never stored by a cache", async () => {
+      const response = await call("GET", "/api/profiles/octocat/friendship", {
+        session: teles,
+      });
+
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    });
+  });
+
+  describe("daily limit", () => {
+    async function fillLog(user: GitHubUser, count: number, oldestAgoMs: number) {
+      await database.db.batch(
+        Array.from({ length: count }, (_, index) =>
+          database.db
+            .prepare(
+              "INSERT INTO friend_request_log (user_id, created_at) VALUES (?1, ?2)",
+            )
+            .bind(
+              getGitkutUserId(user.id),
+              new Date(NOW - oldestAgoMs + index * 1000).toISOString(),
+            ),
+        ),
+      );
+    }
+
+    it("stops new requests after 50 in a day, cancelled ones included", async () => {
+      await fillLog(octocat, 50, 23 * 60 * MINUTE);
+
+      const response = await ask(octo, "teles");
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("retry-after")).toBe("3600");
+      expect(await response.json()).toMatchObject({ code: "rate_limited" });
+      expect(await rowCount("friendships")).toBe(0);
+    });
+
+    it("forgets requests older than a day", async () => {
+      await fillLog(octocat, 50, DAY + MINUTE);
+
+      expect((await ask(octo, "teles")).status).toBe(201);
+    });
+
+    it("still lets someone accept a request while at the limit", async () => {
+      await ask(teles, "octocat");
+      await fillLog(octocat, 50, 60 * MINUTE);
+
+      const response = await ask(octo, "teles");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ relation: "friends" });
+    });
+  });
+
+  describe("lists", () => {
+    let hub: string;
+    let monaSession: string;
+
+    beforeEach(async () => {
+      hub = await signIn(hubot);
+      monaSession = await signIn(mona);
+    });
+
+    it("shows anyone a person's friends, A to Z", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await befriend(teles, "teles", hub, "hubot");
+      await befriend(teles, "teles", monaSession, "mona");
+
+      const response = await call("GET", "/api/profiles/teles/friends");
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBeNull();
+      expect(await response.json()).toEqual({
+        friends: [
+          {
+            username: "hubot",
+            name: "Hubot",
+            avatarUrl: hubot.avatar_url,
+            slug: "hubot",
+          },
+          {
+            username: "mona",
+            name: "Mona Lisa",
+            avatarUrl: mona.avatar_url,
+            slug: "mona",
+          },
+          {
+            username: "octocat",
+            name: "The Octocat",
+            avatarUrl: octocat.avatar_url,
+            slug: "octocat",
+          },
+        ],
+        page: 1,
+        pageSize: 24,
+        total: 3,
+      });
+    });
+
+    it("does not list pending or ignored requests as friends", async () => {
+      await ask(octo, "teles");
+      await ask(hub, "teles");
+      await undo(teles, "hubot");
+
+      const body = (await (
+        await call("GET", "/api/profiles/teles/friends")
+      ).json()) as {
+        total: number;
+      };
+
+      expect(body.total).toBe(0);
+    });
+
+    it("splits the list into pages", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await befriend(teles, "teles", hub, "hubot");
+      await befriend(teles, "teles", monaSession, "mona");
+
+      const first = (await (
+        await call("GET", "/api/profiles/teles/friends?limit=2")
+      ).json()) as { friends: FriendCardBody[]; total: number; pageSize: number };
+      const second = (await (
+        await call("GET", "/api/profiles/teles/friends?limit=2&page=2")
+      ).json()) as { friends: FriendCardBody[] };
+
+      expect(first.pageSize).toBe(2);
+      expect(first.total).toBe(3);
+      expect(first.friends.map((friend) => friend.username)).toEqual(["hubot", "mona"]);
+      expect(second.friends.map((friend) => friend.username)).toEqual(["octocat"]);
+    });
+
+    it("leaves friends with a private profile out of public lists, but not out of one's own", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await befriend(teles, "teles", hub, "hubot");
+      await database.db
+        .prepare("UPDATE profiles SET is_public = 0 WHERE user_id = ?1")
+        .bind(getGitkutUserId(hubot.id))
+        .run();
+
+      const publicList = (await (
+        await call("GET", "/api/profiles/teles/friends")
+      ).json()) as { friends: FriendCardBody[]; total: number };
+      const ownResponse = await call("GET", "/api/friends", { session: teles });
+      const ownList = (await ownResponse.json()) as {
+        friends: FriendCardBody[];
+        total: number;
+      };
+
+      expect(publicList.total).toBe(1);
+      expect(publicList.friends.map((friend) => friend.username)).toEqual(["octocat"]);
+      expect(ownResponse.headers.get("cache-control")).toBe("no-store");
+      expect(ownList.total).toBe(2);
+      expect(ownList.friends).toContainEqual(
+        expect.objectContaining({ username: "hubot", slug: null }),
+      );
+    });
+
+    it("requires a session for one's own list", async () => {
+      expect((await call("GET", "/api/friends")).status).toBe(401);
+      expect((await call("GET", "/api/friends/requests")).status).toBe(401);
+    });
+
+    it("shows the friends two people share", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await befriend(teles, "teles", hub, "hubot");
+      await befriend(monaSession, "mona", octo, "octocat");
+
+      const seen = await relation(teles, "mona");
+
+      expect(seen.relation).toBe("none");
+      expect(seen.inCommon).toEqual({
+        total: 1,
+        friends: [
+          {
+            username: "octocat",
+            name: "The Octocat",
+            avatarUrl: octocat.avatar_url,
+            slug: "octocat",
+          },
+        ],
+      });
+    });
+
+    it("lists requests waiting for an answer, newest first, with friends in common", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await befriend(monaSession, "mona", octo, "octocat");
+      await ask(hub, "teles");
+      vi.setSystemTime(NOW + MINUTE);
+      await ask(monaSession, "teles");
+
+      const response = await call("GET", "/api/friends/requests", { session: teles });
+
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({
+        requests: [
+          {
+            username: "mona",
+            name: "Mona Lisa",
+            avatarUrl: mona.avatar_url,
+            slug: "mona",
+            createdAt: new Date(NOW + MINUTE).toISOString(),
+            friendsInCommon: 1,
+          },
+          {
+            username: "hubot",
+            name: "Hubot",
+            avatarUrl: hubot.avatar_url,
+            slug: "hubot",
+            createdAt: new Date(NOW).toISOString(),
+            friendsInCommon: 0,
+          },
+        ],
+      });
+    });
+
+    it("removes everything about an account that is deleted", async () => {
+      await befriend(teles, "teles", octo, "octocat");
+      await ask(hub, "teles");
+      await database.db
+        .prepare("DELETE FROM users WHERE id = ?1")
+        .bind(getGitkutUserId(octocat.id))
+        .run();
+      await database.db
+        .prepare("DELETE FROM users WHERE id = ?1")
+        .bind(getGitkutUserId(hubot.id))
+        .run();
+
+      expect(await rowCount("friendships")).toBe(0);
+      expect((await me(teles)).friendRequests).toBe(0);
+    });
+  });
+
+  describe("suggestions", () => {
+    function follows(ids: number[]) {
+      return () => Response.json(ids.map((id) => ({ id, login: `user${id}` })));
+    }
+
+    async function suggestions(session: string = teles) {
+      const response = await call("GET", "/api/friends/suggestions", { session });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+
+      return (await response.json()) as {
+        suggestions: (FriendCardBody & { reason: string })[];
+        total: number;
+        followingNotOnGitkut: number;
+        unavailable: boolean;
+      };
+    }
+
+    it("suggests people on Gitkut who follow or are followed on GitHub, saying why", async () => {
+      await signIn(hubot);
+      await signIn(mona);
+      stubGitHub({
+        following: follows([octocat.id, mona.id, 424242]),
+        followers: follows([octocat.id, hubot.id]),
+      });
+
+      const body = await suggestions();
+
+      expect(body).toEqual({
+        suggestions: [
+          {
+            username: "octocat",
+            name: "The Octocat",
+            avatarUrl: octocat.avatar_url,
+            slug: "octocat",
+            reason: "mutual",
+          },
+          {
+            username: "mona",
+            name: "Mona Lisa",
+            avatarUrl: mona.avatar_url,
+            slug: "mona",
+            reason: "following",
+          },
+          {
+            username: "hubot",
+            name: "Hubot",
+            avatarUrl: hubot.avatar_url,
+            slug: "hubot",
+            reason: "follower",
+          },
+        ],
+        total: 3,
+        // teles follows 100 accounts on GitHub; 2 of them are on Gitkut.
+        followingNotOnGitkut: 98,
+        unavailable: false,
+      });
+    });
+
+    it("leaves out friends, open requests, private profiles and the user", async () => {
+      const hub = await signIn(hubot);
+      const monaSession = await signIn(mona);
+      await befriend(teles, "teles", octo, "octocat");
+      await ask(hub, "teles");
+      await ask(teles, "mona");
+      await signIn({ ...githubUser, id: 777, login: "shy", name: "Shy" });
+      await database.db
+        .prepare("UPDATE profiles SET is_public = 0 WHERE user_id = ?1")
+        .bind(getGitkutUserId(777))
+        .run();
+      stubGitHub({
+        following: follows([octocat.id, hubot.id, mona.id, 777, githubUser.id]),
+      });
+
+      expect((await suggestions()).suggestions).toEqual([]);
+      expect(monaSession).toBeTruthy();
+    });
+
+    it("reads every page of a long follow list, up to three", async () => {
+      const page = (url: URL) => {
+        const number = Number(url.searchParams.get("page"));
+        const ids = Array.from({ length: 100 }, (_, index) => number * 1000 + index);
+
+        return Response.json(ids.map((id) => ({ id })));
+      };
+      const fetchMock = stubGitHub({ following: page, followers: follows([]) });
+
+      await suggestions();
+
+      const followingCalls = requestedUrls(fetchMock).filter((url) =>
+        url.includes("/following"),
+      );
+
+      expect(followingCalls).toHaveLength(3);
+      expect(followingCalls[0]).toBe(
+        "https://api.github.com/users/teles/following?per_page=100&page=1",
+      );
+      expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
+        Authorization: `Basic ${btoa("client-id:client-secret")}`,
+      });
+    });
+
+    it("keeps the follow lists for an hour", async () => {
+      ({ app, env } = createProductionApp({ repoCache: createMemoryCache() }));
+      const fetchMock = stubGitHub({ following: follows([octocat.id]) });
+
+      await suggestions();
+      vi.setSystemTime(NOW + 59 * MINUTE);
+      const cached = await suggestions();
+
+      expect(cached.suggestions.map((person) => person.username)).toEqual(["octocat"]);
+      expect(
+        requestedUrls(fetchMock).filter((url) => url.includes("/follow")),
+      ).toHaveLength(2);
+
+      vi.setSystemTime(NOW + 61 * MINUTE);
+      await suggestions();
+
+      expect(
+        requestedUrls(fetchMock).filter((url) => url.includes("/follow")),
+      ).toHaveLength(4);
+    });
+
+    it("says so when GitHub cannot be reached and nothing is cached", async () => {
+      stubGitHub({
+        following: () => new Response("rate limited", { status: 403 }),
+        followers: () => new Response("rate limited", { status: 403 }),
+      });
+
+      expect(await suggestions()).toEqual({
+        suggestions: [],
+        total: 0,
+        followingNotOnGitkut: 100,
+        unavailable: true,
+      });
+    });
+
+    it("falls back to the last copy when GitHub fails", async () => {
+      ({ app, env } = createProductionApp({ repoCache: createMemoryCache() }));
+      stubGitHub({ following: follows([octocat.id]) });
+      await suggestions();
+
+      vi.setSystemTime(NOW + 2 * 60 * MINUTE);
+      stubGitHub({ following: () => new Response("down", { status: 502 }) });
+
+      const body = await suggestions();
+
+      expect(body.unavailable).toBe(false);
+      expect(body.suggestions.map((person) => person.username)).toEqual(["octocat"]);
+    });
+
+    it("requires a session", async () => {
+      expect((await call("GET", "/api/friends/suggestions")).status).toBe(401);
+    });
+  });
+
+  describe("scrapbook for friends only", () => {
+    const writeScrap = (session: string, slug = "teles") =>
+      call("POST", `/api/profiles/${slug}/scraps`, {
+        session,
+        body: { message: "Oi!" },
+      });
+    const setPolicy = (session: string | null, whoCanWrite: unknown, origin?: string) =>
+      call("POST", "/api/scrapbook/settings", {
+        session,
+        origin,
+        body: { whoCanWrite },
+      });
+
+    it("starts open to anyone signed in", async () => {
+      const profile = (await (await call("GET", "/api/profiles/teles")).json()) as {
+        profile: { whoCanWrite: string };
+      };
+
+      expect(profile.profile.whoCanWrite).toBe("anyone");
+      expect((await me(teles)).whoCanWrite).toBe("anyone");
+      expect((await writeScrap(octo)).status).toBe(201);
+    });
+
+    it("lets the owner keep it for friends", async () => {
+      const response = await setPolicy(teles, "friends");
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ whoCanWrite: "friends" });
+
+      const profile = (await (await call("GET", "/api/profiles/teles")).json()) as {
+        profile: { whoCanWrite: string };
+      };
+
+      expect(profile.profile.whoCanWrite).toBe("friends");
+      expect((await me(teles)).whoCanWrite).toBe("friends");
+    });
+
+    it("refuses scraps from people who are not friends, but not from the owner", async () => {
+      await setPolicy(teles, "friends");
+
+      const stranger = await writeScrap(octo);
+
+      expect(stranger.status).toBe(403);
+      expect(await stranger.json()).toMatchObject({ code: "friends_only" });
+      expect((await writeScrap(teles)).status).toBe(201);
+    });
+
+    it("accepts scraps from friends, and refuses them again once the friendship ends", async () => {
+      await setPolicy(teles, "friends");
+      await ask(octo, "teles");
+
+      expect((await writeScrap(octo)).status).toBe(403);
+
+      await ask(teles, "octocat");
+
+      expect((await writeScrap(octo)).status).toBe(201);
+
+      await undo(octo, "teles");
+
+      expect((await writeScrap(octo)).status).toBe(403);
+    });
+
+    it("only changes the scrapbook of the person who asked", async () => {
+      await setPolicy(octo, "friends");
+
+      expect((await writeScrap(octo, "teles")).status).toBe(201);
+      expect((await writeScrap(teles, "octocat")).status).toBe(403);
+    });
+
+    it.each([["everyone"], [""], [null], [true]])(
+      "refuses the setting %j",
+      async (value) => {
+        const response = await setPolicy(teles, value);
+
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ code: "invalid_setting" });
+        expect((await me(teles)).whoCanWrite).toBe("anyone");
+      },
+    );
+
+    it("requires a session and a request from the web app", async () => {
+      expect((await setPolicy(null, "friends")).status).toBe(401);
+      expect((await setPolicy(teles, "friends", "https://evil.example")).status).toBe(
+        403,
+      );
+      expect((await me(teles)).whoCanWrite).toBe("anyone");
     });
   });
 });
