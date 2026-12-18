@@ -7,11 +7,15 @@ export function formatCompactNumber(value: number): string {
   }).format(value);
 }
 
+// Pinned to UTC so the server render and the visitor's browser print the same
+// day; a local time zone would make them disagree around midnight and break
+// hydration.
 export function formatGitkutDate(value: string): string {
   return new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(value));
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GitkutRepo, GitkutUser } from "../types/gitkut";
 import {
   formatGitkutDate,
@@ -63,6 +63,10 @@ const repos: GitkutRepo[] = [
 ];
 
 describe("gitkut display helpers", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("formats profile identity", () => {
     expect(getDisplayName(user)).toBe("Teles");
     expect(getDisplayName({ ...user, name: "  " })).toBe("teles");
@@ -73,6 +77,16 @@ describe("gitkut display helpers", () => {
     expect(formatGitkutDate("2026-05-10T12:00:00Z")).toBe("May 10, 2026");
     expect(getYearFromDate(user.githubCreatedAt)).toBe("2011");
     expect(getYearFromDate("not-a-date")).toBeNull();
+  });
+
+  it("formats dates the same way on the server and in any visitor time zone", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+
+    expect(formatGitkutDate("2026-12-10T23:30:00Z")).toBe("Dec 10, 2026");
+
+    vi.stubEnv("TZ", "America/Sao_Paulo");
+
+    expect(formatGitkutDate("2026-12-11T01:30:00Z")).toBe("Dec 11, 2026");
   });
 
   it("summarizes repository stats", () => {
