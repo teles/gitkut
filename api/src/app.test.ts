@@ -140,3 +140,116 @@ describe("GET /api/profiles/:slug", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+function expiredTokenCookies(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .filter(
+      (cookie) =>
+        cookie.startsWith("gitkut_github_token=;") && cookie.includes("Max-Age=0"),
+    );
+}
+
+describe("session cookie", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("expires the cookie on the domain it was issued for when logging out", async () => {
+    const env = createEnv(null);
+    const app = createApp(configFromRecord(env), { repoCache: null });
+
+    const response = await app.request(
+      "https://api.gitkut.com/auth/logout",
+      { method: "POST" },
+      env,
+    );
+    const expired = expiredTokenCookies(response);
+
+    expect(response.status).toBe(200);
+    expect(expired).toHaveLength(2);
+    expect(
+      expired.filter((cookie) => cookie.includes("Domain=.gitkut.com")),
+    ).toHaveLength(1);
+    expect(expired.filter((cookie) => !cookie.includes("Domain="))).toHaveLength(1);
+    expect(expired.every((cookie) => cookie.includes("Path=/"))).toBe(true);
+  });
+
+  it("expires the host-only cookie when logging out of a local setup", async () => {
+    const env: WorkerBindings = {};
+    const app = createApp(configFromRecord(env), { repoCache: null });
+
+    const response = await app.request(
+      "http://localhost:8787/auth/logout",
+      { method: "POST" },
+      env,
+    );
+    const expired = expiredTokenCookies(response);
+
+    expect(expired).toHaveLength(1);
+    expect(expired[0]).not.toContain("Domain=");
+  });
+
+  it.each(["/api/me", "/api/repos", "/api/profile"])(
+    "answers 401 and ends the session when GitHub rejects the token on %s",
+    async (path) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          async () =>
+            new Response(JSON.stringify({ message: "Bad credentials" }), {
+              status: 401,
+            }),
+        ),
+      );
+      const env = createEnv(profileRow);
+      const app = createApp(configFromRecord(env), { repoCache: null });
+
+      const response = await app.request(
+        `https://api.gitkut.com${path}`,
+        {
+          headers: {
+            cookie: "gitkut_github_token=revoked",
+            origin: "https://gitkut.com",
+          },
+        },
+        env,
+      );
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "User is not authenticated." });
+      expect(
+        expiredTokenCookies(response).some((cookie) =>
+          cookie.includes("Domain=.gitkut.com"),
+        ),
+      ).toBe(true);
+      expect(response.headers.get("access-control-allow-origin")).toBe(
+        "https://gitkut.com",
+      );
+      expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+    },
+  );
+
+  it("keeps answering 500 for other GitHub failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Bad gateway", { status: 502 })),
+    );
+    const env = createEnv(profileRow);
+    const app = createApp(configFromRecord(env), { repoCache: null });
+
+    const response = await app.request(
+      "https://api.gitkut.com/api/me",
+      { headers: { cookie: "gitkut_github_token=valid" } },
+      env,
+    );
+
+    expect(response.status).toBe(500);
+    expect(expiredTokenCookies(response)).toHaveLength(0);
+  });
+});

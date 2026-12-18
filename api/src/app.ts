@@ -1,6 +1,7 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { HTTPException } from "hono/http-exception";
 import type { GitkutConfig, WorkerBindings } from "./config.js";
 import {
   findGitkutProfileByGitHubId,
@@ -11,6 +12,7 @@ import {
   exchangeCodeForToken,
   fetchGitHubUser,
   fetchRecentPublicRepos,
+  GitHubRequestError,
   type GitHubRepo,
 } from "./github.js";
 import {
@@ -24,6 +26,11 @@ type AppVariables = {
   config: GitkutConfig;
 };
 
+type AppEnv = {
+  Bindings: WorkerBindings;
+  Variables: AppVariables;
+};
+
 type AppDependencies = {
   repoCache?: RepoCacheStore | null;
 };
@@ -32,14 +39,29 @@ const TOKEN_COOKIE = "gitkut_github_token";
 const STATE_COOKIE = "gitkut_oauth_state";
 
 export function createApp(config: GitkutConfig, dependencies: AppDependencies = {}) {
-  const app = new Hono<{
-    Bindings: WorkerBindings;
-    Variables: AppVariables;
-  }>();
+  const app = new Hono<AppEnv>();
 
   app.use("*", async (c, next) => {
     c.set("config", config);
     await next();
+  });
+
+  app.onError((error, c) => {
+    // GitHub no longer accepts this token (revoked or expired), so the session
+    // is over: answer like any signed-out request instead of failing with 500.
+    if (error instanceof GitHubRequestError && error.status === 401) {
+      clearTokenCookie(c, config);
+
+      return c.json({ error: "User is not authenticated." }, 401);
+    }
+
+    if (error instanceof HTTPException) {
+      return error.getResponse();
+    }
+
+    console.error(error);
+
+    return c.text("Internal Server Error", 500);
   });
 
   app.use(
@@ -171,9 +193,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   });
 
   app.post("/auth/logout", (c) => {
-    deleteCookie(c, TOKEN_COOKIE, {
-      path: "/",
-    });
+    clearTokenCookie(c, c.get("config"));
 
     return c.json({ ok: true });
   });
@@ -302,6 +322,24 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   });
 
   return app;
+}
+
+// A browser only drops a cookie when name, path and domain all match the ones
+// it was set with. The session cookie is issued with a Domain in production and
+// without one locally, so expire both variants.
+function clearTokenCookie(c: Context<AppEnv>, config: GitkutConfig) {
+  const options = {
+    httpOnly: true,
+    sameSite: config.cookieSameSite,
+    secure: config.cookieSecure,
+    path: "/",
+  };
+
+  deleteCookie(c, TOKEN_COOKIE, options);
+
+  if (config.cookieDomain) {
+    deleteCookie(c, TOKEN_COOKIE, { ...options, domain: config.cookieDomain });
+  }
 }
 
 function serializeRepo(repo: GitHubRepo) {
