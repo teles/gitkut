@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.5.0
+
+Released on 2026-12-18.
+
+### Features
+
+- **web**: add the scrapbook and a home for signed-in people ([2be6ddf](https://github.com/teles/gitkut/commit/2be6ddfe9ac20a5e17642ffe7c15d373cd7f666a))
+- **web**: offer the interface in English and Portuguese ([1c6a40b](https://github.com/teles/gitkut/commit/1c6a40bbfc806f1f4348236baae81c049ffbc405))
+- **api**: add the scrapbook ([ea2d4d7](https://github.com/teles/gitkut/commit/ea2d4d744edee3bea980601ce9473f7aa527919c))
+
+### Other Changes
+
+- docs: describe the scrapbook and the languages ([3b80761](https://github.com/teles/gitkut/commit/3b80761adaa5cc4b25873f7749b4658e45aa5f8f))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.4.0...v0.5.0)
+
 ## v0.4.0
 
 Released on 2026-12-18.
