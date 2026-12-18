@@ -25,13 +25,29 @@ describe("configFromRecord", () => {
 
     expect(config.webOrigin).toBe("https://gitkut.com/some-path");
     expect(config.corsAllowedOrigins).toEqual([
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
       "https://gitkut.com",
       "https://www.gitkut.com",
     ]);
     expect(config.cookieSecure).toBe(true);
     expect(config.cookieDomain).toBe(".gitkut.com");
+  });
+
+  it("does not trust localhost origins when the web app is deployed", () => {
+    const config = configFromRecord({ FRONTEND_URL: "https://gitkut.com" });
+
+    expect(config.corsAllowedOrigins).toEqual(["https://gitkut.com"]);
+  });
+
+  it("still accepts a localhost origin that is listed explicitly", () => {
+    const config = configFromRecord({
+      FRONTEND_URL: "https://gitkut.com",
+      CORS_ALLOWED_ORIGINS: "http://localhost:5173",
+    });
+
+    expect(config.corsAllowedOrigins).toEqual([
+      "https://gitkut.com",
+      "http://localhost:5173",
+    ]);
   });
 
   it("lets explicit cookie settings override inferred production defaults", () => {

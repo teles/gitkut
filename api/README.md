@@ -73,7 +73,9 @@ COOKIE_SAME_SITE="Lax"
 Do not commit `.env`. This project uses `api/.env` as the only local backend
 environment file, even when running through Wrangler.
 `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist for browser requests that
-need credentials.
+need credentials. The localhost origins are only allowed automatically while
+`FRONTEND_URL` is a local address; a deployed API accepts them only when they
+are listed here.
 
 ## Run locally
 

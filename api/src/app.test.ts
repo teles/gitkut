@@ -253,3 +253,188 @@ describe("session cookie", () => {
     expect(expiredTokenCookies(response)).toHaveLength(0);
   });
 });
+
+describe("response hardening", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function createProductionApp() {
+    const env = createEnv(profileRow);
+
+    return { env, app: createApp(configFromRecord(env), { repoCache: null }) };
+  }
+
+  it("sends the security headers on every HTTPS response", async () => {
+    const { app, env } = createProductionApp();
+
+    for (const path of ["/health", "/", "/does-not-exist"]) {
+      const response = await app.request(`https://api.gitkut.com${path}`, {}, env);
+
+      expect(response.headers.get("strict-transport-security")).toBe(
+        "max-age=31536000",
+      );
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
+      expect(response.headers.get("content-security-policy")).toBe(
+        "default-src 'none'; frame-ancestors 'none'",
+      );
+    }
+  });
+
+  it("keeps the security headers on error responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Bad gateway", { status: 502 })),
+    );
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "https://api.gitkut.com/api/me",
+      { headers: { cookie: "gitkut_github_token=valid" } },
+      env,
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it.each(["/api/me", "/api/repos", "/api/profile", "/auth/github"])(
+    "forbids caching the session-dependent response of %s",
+    async (path) => {
+      const { app, env } = createProductionApp();
+
+      const response = await app.request(`https://api.gitkut.com${path}`, {}, env);
+
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    },
+  );
+
+  it("forbids caching the logout response", async () => {
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "https://api.gitkut.com/auth/logout",
+      { method: "POST" },
+      env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("leaves public responses cacheable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify([githubRepo]), { status: 200 })),
+    );
+    const { app, env } = createProductionApp();
+
+    const profile = await app.request(
+      "https://api.gitkut.com/api/profiles/teles",
+      {},
+      env,
+    );
+    const health = await app.request("https://api.gitkut.com/health", {}, env);
+
+    expect(profile.status).toBe(200);
+    expect(profile.headers.get("cache-control")).toBeNull();
+    expect(health.headers.get("cache-control")).toBeNull();
+  });
+
+  it("redirects plain HTTP requests to HTTPS before running any route", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "http://api.gitkut.com/api/profiles/teles?tab=repos",
+      {},
+      env,
+    );
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe(
+      "https://api.gitkut.com/api/profiles/teles?tab=repos",
+    );
+    expect(response.headers.get("strict-transport-security")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the method when redirecting a plain HTTP POST", async () => {
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "http://api.gitkut.com/auth/logout",
+      { method: "POST" },
+      env,
+    );
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("https://api.gitkut.com/auth/logout");
+    expect(expiredTokenCookies(response)).toHaveLength(0);
+  });
+
+  it.each(["http://localhost:8787/health", "http://127.0.0.1:8787/health"])(
+    "serves %s over plain HTTP in local development",
+    async (url) => {
+      const env: WorkerBindings = {};
+      const app = createApp(configFromRecord(env), { repoCache: null });
+
+      const response = await app.request(url, {}, env);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("strict-transport-security")).toBeNull();
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    },
+  );
+
+  it("refuses credentialed requests from localhost pages in production", async () => {
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "https://api.gitkut.com/health",
+      { headers: { origin: "http://localhost:5173" } },
+      env,
+    );
+
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("still answers the deployed web app with CORS headers", async () => {
+    const { app, env } = createProductionApp();
+
+    const response = await app.request(
+      "https://api.gitkut.com/health",
+      { headers: { origin: "https://gitkut.com" } },
+      env,
+    );
+
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://gitkut.com",
+    );
+    expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+  });
+
+  it("accepts localhost pages while the web app runs locally", async () => {
+    const env: WorkerBindings = {};
+    const app = createApp(configFromRecord(env), { repoCache: null });
+
+    const response = await app.request(
+      "http://localhost:8787/health",
+      { headers: { origin: "http://localhost:5173" } },
+      env,
+    );
+
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5173",
+    );
+  });
+});

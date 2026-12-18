@@ -62,7 +62,9 @@ COOKIE_SAME_SITE="Lax"
 O backend usa somente `api/.env` no desenvolvimento local. Nao mantenha um
 segundo arquivo `api/.dev.vars`, para evitar configuracoes divergentes.
 `CORS_ALLOWED_ORIGINS` aceita uma lista separada por virgula quando houver
-mais de uma origem web autorizada a chamar a API com cookies.
+mais de uma origem web autorizada a chamar a API com cookies. As origens
+localhost so entram automaticamente quando `FRONTEND_URL` e um endereco local;
+em producao elas precisam estar nessa lista.
 
 Frontend:
 

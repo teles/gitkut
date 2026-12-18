@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
-import type { GitkutConfig, WorkerBindings } from "./config.js";
+import { isLocalHostname, type GitkutConfig, type WorkerBindings } from "./config.js";
 import {
   findGitkutProfileByGitHubId,
   findPublicGitkutProfileBySlug,
@@ -38,8 +38,50 @@ type AppDependencies = {
 const TOKEN_COOKIE = "gitkut_github_token";
 const STATE_COOKIE = "gitkut_oauth_state";
 
+// One year, this host only: `includeSubDomains` and `preload` would commit every
+// other gitkut.com subdomain to HTTPS and are hard to take back.
+const STRICT_TRANSPORT_SECURITY = "max-age=31536000";
+// The API only answers with JSON and redirects, so nothing it serves may load
+// subresources or be framed.
+const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+// Responses that depend on the visitor's session must never be stored.
+const PRIVATE_ROUTES = ["/auth/*", "/api/me", "/api/profile", "/api/repos"];
+
 export function createApp(config: GitkutConfig, dependencies: AppDependencies = {}) {
   const app = new Hono<AppEnv>();
+
+  app.use("*", async (c, next) => {
+    await next();
+
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("X-Frame-Options", "DENY");
+    c.header("Content-Security-Policy", API_CONTENT_SECURITY_POLICY);
+
+    if (new URL(c.req.url).protocol === "https:") {
+      c.header("Strict-Transport-Security", STRICT_TRANSPORT_SECURITY);
+    }
+  });
+
+  app.use("*", async (c, next) => {
+    const url = new URL(c.req.url);
+
+    // Plain HTTP only makes sense in local development.
+    if (url.protocol === "http:" && !isLocalHostname(url.hostname)) {
+      url.protocol = "https:";
+      const isSafeMethod = c.req.method === "GET" || c.req.method === "HEAD";
+
+      return c.redirect(url.toString(), isSafeMethod ? 301 : 308);
+    }
+
+    await next();
+  });
+
+  for (const route of PRIVATE_ROUTES) {
+    app.use(route, async (c, next) => {
+      await next();
+      c.header("Cache-Control", "no-store");
+    });
+  }
 
   app.use("*", async (c, next) => {
     c.set("config", config);
