@@ -19,4 +19,6 @@ export const gitkutMeFixture: GitkutMe = {
   slug: "teles",
   newScraps: 2,
   scrapsSeenAt: "2026-05-09T12:00:00Z",
+  friendRequests: 1,
+  whoCanWrite: "anyone",
 };

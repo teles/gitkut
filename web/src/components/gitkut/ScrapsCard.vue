@@ -23,6 +23,13 @@ const props = withDefaults(
     postError?: string;
     /** The scraps could not be read from the API. */
     loadFailed?: boolean;
+    /**
+     * The owner keeps the scrapbook for friends and the viewer is not one:
+     * the box is replaced by a note that says so.
+     */
+    friendsOnly?: boolean;
+    /** The owner's name, for that note. */
+    ownerName?: string;
   }>(),
   {
     total: undefined,
@@ -32,6 +39,8 @@ const props = withDefaults(
     posting: false,
     postError: "",
     loadFailed: false,
+    friendsOnly: false,
+    ownerName: "",
   },
 );
 
@@ -86,7 +95,18 @@ const isOwner = computed(
     </p>
 
     <div class="mt-4 border-t border-gitkut-lineSoft pt-4">
+      <div
+        v-if="viewer && friendsOnly"
+        class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"
+      >
+        <p class="font-bold">
+          {{ t("scraps.friendsOnly", { name: ownerName || `@${username}` }) }}
+        </p>
+        <p class="mt-1">{{ t("scraps.friendsOnly.hint") }}</p>
+        <div v-if="$slots.friendship" class="mt-3"><slot name="friendship" /></div>
+      </div>
       <ScrapComposer
+        v-else
         :signed-in="Boolean(viewer)"
         :busy="posting"
         :error="postError"

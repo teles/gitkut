@@ -21,6 +21,8 @@ const params = {
   to: 20,
   total: 42,
   slug: "teles",
+  date: "Dec 18, 2026",
+  names: "Ada and Bruno",
 };
 
 function render(locale: "en" | "pt-BR", key: MessageKey): string {
@@ -71,6 +73,15 @@ describe("messages", () => {
     expect(translate("en", "nav.newScraps", { count: 4 })).toBe("4 new scraps");
     expect(translate("pt-BR", "nav.newScraps", { count: 1 })).toBe("1 recado novo");
     expect(translate("pt-BR", "nav.newScraps", { count: 4 })).toBe("4 recados novos");
+    expect(translate("en", "nav.friendRequests", { count: 1 })).toBe(
+      "1 friend request",
+    );
+    expect(translate("pt-BR", "nav.friendRequests", { count: 2 })).toBe(
+      "2 pedidos de amizade",
+    );
+    expect(translate("pt-BR", "friends.inCommon", { count: 1, names: "Ada" })).toBe(
+      "1 amigo em comum: Ada",
+    );
   });
 
   it("fills in the values a message takes", () => {

@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteScrap,
+  getFriends,
+  getFriendship,
+  getFriendSuggestions,
   getMe,
+  getPublicProfile,
   getScraps,
   GitkutApiError,
   GitkutUnauthorizedError,
   postScrap,
+  removeFriendship,
+  requestFriendship,
+  setWhoCanWrite,
   toGitkutMe,
 } from "./gitkutApi";
 
@@ -65,6 +72,17 @@ describe("toGitkutMe", () => {
       slug: "teles",
       newScraps: 0,
       scrapsSeenAt: null,
+      friendRequests: 0,
+      whoCanWrite: "anyone",
+    });
+  });
+
+  it("reads the friendship fields", () => {
+    expect(
+      toGitkutMe({ ...user, friendRequests: 2, whoCanWrite: "friends" }),
+    ).toMatchObject({ friendRequests: 2, whoCanWrite: "friends" });
+    expect(toGitkutMe({ ...user, whoCanWrite: "everyone" })).toMatchObject({
+      whoCanWrite: "anyone",
     });
   });
 
@@ -176,5 +194,161 @@ describe("scraps", () => {
       "https://api.test/api/scraps/abc%2F..%2Fx",
     );
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+});
+
+describe("friends", () => {
+  const friend = {
+    username: "octocat",
+    name: "The Octocat",
+    avatarUrl: "https://avatars.githubusercontent.com/u/583231?v=4",
+    slug: "octocat",
+  };
+
+  it("asks for a page of someone's friends", async () => {
+    const fetchMock = stubFetch(
+      Response.json({ friends: [friend], page: 2, pageSize: 24, total: 25 }),
+    );
+
+    const page = await getFriends("teles", { apiUrl: "https://api.test", page: 2 });
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://api.test/api/profiles/teles/friends?page=2",
+    );
+    expect(page.friends).toEqual([friend]);
+  });
+
+  it("refuses a friend without a name", async () => {
+    stubFetch(
+      Response.json({
+        friends: [{ ...friend, name: null }],
+        page: 1,
+        pageSize: 24,
+        total: 1,
+      }),
+    );
+
+    await expect(getFriends("teles", { apiUrl: "https://api.test" })).rejects.toThrow(
+      GitkutApiError,
+    );
+  });
+
+  it("reads where two people stand", async () => {
+    stubFetch(
+      Response.json({
+        relation: "received",
+        since: null,
+        inCommon: { total: 1, friends: [friend] },
+      }),
+    );
+
+    expect(await getFriendship("mona", { apiUrl: "https://api.test" })).toEqual({
+      relation: "received",
+      since: null,
+      inCommon: { total: 1, friends: [friend] },
+    });
+  });
+
+  it("refuses a relation it does not know", async () => {
+    stubFetch(
+      Response.json({
+        relation: "blocked",
+        since: null,
+        inCommon: { total: 0, friends: [] },
+      }),
+    );
+
+    await expect(getFriendship("mona", { apiUrl: "https://api.test" })).rejects.toThrow(
+      GitkutApiError,
+    );
+  });
+
+  it("sends and undoes requests with the session cookie", async () => {
+    const fetchMock = stubFetch(Response.json({ relation: "sent", since: null }));
+
+    expect(await requestFriendship("mona", "https://api.test")).toEqual({
+      relation: "sent",
+      since: null,
+    });
+    await removeFriendship("mona", "https://api.test");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://api.test/api/profiles/mona/friendship",
+    );
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      credentials: "include",
+    });
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("explains the daily limit", async () => {
+    stubFetch(Response.json({ code: "rate_limited" }, { status: 429 }));
+
+    await expect(requestFriendship("mona", "https://api.test")).rejects.toMatchObject({
+      status: 429,
+      code: "rate_limited",
+    });
+  });
+
+  it("reads suggestions with their reasons", async () => {
+    stubFetch(
+      Response.json({
+        suggestions: [{ ...friend, reason: "mutual" }],
+        total: 1,
+        followingNotOnGitkut: 40,
+        unavailable: false,
+      }),
+    );
+
+    const answer = await getFriendSuggestions({ apiUrl: "https://api.test" });
+
+    expect(answer.suggestions[0]?.reason).toBe("mutual");
+    expect(answer.followingNotOnGitkut).toBe(40);
+  });
+
+  it("saves who can write on the scrapbook", async () => {
+    const fetchMock = stubFetch(Response.json({ whoCanWrite: "friends" }));
+
+    expect(await setWhoCanWrite("friends", "https://api.test")).toBe("friends");
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ whoCanWrite: "friends" }),
+    );
+  });
+});
+
+describe("getPublicProfile", () => {
+  const profile = {
+    slug: "teles",
+    displayName: "Teles",
+    gitkutBio: null,
+    mood: "Hacking",
+    currentlyHackingOn: null,
+    theme: "classic-blue",
+    isPublic: true,
+    createdAt: "2026-05-10T17:33:47.240Z",
+    updatedAt: "2026-05-10T17:33:47.240Z",
+  };
+
+  it("reads who can write on the scrapbook, when the API says", async () => {
+    stubFetch(
+      Response.json({
+        profile: { ...profile, whoCanWrite: "friends" },
+        user,
+        repos: [],
+      }),
+    );
+
+    const answer = await getPublicProfile("teles", "https://api.test");
+
+    expect(answer.profile.whoCanWrite).toBe("friends");
+  });
+
+  it("still reads a profile from an API that does not say", async () => {
+    stubFetch(Response.json({ profile, user, repos: [] }));
+
+    const answer = await getPublicProfile("teles", "https://api.test");
+
+    expect(answer.profile.whoCanWrite).toBeUndefined();
   });
 });

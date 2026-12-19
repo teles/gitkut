@@ -4,6 +4,8 @@ import AboutCard from "./AboutCard.vue";
 import CommunitiesCard from "./CommunitiesCard.vue";
 import DevVibesCard from "./DevVibesCard.vue";
 import FeaturedReposCard from "./FeaturedReposCard.vue";
+import FriendsCard from "./FriendsCard.vue";
+import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import MoodCard from "./MoodCard.vue";
 import OctoRingCard from "./OctoRingCard.vue";
@@ -11,8 +13,13 @@ import ProfileCard from "./ProfileCard.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
 import TrophyCaseCard from "./TrophyCaseCard.vue";
+import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
+import { getDisplayName } from "../../utils/gitkutDisplay";
 import type {
+  FriendshipControl,
   GitkutBadge,
+  GitkutFriend,
+  GitkutFriendPage,
   GitkutCommunity,
   GitkutMe,
   GitkutProfile,
@@ -40,8 +47,18 @@ const props = withDefaults(
     posting?: boolean;
     postError?: string;
     loading?: boolean;
+    /** The first friends of the owner, A to Z. */
+    friends?: GitkutFriendPage | null;
+    friendsFailed?: boolean;
+    /** The viewer's friendship with the owner, when they are not the owner. */
+    friendship?: FriendshipControl | null;
+    inCommon?: { total: number; friends: GitkutFriend[] } | null;
   }>(),
   {
+    friends: null,
+    friendsFailed: false,
+    friendship: null,
+    inCommon: null,
     totalScraps: undefined,
     scrapsFailed: false,
     me: null,
@@ -71,6 +88,13 @@ const profilePath = computed(() => `/${slug.value}`);
 const isOwner = computed(
   () => props.me?.username.toLowerCase() === props.user.username.toLowerCase(),
 );
+const name = computed(() => props.profile?.displayName || getDisplayName(props.user));
+const canWrite = computed(() =>
+  canWriteOnScrapbook(
+    props.profile?.whoCanWrite,
+    isOwner.value ? "self" : (props.friendship?.relation ?? null),
+  ),
+);
 </script>
 
 <template>
@@ -93,7 +117,16 @@ const isOwner = computed(
           :currently-hacking-on="currentlyHackingOn"
           :profile-views="profileViews"
           :profile-path="profilePath"
-        />
+        >
+          <template v-if="!isOwner" #actions>
+            <FriendshipButton
+              :control="friendship"
+              :signed-in="Boolean(me)"
+              :name="name"
+              @login="$emit('login')"
+            />
+          </template>
+        </ProfileCard>
         <DevVibesCard />
       </aside>
 
@@ -113,6 +146,8 @@ const isOwner = computed(
             :actions="scrapActions"
             :posting="posting"
             :post-error="postError"
+            :friends-only="!canWrite"
+            :owner-name="name"
             @post="(message, done) => $emit('postScrap', message, done)"
             @login="$emit('login')"
           />
@@ -120,6 +155,14 @@ const isOwner = computed(
       </section>
 
       <aside class="space-y-4 lg:col-span-3">
+        <div id="friends">
+          <FriendsCard
+            :friends="friends"
+            :failed="friendsFailed"
+            :all-path="friendsPath(slug)"
+            :in-common="isOwner ? null : inCommon"
+          />
+        </div>
         <MoodCard :mood="mood" :currently-hacking-on="currentlyHackingOn" />
         <StatsCard :user="user" :repos="repos" />
         <div id="communities">

@@ -112,7 +112,9 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
       </div>
     </div>
 
-    <div class="mt-6">
+    <div class="mt-6 space-y-3">
+      <!-- What the visitor can do with this person: the friendship button. -->
+      <slot name="actions" />
       <CopyLinkButton :path="path" block />
     </div>
   </RetroCard>

@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { ArrowLeft, ScrollText, StickyNote } from "lucide-vue-next";
-import { computed } from "vue";
+import { ArrowLeft, Lock, ScrollText, StickyNote } from "lucide-vue-next";
+import { computed, useId } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
+  FriendshipControl,
   GitkutMe,
   GitkutProfile,
   GitkutScrapPage,
   GitkutUser,
   ScrapActions,
+  WhoCanWrite,
 } from "../../types/gitkut";
+import { canWriteOnScrapbook } from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroCard from "../retro/RetroCard.vue";
+import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 import ScrapList from "./ScrapList.vue";
@@ -37,9 +41,19 @@ const props = withDefaults(
     posting?: boolean;
     postError?: string;
     loading?: boolean;
+    /** Who may write here; the profile's setting unless the owner just changed it. */
+    whoCanWrite?: WhoCanWrite;
+    /** The viewer's friendship with the owner, when they are not the owner. */
+    friendship?: FriendshipControl | null;
+    savingSetting?: boolean;
+    settingError?: string;
   }>(),
   {
     me: null,
+    whoCanWrite: "anyone",
+    friendship: null,
+    savingSetting: false,
+    settingError: "",
     seenAt: undefined,
     newCount: 0,
     actions: () => ({}),
@@ -53,6 +67,7 @@ defineEmits<{
   post: [message: string, done: (posted: boolean) => void];
   login: [];
   logout: [];
+  setWhoCanWrite: [value: WhoCanWrite];
 }>();
 
 const { t } = useGitkutI18n();
@@ -61,6 +76,13 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
 const isOwner = computed(
   () => props.me?.username.toLowerCase() === props.user.username.toLowerCase(),
 );
+const canWrite = computed(() =>
+  canWriteOnScrapbook(
+    props.whoCanWrite,
+    isOwner.value ? "self" : (props.friendship?.relation ?? null),
+  ),
+);
+const settingName = useId();
 </script>
 
 <template>
@@ -105,7 +127,44 @@ const isOwner = computed(
             <li>{{ t("scrapbook.rules.public") }}</li>
             <li>{{ t("scrapbook.rules.delete") }}</li>
             <li>{{ t("scrapbook.rules.order") }}</li>
+            <li v-if="whoCanWrite === 'friends'">
+              {{ t("scrapbook.rules.friendsOnly", { name }) }}
+            </li>
           </ul>
+        </RetroCard>
+
+        <RetroCard v-if="isOwner" :title="t('scrapbook.who.title')">
+          <template #icon>
+            <Lock class="h-5 w-5 text-gitkut-primary" />
+          </template>
+          <fieldset :disabled="savingSetting">
+            <legend class="sr-only">{{ t("scrapbook.who.title") }}</legend>
+            <label
+              v-for="option in ['anyone', 'friends'] as const"
+              :key="option"
+              class="flex cursor-pointer items-start gap-2 py-1 text-sm text-gitkut-ink"
+            >
+              <input
+                class="mt-1 accent-gitkut-primary"
+                type="radio"
+                :name="settingName"
+                :value="option"
+                :checked="whoCanWrite === option"
+                @change="$emit('setWhoCanWrite', option)"
+              />
+              <span>{{ t(`scrapbook.who.${option}`) }}</span>
+            </label>
+          </fieldset>
+          <p class="mt-2 text-xs text-gitkut-muted" aria-live="polite">
+            {{ savingSetting ? t("scrapbook.who.saving") : t("scrapbook.who.hint") }}
+          </p>
+          <p
+            v-if="settingError"
+            class="mt-1 text-xs text-gitkut-primaryDark"
+            role="alert"
+          >
+            {{ settingError }}
+          </p>
         </RetroCard>
       </aside>
 
@@ -134,7 +193,18 @@ const isOwner = computed(
             {{ t("scrapbook.newSinceVisit", { count: newCount }) }}
           </p>
 
+          <div
+            v-if="me && !canWrite"
+            class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"
+          >
+            <p class="font-bold">{{ t("scraps.friendsOnly", { name }) }}</p>
+            <p class="mt-1">{{ t("scraps.friendsOnly.hint") }}</p>
+            <div v-if="friendship" class="mt-3 max-w-xs">
+              <FriendshipButton :control="friendship" signed-in :name="name" />
+            </div>
+          </div>
           <ScrapComposer
+            v-else
             :signed-in="Boolean(me)"
             :busy="posting"
             :error="postError"

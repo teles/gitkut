@@ -5,8 +5,8 @@ import GitkutProfilePageSkeleton from "../../components/gitkut/GitkutProfilePage
 import ScrapbookPage from "../../components/gitkut/ScrapbookPage.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { markScrapsSeen } from "../../services/gitkutApi";
-import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
+import { markScrapsSeen, setWhoCanWrite } from "../../services/gitkutApi";
+import type { GitkutScrap, ScrapActions, WhoCanWrite } from "../../types/gitkut";
 import { pageFromQuery, scrapbookPath, totalPages } from "../../utils/scraps";
 
 const { t } = useGitkutI18n();
@@ -41,6 +41,44 @@ const isOwner = computed(
     Boolean(me.value && profile.value) &&
     me.value?.username.toLowerCase() === profile.value?.user.username.toLowerCase(),
 );
+
+const friendship = useFriendship({
+  key: `friendship-${slug ?? "none"}`,
+  slug: slug ?? "",
+  enabled: Boolean(me.value && profile.value && !isOwner.value),
+  onChange(before) {
+    if (before === "received" && me.value) {
+      me.value = {
+        ...me.value,
+        friendRequests: Math.max(0, me.value.friendRequests - 1),
+      };
+    }
+  },
+});
+
+await friendship.ready;
+
+// The owner can keep the scrapbook for friends. The choice shows at once.
+const whoCanWrite = ref<WhoCanWrite>(profile.value?.profile.whoCanWrite ?? "anyone");
+const savingSetting = ref(false);
+const settingError = ref("");
+
+async function changeWhoCanWrite(value: WhoCanWrite) {
+  savingSetting.value = true;
+  settingError.value = "";
+
+  try {
+    whoCanWrite.value = await setWhoCanWrite(value, session.apiUrl);
+
+    if (me.value) {
+      me.value = { ...me.value, whoCanWrite: whoCanWrite.value };
+    }
+  } catch {
+    settingError.value = t("scrapbook.who.error");
+  } finally {
+    savingSetting.value = false;
+  }
+}
 
 // What was new when the owner arrived stays marked for the whole visit, even
 // after the API has been told that they have seen it.
@@ -115,8 +153,13 @@ useHead(() => {
     :actions="actions"
     :posting="posting"
     :post-error="postError"
+    :who-can-write="whoCanWrite"
+    :friendship="friendship.control.value"
+    :saving-setting="savingSetting"
+    :setting-error="settingError"
     :loading="signingOut"
     @post="postScrap"
+    @set-who-can-write="changeWhoCanWrite"
     @login="signIn"
     @logout="signOut"
   />

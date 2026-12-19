@@ -1,4 +1,11 @@
 import type {
+  FriendRelation,
+  GitkutFriend,
+  GitkutFriendPage,
+  GitkutFriendRequest,
+  GitkutFriendship,
+  GitkutFriendSuggestion,
+  GitkutFriendSuggestions,
   GitkutMe,
   GitkutProfile,
   GitkutPublicProfile,
@@ -6,6 +13,7 @@ import type {
   GitkutScrap,
   GitkutScrapPage,
   GitkutUser,
+  WhoCanWrite,
 } from "../types/gitkut";
 
 const DEFAULT_API_URL = "http://localhost:8787";
@@ -149,6 +157,157 @@ export async function markScrapsSeen(apiUrl?: string): Promise<void> {
   });
 }
 
+/** Chooses who may write on the signed-in person's scrapbook. */
+export async function setWhoCanWrite(
+  whoCanWrite: WhoCanWrite,
+  apiUrl?: string,
+): Promise<WhoCanWrite> {
+  const data = await requestJson<unknown>("/api/scrapbook/settings", {
+    apiUrl,
+    method: "POST",
+    body: { whoCanWrite },
+  });
+
+  if (!isRecord(data) || !isWhoCanWrite(data.whoCanWrite)) {
+    throw new GitkutApiError("Invalid response while saving the setting.");
+  }
+
+  return data.whoCanWrite;
+}
+
+/** Someone's friends, A to Z. Anyone may read them. */
+export async function getFriends(
+  slug: string,
+  options: { apiUrl?: string; page?: number; limit?: number } = {},
+): Promise<GitkutFriendPage> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/friends`,
+    { apiUrl: options.apiUrl, query: { page: options.page, limit: options.limit } },
+  );
+
+  if (!isGitkutFriendPage(data)) {
+    throw new GitkutApiError("Invalid response while loading friends.");
+  }
+
+  return data;
+}
+
+/** The signed-in person's own friends, private profiles included. */
+export async function getMyFriends(
+  options: SessionRequest & { page?: number; limit?: number } = {},
+): Promise<GitkutFriendPage> {
+  const data = await requestJson<unknown>("/api/friends", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+    query: { page: options.page, limit: options.limit },
+  });
+
+  if (!isGitkutFriendPage(data)) {
+    throw new GitkutApiError("Invalid response while loading friends.");
+  }
+
+  return data;
+}
+
+export async function getFriendship(
+  slug: string,
+  options: SessionRequest = {},
+): Promise<GitkutFriendship> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/friendship`,
+    { apiUrl: options.apiUrl, headers: options.headers },
+  );
+
+  if (
+    !isRecord(data) ||
+    !isFriendRelation(data.relation) ||
+    !isStringOrNull(data.since) ||
+    !isRecord(data.inCommon) ||
+    typeof data.inCommon.total !== "number" ||
+    !Array.isArray(data.inCommon.friends) ||
+    !data.inCommon.friends.every(isGitkutFriend)
+  ) {
+    throw new GitkutApiError("Invalid response while loading the friendship.");
+  }
+
+  return data as GitkutFriendship;
+}
+
+/**
+ * Asks the owner of a page to be friends, or accepts their request. Resolves
+ * to where the two stand afterwards.
+ */
+export async function requestFriendship(
+  slug: string,
+  apiUrl?: string,
+): Promise<{ relation: FriendRelation; since: string | null }> {
+  return readRelation(
+    await requestJson<unknown>(`/api/profiles/${encodeURIComponent(slug)}/friendship`, {
+      apiUrl,
+      method: "POST",
+    }),
+  );
+}
+
+/** Cancels a request, ignores one, or ends a friendship. */
+export async function removeFriendship(
+  slug: string,
+  apiUrl?: string,
+): Promise<{ relation: FriendRelation; since: string | null }> {
+  return readRelation(
+    await requestJson<unknown>(`/api/profiles/${encodeURIComponent(slug)}/friendship`, {
+      apiUrl,
+      method: "DELETE",
+    }),
+  );
+}
+
+export async function getFriendRequests(
+  options: SessionRequest = {},
+): Promise<GitkutFriendRequest[]> {
+  const data = await requestJson<unknown>("/api/friends/requests", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.requests) ||
+    !data.requests.every(
+      (request) =>
+        isGitkutFriend(request) &&
+        typeof (request as Record<string, unknown>).createdAt === "string" &&
+        typeof (request as Record<string, unknown>).friendsInCommon === "number",
+    )
+  ) {
+    throw new GitkutApiError("Invalid response while loading friend requests.");
+  }
+
+  return data.requests as GitkutFriendRequest[];
+}
+
+export async function getFriendSuggestions(
+  options: SessionRequest = {},
+): Promise<GitkutFriendSuggestions> {
+  const data = await requestJson<unknown>("/api/friends/suggestions", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.suggestions) ||
+    !data.suggestions.every(isGitkutFriendSuggestion) ||
+    typeof data.total !== "number" ||
+    typeof data.followingNotOnGitkut !== "number" ||
+    typeof data.unavailable !== "boolean"
+  ) {
+    throw new GitkutApiError("Invalid response while loading suggestions.");
+  }
+
+  return data as GitkutFriendSuggestions;
+}
+
 export async function logout(apiUrl?: string): Promise<void> {
   await requestJson<{ ok: boolean }>("/auth/logout", {
     apiUrl,
@@ -172,6 +331,22 @@ export function toGitkutMe(value: unknown): GitkutMe | null {
     slug: typeof extra.slug === "string" && extra.slug ? extra.slug : value.username,
     newScraps: typeof extra.newScraps === "number" ? extra.newScraps : 0,
     scrapsSeenAt: typeof extra.scrapsSeenAt === "string" ? extra.scrapsSeenAt : null,
+    friendRequests: typeof extra.friendRequests === "number" ? extra.friendRequests : 0,
+    whoCanWrite: isWhoCanWrite(extra.whoCanWrite) ? extra.whoCanWrite : "anyone",
+  };
+}
+
+function readRelation(data: unknown): {
+  relation: FriendRelation;
+  since: string | null;
+} {
+  if (!isRecord(data) || !isFriendRelation(data.relation)) {
+    throw new GitkutApiError("Invalid response while changing the friendship.");
+  }
+
+  return {
+    relation: data.relation,
+    since: typeof data.since === "string" ? data.since : null,
   };
 }
 
@@ -280,6 +455,7 @@ function isGitkutProfile(value: unknown): value is GitkutProfile {
       value.currentlyHackingOn === null) &&
     typeof value.theme === "string" &&
     typeof value.isPublic === "boolean" &&
+    (value.whoCanWrite === undefined || isWhoCanWrite(value.whoCanWrite)) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"
   );
@@ -353,6 +529,54 @@ function isGitkutScrap(value: unknown): value is GitkutScrap {
     typeof value.message === "string" &&
     typeof value.createdAt === "string"
   );
+}
+
+function isGitkutFriendPage(value: unknown): value is GitkutFriendPage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.friends) &&
+    value.friends.every(isGitkutFriend) &&
+    typeof value.page === "number" &&
+    typeof value.pageSize === "number" &&
+    typeof value.total === "number"
+  );
+}
+
+function isGitkutFriend(value: unknown): value is GitkutFriend {
+  return (
+    isRecord(value) &&
+    typeof value.username === "string" &&
+    typeof value.name === "string" &&
+    typeof value.avatarUrl === "string" &&
+    isStringOrNull(value.slug)
+  );
+}
+
+function isGitkutFriendSuggestion(value: unknown): value is GitkutFriendSuggestion {
+  return (
+    isGitkutFriend(value) &&
+    ["mutual", "following", "follower"].includes(
+      (value as Record<string, unknown>).reason as string,
+    )
+  );
+}
+
+function isFriendRelation(value: unknown): value is FriendRelation {
+  return (
+    value === "self" ||
+    value === "none" ||
+    value === "sent" ||
+    value === "received" ||
+    value === "friends"
+  );
+}
+
+function isWhoCanWrite(value: unknown): value is WhoCanWrite {
+  return value === "anyone" || value === "friends";
+}
+
+function isStringOrNull(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

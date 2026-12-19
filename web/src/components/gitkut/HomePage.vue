@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Clover, Link as LinkIcon, StickyNote } from "lucide-vue-next";
+import { Clover, Link as LinkIcon, StickyNote, UserPlus } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
+  GitkutFriendPage,
   GitkutMe,
   GitkutRepo,
   GitkutScrap,
@@ -13,6 +14,7 @@ import { scrapbookPath } from "../../utils/scraps";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import CopyLinkButton from "./CopyLinkButton.vue";
+import FriendsCard from "./FriendsCard.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapList from "./ScrapList.vue";
 import StatsCard from "./StatsCard.vue";
@@ -30,8 +32,13 @@ const props = withDefaults(
     fortune: string;
     actions?: ScrapActions;
     loading?: boolean;
+    /** The person's first friends, A to Z. */
+    friends?: GitkutFriendPage | null;
+    friendsFailed?: boolean;
   }>(),
   {
+    friends: null,
+    friendsFailed: false,
     totalScraps: undefined,
     scrapsFailed: false,
     actions: () => ({}),
@@ -109,6 +116,19 @@ const scrapsTitle = computed(() =>
 
       <section class="space-y-4 lg:col-span-6">
         <p
+          v-if="me.friendRequests > 0"
+          class="flex flex-wrap items-center gap-3 rounded-lg border border-gitkut-pink bg-gitkut-pinkSoft p-4 text-sm font-bold text-gitkut-primaryDark"
+        >
+          <UserPlus class="h-5 w-5 shrink-0" />
+          <span class="flex-1">
+            {{ t("home.friendRequests", { count: me.friendRequests }) }}
+          </span>
+          <a class="text-gitkut-primary underline" href="/friends">
+            {{ t("home.friendRequests.see") }}
+          </a>
+        </p>
+
+        <p
           class="flex items-start gap-3 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm leading-5 text-[#554245] shadow-inset"
         >
           <Clover class="mt-0.5 h-5 w-5 shrink-0 text-gitkut-primary" />
@@ -159,6 +179,7 @@ const scrapsTitle = computed(() =>
       </section>
 
       <aside class="space-y-4 lg:col-span-3">
+        <FriendsCard :friends="friends" :failed="friendsFailed" all-path="/friends" />
         <StatsCard :user="me" :repos="repos" />
       </aside>
     </main>

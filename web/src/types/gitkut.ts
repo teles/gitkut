@@ -18,7 +18,13 @@ export type GitkutMe = GitkutUser & {
   /** Scraps other people wrote on their page since they last opened it. */
   newScraps: number;
   scrapsSeenAt: string | null;
+  /** Friend requests waiting for their answer. */
+  friendRequests: number;
+  whoCanWrite: WhoCanWrite;
 };
+
+/** Who may write on someone's scrapbook. */
+export type WhoCanWrite = "anyone" | "friends";
 
 export type GitkutRepo = {
   id: number;
@@ -41,6 +47,8 @@ export type GitkutProfile = {
   currentlyHackingOn: string | null;
   theme: string;
   isPublic: boolean;
+  /** Missing from an API one release behind, which means "anyone". */
+  whoCanWrite?: WhoCanWrite;
   createdAt: string;
   updatedAt: string;
 };
@@ -86,7 +94,72 @@ export type GitkutBadge = {
 };
 
 /** The topbar section that belongs to the signed-in person. */
-export type TopbarSection = "home" | "profile" | "scrapbook";
+export type TopbarSection = "home" | "profile" | "scrapbook" | "friends";
+
+/** A person in a list of friends, requests or suggestions. */
+export type GitkutFriend = {
+  username: string;
+  name: string;
+  avatarUrl: string;
+  /** Their public page, or null when their profile is private. */
+  slug: string | null;
+};
+
+export type GitkutFriendPage = {
+  friends: GitkutFriend[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+/**
+ * Where the signed-in person stands with someone else.
+ * - sent: they asked and are waiting (an ignored request still looks like this).
+ * - received: the other person asked them.
+ */
+export type FriendRelation = "self" | "none" | "sent" | "received" | "friends";
+
+export type GitkutFriendship = {
+  relation: FriendRelation;
+  /** When they became friends. */
+  since: string | null;
+  inCommon: { total: number; friends: GitkutFriend[] };
+};
+
+export type GitkutFriendRequest = GitkutFriend & {
+  createdAt: string;
+  friendsInCommon: number;
+};
+
+/** Why someone is suggested: the only source is who follows whom on GitHub. */
+export type SuggestionReason = "mutual" | "following" | "follower";
+
+export type GitkutFriendSuggestion = GitkutFriend & { reason: SuggestionReason };
+
+export type GitkutFriendSuggestions = {
+  suggestions: GitkutFriendSuggestion[];
+  total: number;
+  /** Accounts the person follows on GitHub that have no Gitkut account. */
+  followingNotOnGitkut: number;
+  /** GitHub could not be reached and there was no copy to fall back on. */
+  unavailable: boolean;
+};
+
+/**
+ * The friendship between the signed-in person and the owner of a page, with
+ * what they can do about it. `error` is already translated, and empty when
+ * the last action worked.
+ */
+export type FriendshipControl = {
+  relation: FriendRelation;
+  since: string | null;
+  busy: boolean;
+  error: string;
+  /** Sends a request, or accepts one when the other person asked first. */
+  add: () => Promise<void>;
+  /** Cancels a request, ignores one, or ends the friendship. */
+  undo: () => Promise<void>;
+};
 
 /**
  * What a list of scraps can do. Each action resolves to a message for the

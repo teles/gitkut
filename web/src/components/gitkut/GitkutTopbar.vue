@@ -35,6 +35,7 @@ const { t, locale, setLocale } = useGitkutI18n();
 const authenticated = computed(() => Boolean(props.me));
 const slug = computed(() => props.me?.slug ?? "");
 const newScraps = computed(() => props.me?.newScraps ?? 0);
+const friendRequests = computed(() => props.me?.friendRequests ?? 0);
 
 const LOCALE_LABELS: Record<Locale, { short: string; name: string }> = {
   en: { short: "EN", name: "English" },
@@ -94,6 +95,25 @@ const currentClass =
               <span aria-hidden="true">{{ newScraps > 99 ? "99+" : newScraps }}</span>
               <span class="sr-only">{{
                 t("nav.newScraps", { count: newScraps })
+              }}</span>
+            </span>
+          </a>
+          <a
+            :class="current === 'friends' ? currentClass : linkClass"
+            :aria-current="current === 'friends' ? 'page' : undefined"
+            href="/friends"
+          >
+            {{ t("nav.friends") }}
+            <span
+              v-if="friendRequests > 0"
+              class="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-gitkut-primary px-1.5 font-mono text-[11px] leading-5 text-white no-underline"
+              :title="t('nav.friendRequests', { count: friendRequests })"
+            >
+              <span aria-hidden="true">{{
+                friendRequests > 99 ? "99+" : friendRequests
+              }}</span>
+              <span class="sr-only">{{
+                t("nav.friendRequests", { count: friendRequests })
               }}</span>
             </span>
           </a>

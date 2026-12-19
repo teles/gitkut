@@ -13,6 +13,9 @@ export const en = {
   "nav.scrapbook": "Scrapbook",
   "nav.newScraps": (p: { count: number }) =>
     p.count === 1 ? "1 new scrap" : `${p.count} new scraps`,
+  "nav.friends": "Friends",
+  "nav.friendRequests": (p: { count: number }) =>
+    p.count === 1 ? "1 friend request" : `${p.count} friend requests`,
   "nav.refresh": "Refresh",
   "nav.signIn": "Sign in",
   "nav.signOut": "Sign out",
@@ -125,6 +128,10 @@ export const en = {
   "scraps.error.signedOut": "Your session has ended. Sign in again to write.",
   "scraps.error.generic": "The scrap could not be posted. Try again in a moment.",
   "scraps.error.delete": "The scrap could not be deleted. Try again in a moment.",
+  "scraps.error.friendsOnly": "Only their friends can write on that scrapbook.",
+  "scraps.friendsOnly": (p: { name: string }) =>
+    `Only ${p.name}'s friends can leave scraps.`,
+  "scraps.friendsOnly.hint": "Once you are friends, you can write here.",
 
   "scrapbook.title": (p: { name: string }) => `${p.name}'s scrapbook`,
   "scrapbook.newestFirst": "Newest first",
@@ -137,6 +144,14 @@ export const en = {
   "scrapbook.rules.delete":
     "You can delete what you wrote, and anything left on your own page.",
   "scrapbook.rules.order": "Newest first, always. Nothing here is ranked.",
+  "scrapbook.rules.friendsOnly": (p: { name: string }) =>
+    `Only ${p.name}'s friends can write here.`,
+  "scrapbook.who.title": "Who can leave scraps",
+  "scrapbook.who.anyone": "Anyone signed in with GitHub",
+  "scrapbook.who.friends": "Only my friends",
+  "scrapbook.who.hint": "You can always write here yourself.",
+  "scrapbook.who.saving": "Saving...",
+  "scrapbook.who.error": "The setting could not be saved. Try again in a moment.",
   "scrapbook.backToProfile": (p: { name: string }) => `Back to ${p.name}'s profile`,
 
   "pagination.label": "Pages",
@@ -160,6 +175,77 @@ export const en = {
   "home.error.title": "We couldn't load your home",
   "home.error.body": "Gitkut had trouble reaching its API. Try again in a moment.",
   "home.error.retry": "Try again",
+  "home.friendRequests": (p: { count: number }) =>
+    p.count === 1
+      ? "1 friend request is waiting for you."
+      : `${p.count} friend requests are waiting for you.`,
+  "home.friendRequests.see": "See requests",
+
+  "friendship.add": "Add as friend",
+  "friendship.signInToAdd": "Sign in to add as friend",
+  "friendship.sent": "Request sent",
+  "friendship.sent.hint": (p: { name: string }) => `Waiting for ${p.name} to answer.`,
+  "friendship.cancel": "Cancel request",
+  "friendship.received": (p: { name: string }) =>
+    `${p.name} sent you a friend request.`,
+  "friendship.accept": "Accept",
+  "friendship.ignore": "Ignore",
+  "friendship.ignore.hint": "Ignoring is silent: they are not told.",
+  "friendship.friends": "Friends",
+  "friendship.since": (p: { date: string }) => `Friends since ${p.date}`,
+  "friendship.remove": "Remove friend",
+  "friendship.remove.confirm": (p: { name: string }) =>
+    `Remove ${p.name} from your friends? They are not told.`,
+  "friendship.remove.yes": "Yes, remove",
+  "friendship.remove.keep": "Keep",
+  "friendship.working": "One moment...",
+  "friendship.error.signedOut": "Your session has ended. Sign in again.",
+  "friendship.error.rateLimited":
+    "You have sent many friend requests today. Try again tomorrow.",
+  "friendship.error.generic": "That did not work. Try again in a moment.",
+
+  "friends.title": (p: { count: number }) => `Friends (${p.count})`,
+  "friends.viewAll": "View all",
+  "friends.empty": "No friends here yet.",
+  "friends.loadError": "The friends could not be loaded right now.",
+  "friends.inCommon": (p: { count: number; names: string }) =>
+    p.count === 1
+      ? `1 friend in common: ${p.names}`
+      : `${p.count} friends in common: ${p.names}`,
+  "friends.and": "and",
+  "friends.more": (p: { count: number }) => `${p.count} more`,
+  "friends.scrap": "Leave a scrap",
+  "friends.privateProfile": "Private profile",
+  "friends.aToZ": "A to Z",
+  "friends.ofPerson": (p: { name: string }) => `${p.name}'s friends`,
+
+  "friendsPage.requests": (p: { count: number }) => `Friend requests (${p.count})`,
+  "friendsPage.requests.empty": "No requests waiting for you.",
+  "friendsPage.requests.inCommon": (p: { count: number }) =>
+    p.count === 1 ? "1 friend in common" : `${p.count} friends in common`,
+  "friendsPage.requests.asked": (p: { date: string }) => `Asked on ${p.date}`,
+  "friendsPage.suggestions": "From your GitHub",
+  "friendsPage.suggestions.hint":
+    "People on Gitkut whom you follow on GitHub, or who follow you. Nothing else picks them.",
+  "friendsPage.suggestions.loading": "Looking at who you follow on GitHub...",
+  "friendsPage.suggestions.empty": "Nobody new from your GitHub right now.",
+  "friendsPage.suggestions.unavailable":
+    "GitHub did not answer just now, so there are no suggestions. Try again later.",
+  "friendsPage.reason.mutual": "You follow each other on GitHub",
+  "friendsPage.reason.following": "You follow them on GitHub",
+  "friendsPage.reason.follower": "Follows you on GitHub",
+  "friendsPage.mine": (p: { count: number }) => `My friends (${p.count})`,
+  "friendsPage.mine.empty":
+    "No friends yet. Add someone you know, or accept a request when one arrives.",
+  "friendsPage.invite.title": "Invite from GitHub",
+  "friendsPage.invite.body": (p: { count: number }) =>
+    p.count === 1
+      ? "1 person you follow on GitHub is not on Gitkut yet. Send them your link."
+      : `${p.count} people you follow on GitHub are not on Gitkut yet. Send them your link.`,
+  "friendsPage.how.title": "How friends work",
+  "friendsPage.how.both": "A friendship needs a yes from both sides.",
+  "friendsPage.how.silent": "Ignoring a request or removing a friend is silent.",
+  "friendsPage.how.public": "Friends lists are public, A to Z. Nothing is ranked.",
 
   "profilePage.eyebrow": "public profile",
   "profilePage.loading": "Loading Gitkut profile...",
@@ -198,6 +284,9 @@ export const ptBR: Translation = {
   "nav.scrapbook": "Recados",
   "nav.newScraps": (p) =>
     p.count === 1 ? "1 recado novo" : `${p.count} recados novos`,
+  "nav.friends": "Amigos",
+  "nav.friendRequests": (p) =>
+    p.count === 1 ? "1 pedido de amizade" : `${p.count} pedidos de amizade`,
   "nav.refresh": "Atualizar",
   "nav.signIn": "Entrar",
   "nav.signOut": "Sair",
@@ -306,6 +395,10 @@ export const ptBR: Translation = {
   "scraps.error.signedOut": "Sua sessão terminou. Entre de novo para escrever.",
   "scraps.error.generic": "Não deu para enviar o recado. Tente de novo daqui a pouco.",
   "scraps.error.delete": "Não deu para apagar o recado. Tente de novo daqui a pouco.",
+  "scraps.error.friendsOnly":
+    "Só os amigos dessa pessoa podem escrever nesses recados.",
+  "scraps.friendsOnly": (p) => `Só os amigos de ${p.name} podem deixar recados.`,
+  "scraps.friendsOnly.hint": "Quando vocês forem amigos, você pode escrever aqui.",
 
   "scrapbook.title": (p) => `Recados de ${p.name}`,
   "scrapbook.newestFirst": "Mais recentes primeiro",
@@ -318,6 +411,14 @@ export const ptBR: Translation = {
   "scrapbook.rules.delete":
     "Você pode apagar o que escreveu e tudo o que deixarem na sua página.",
   "scrapbook.rules.order": "Sempre os mais recentes primeiro. Nada aqui é ranqueado.",
+  "scrapbook.rules.friendsOnly": (p) =>
+    `Só os amigos de ${p.name} podem escrever aqui.`,
+  "scrapbook.who.title": "Quem pode deixar recados",
+  "scrapbook.who.anyone": "Qualquer pessoa que entrou com o GitHub",
+  "scrapbook.who.friends": "Só meus amigos",
+  "scrapbook.who.hint": "Você sempre pode escrever aqui.",
+  "scrapbook.who.saving": "Salvando...",
+  "scrapbook.who.error": "Não deu para salvar. Tente de novo daqui a pouco.",
   "scrapbook.backToProfile": (p) => `Voltar ao perfil de ${p.name}`,
 
   "pagination.label": "Páginas",
@@ -340,6 +441,77 @@ export const ptBR: Translation = {
   "home.error.body":
     "O Gitkut teve um problema para falar com a própria API. Tente de novo daqui a pouco.",
   "home.error.retry": "Tentar de novo",
+  "home.friendRequests": (p) =>
+    p.count === 1
+      ? "1 pedido de amizade está esperando você."
+      : `${p.count} pedidos de amizade estão esperando você.`,
+  "home.friendRequests.see": "Ver pedidos",
+
+  "friendship.add": "Adicionar como amigo",
+  "friendship.signInToAdd": "Entre para adicionar como amigo",
+  "friendship.sent": "Pedido enviado",
+  "friendship.sent.hint": (p) => `Esperando ${p.name} responder.`,
+  "friendship.cancel": "Cancelar pedido",
+  "friendship.received": (p) => `${p.name} enviou um pedido de amizade.`,
+  "friendship.accept": "Aceitar",
+  "friendship.ignore": "Ignorar",
+  "friendship.ignore.hint": "Ignorar é silencioso: a pessoa não fica sabendo.",
+  "friendship.friends": "Amigos",
+  "friendship.since": (p) => `Amigos desde ${p.date}`,
+  "friendship.remove": "Desfazer amizade",
+  "friendship.remove.confirm": (p) =>
+    `Desfazer a amizade com ${p.name}? A pessoa não fica sabendo.`,
+  "friendship.remove.yes": "Sim, desfazer",
+  "friendship.remove.keep": "Manter",
+  "friendship.working": "Um momento...",
+  "friendship.error.signedOut": "Sua sessão terminou. Entre de novo.",
+  "friendship.error.rateLimited":
+    "Você mandou muitos pedidos de amizade hoje. Tente de novo amanhã.",
+  "friendship.error.generic": "Não deu certo. Tente de novo daqui a pouco.",
+
+  "friends.title": (p) => `Amigos (${p.count})`,
+  "friends.viewAll": "Ver todos",
+  "friends.empty": "Nenhum amigo por aqui ainda.",
+  "friends.loadError": "Não deu para carregar os amigos agora.",
+  "friends.inCommon": (p) =>
+    p.count === 1
+      ? `1 amigo em comum: ${p.names}`
+      : `${p.count} amigos em comum: ${p.names}`,
+  "friends.and": "e",
+  "friends.more": (p) => (p.count === 1 ? "mais 1" : `mais ${p.count}`),
+  "friends.scrap": "Deixar recado",
+  "friends.privateProfile": "Perfil privado",
+  "friends.aToZ": "De A a Z",
+  "friends.ofPerson": (p) => `Amigos de ${p.name}`,
+
+  "friendsPage.requests": (p) => `Pedidos de amizade (${p.count})`,
+  "friendsPage.requests.empty": "Nenhum pedido esperando por você.",
+  "friendsPage.requests.inCommon": (p) =>
+    p.count === 1 ? "1 amigo em comum" : `${p.count} amigos em comum`,
+  "friendsPage.requests.asked": (p) => `Pediu em ${p.date}`,
+  "friendsPage.suggestions": "Do seu GitHub",
+  "friendsPage.suggestions.hint":
+    "Gente no Gitkut que você segue no GitHub ou que segue você. Nada além disso escolhe quem aparece.",
+  "friendsPage.suggestions.loading": "Olhando quem você segue no GitHub...",
+  "friendsPage.suggestions.empty": "Ninguém novo do seu GitHub por enquanto.",
+  "friendsPage.suggestions.unavailable":
+    "O GitHub não respondeu agora, então não há sugestões. Tente mais tarde.",
+  "friendsPage.reason.mutual": "Vocês se seguem no GitHub",
+  "friendsPage.reason.following": "Você segue no GitHub",
+  "friendsPage.reason.follower": "Segue você no GitHub",
+  "friendsPage.mine": (p) => `Meus amigos (${p.count})`,
+  "friendsPage.mine.empty":
+    "Nenhum amigo ainda. Adicione alguém que você conhece ou aceite um pedido quando chegar.",
+  "friendsPage.invite.title": "Convide do GitHub",
+  "friendsPage.invite.body": (p) =>
+    p.count === 1
+      ? "1 pessoa que você segue no GitHub ainda não está no Gitkut. Mande seu link para ela."
+      : `${p.count} pessoas que você segue no GitHub ainda não estão no Gitkut. Mande seu link para elas.`,
+  "friendsPage.how.title": "Como funciona",
+  "friendsPage.how.both": "Uma amizade precisa do sim dos dois lados.",
+  "friendsPage.how.silent": "Ignorar um pedido ou desfazer uma amizade é silencioso.",
+  "friendsPage.how.public":
+    "As listas de amigos são públicas, de A a Z. Nada é ranqueado.",
 
   "profilePage.eyebrow": "perfil público",
   "profilePage.loading": "Carregando o perfil...",

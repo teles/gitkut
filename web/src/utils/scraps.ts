@@ -90,7 +90,10 @@ export function scrapbookPath(slug: string, page = 1): string {
 }
 
 export type ScrapErrorKey =
-  "scraps.error.signedOut" | "scraps.error.rateLimited" | "scraps.error.generic";
+  | "scraps.error.signedOut"
+  | "scraps.error.rateLimited"
+  | "scraps.error.friendsOnly"
+  | "scraps.error.generic";
 
 /** Which message explains a failed attempt to write a scrap. */
 export function scrapErrorKey(cause: unknown): ScrapErrorKey {
@@ -104,6 +107,10 @@ export function scrapErrorKey(cause: unknown): ScrapErrorKey {
 
   if (status === 429 || code === "rate_limited") {
     return "scraps.error.rateLimited";
+  }
+
+  if (code === "friends_only") {
+    return "scraps.error.friendsOnly";
   }
 
   return "scraps.error.generic";

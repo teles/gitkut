@@ -13,6 +13,7 @@ const RESERVED_PUBLIC_ROUTES = new Set([
   "docs",
   "explore",
   "favicon.ico",
+  "friends",
   "help",
   "home",
   "login",

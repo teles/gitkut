@@ -1,4 +1,10 @@
 import { http, HttpResponse } from "msw";
+import {
+  gitkutFriendPageFixture,
+  gitkutFriendRequestsFixture,
+  gitkutFriendshipFixture,
+  gitkutFriendSuggestionsFixture,
+} from "./fixtures/friends";
 import { gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
@@ -55,6 +61,32 @@ export const handlers = [
   }),
   http.post("*/api/scrapbook/seen", () => {
     return HttpResponse.json({ ok: true, seenAt: new Date().toISOString() });
+  }),
+  http.get("*/api/profiles/:slug/friends", () => {
+    return HttpResponse.json(gitkutFriendPageFixture);
+  }),
+  http.get("*/api/profiles/:slug/friendship", () => {
+    return HttpResponse.json(gitkutFriendshipFixture);
+  }),
+  http.post("*/api/profiles/:slug/friendship", () => {
+    return HttpResponse.json({ relation: "sent", since: null }, { status: 201 });
+  }),
+  http.delete("*/api/profiles/:slug/friendship", () => {
+    return HttpResponse.json({ relation: "none" });
+  }),
+  http.get("*/api/friends", () => {
+    return HttpResponse.json(gitkutFriendPageFixture);
+  }),
+  http.get("*/api/friends/requests", () => {
+    return HttpResponse.json({ requests: gitkutFriendRequestsFixture });
+  }),
+  http.get("*/api/friends/suggestions", () => {
+    return HttpResponse.json(gitkutFriendSuggestionsFixture);
+  }),
+  http.post("*/api/scrapbook/settings", async ({ request }) => {
+    const body = (await request.json()) as { whoCanWrite?: string };
+
+    return HttpResponse.json({ whoCanWrite: body.whoCanWrite ?? "anyone" });
   }),
   http.post("*/auth/logout", () => {
     return HttpResponse.json({ ok: true });

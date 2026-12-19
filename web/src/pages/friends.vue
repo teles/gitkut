@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import FriendsPage, { type PersonAction } from "../components/gitkut/FriendsPage.vue";
+import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
+import { useGitkutI18n } from "../i18n";
+import {
+  getFriendRequests,
+  getFriendSuggestions,
+  removeFriendship,
+  requestFriendship,
+} from "../services/gitkutApi";
+import type {
+  FriendRelation,
+  GitkutFriend,
+  GitkutFriendRequest,
+} from "../types/gitkut";
+import { friendshipErrorKey } from "../utils/friends";
+import { pageFromQuery } from "../utils/scraps";
+
+const { t } = useGitkutI18n();
+const route = useRoute();
+const page = computed(() => pageFromQuery(route.query.page));
+const session = useGitkutSession();
+const { me, error: sessionError, pending, signingOut, signOut } = session;
+
+await session.ready;
+
+// The friends page is the signed-in person's own.
+if (!me.value && !sessionError.value) {
+  await navigateTo("/", { replace: true });
+}
+
+const requestHeaders = useRequestHeaders(["cookie"]);
+
+const friendList = useFriendList({
+  key: "my-friends",
+  slug: () => me.value?.slug ?? "",
+  page,
+  own: true,
+});
+const requestsRequest = useAsyncData<GitkutFriendRequest[] | null>(
+  "friend-requests",
+  () =>
+    me.value
+      ? getFriendRequests({ apiUrl: session.apiUrl, headers: requestHeaders }).catch(
+          () => null,
+        )
+      : Promise.resolve([]),
+);
+// Suggestions read who the person follows on GitHub, which can take a moment:
+// the browser asks for them once the page is on screen.
+const suggestionsRequest = useAsyncData(
+  "friend-suggestions",
+  () => getFriendSuggestions({ apiUrl: session.apiUrl }),
+  { server: false, lazy: true },
+);
+
+await Promise.all([friendList.ready, requestsRequest]);
+
+function answered(friend: GitkutFriend) {
+  const waiting = requestsRequest.data.value?.some(
+    (request) => request.username === friend.username,
+  );
+
+  if (waiting && me.value) {
+    me.value = {
+      ...me.value,
+      friendRequests: Math.max(0, me.value.friendRequests - 1),
+    };
+  }
+}
+
+function action(
+  change: (
+    slug: string,
+    apiUrl: string,
+  ) => Promise<{ relation: FriendRelation; since: string | null }>,
+): PersonAction {
+  return async (friend) => {
+    if (!friend.slug) {
+      return { error: t("friendship.error.generic") };
+    }
+
+    try {
+      const { relation } = await change(friend.slug, session.apiUrl);
+
+      if (relation === "friends" || change === removeFriendship) {
+        answered(friend);
+      }
+
+      if (relation === "friends") {
+        await friendList.refresh();
+      }
+
+      return { relation };
+    } catch (cause) {
+      return { error: t(friendshipErrorKey(cause)) };
+    }
+  };
+}
+
+const accept = action(requestFriendship);
+const ignore = action(removeFriendship);
+const add = action(requestFriendship);
+
+useHead(() => ({ title: `${t("nav.friends")} | Gitkut` }));
+</script>
+
+<template>
+  <GitkutProfilePageSkeleton v-if="!me" />
+
+  <FriendsPage
+    v-else
+    :me="me"
+    :requests="requestsRequest.data.value ?? null"
+    :suggestions="suggestionsRequest.data.value ?? null"
+    :suggestions-failed="Boolean(suggestionsRequest.error.value)"
+    :friends="friendList.data.value ?? null"
+    :accept="accept"
+    :ignore="ignore"
+    :add="add"
+    :loading="pending || signingOut"
+    @logout="signOut"
+  />
+</template>

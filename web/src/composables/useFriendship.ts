@@ -1,0 +1,91 @@
+import { computed, ref, toValue, type MaybeRefOrGetter } from "vue";
+import { useGitkutI18n } from "../i18n";
+import {
+  getFriendship,
+  removeFriendship,
+  requestFriendship,
+} from "../services/gitkutApi";
+import type {
+  FriendRelation,
+  FriendshipControl,
+  GitkutFriendship,
+} from "../types/gitkut";
+import { friendshipErrorKey, type FriendshipErrorKey } from "../utils/friends";
+
+/**
+ * Where the signed-in person stands with the owner of a page, and the actions
+ * that change it. Nothing is loaded while `enabled` is false: nobody signed in,
+ * or the page is their own.
+ */
+export function useFriendship(options: {
+  key: string;
+  slug: MaybeRefOrGetter<string>;
+  enabled: MaybeRefOrGetter<boolean>;
+  /** Called after an action changed the relation. */
+  onChange?: (before: FriendRelation, after: FriendRelation) => void;
+}) {
+  const apiUrl = useRuntimeConfig().public.apiUrl;
+  const headers = useRequestHeaders(["cookie"]);
+  const { t } = useGitkutI18n();
+
+  const request = useAsyncData<GitkutFriendship | null>(options.key, () =>
+    toValue(options.enabled) && toValue(options.slug)
+      ? // Without it the page still works; only the button is missing.
+        getFriendship(toValue(options.slug), { apiUrl, headers }).catch(() => null)
+      : Promise.resolve(null),
+  );
+  const { data } = request;
+
+  const busy = ref(false);
+  const errorKey = ref<FriendshipErrorKey | null>(null);
+
+  async function act(
+    change: (
+      slug: string,
+      apiUrl: string,
+    ) => Promise<{ relation: FriendRelation; since: string | null }>,
+  ) {
+    const current = data.value;
+
+    if (!current || busy.value) {
+      return;
+    }
+
+    busy.value = true;
+    errorKey.value = null;
+
+    try {
+      const { relation, since } = await change(toValue(options.slug), apiUrl);
+
+      data.value = { ...current, relation, since };
+      options.onChange?.(current.relation, relation);
+    } catch (cause) {
+      errorKey.value = friendshipErrorKey(cause);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  const control = computed<FriendshipControl | null>(() => {
+    if (!data.value || data.value.relation === "self") {
+      return null;
+    }
+
+    return {
+      relation: data.value.relation,
+      since: data.value.since,
+      busy: busy.value,
+      error: errorKey.value ? t(errorKey.value) : "",
+      add: () => act(requestFriendship),
+      undo: () => act(removeFriendship),
+    };
+  });
+
+  return {
+    data,
+    control,
+    relation: computed(() => data.value?.relation ?? null),
+    inCommon: computed(() => data.value?.inCommon ?? null),
+    ready: request.then(() => undefined),
+  };
+}

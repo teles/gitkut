@@ -9,8 +9,10 @@ import { pickFortune } from "../i18n/fortunes";
 import { getRepos } from "../services/gitkutApi";
 import type { GitkutRepo } from "../types/gitkut";
 
-// The home of whoever is signed in: what arrived on their page, and their numbers.
+// The home of whoever is signed in: what arrived on their page, their friends
+// and their numbers.
 const HOME_SCRAPS = 5;
+const HOME_FRIENDS = 9;
 
 const { t, locale } = useGitkutI18n();
 const session = useGitkutSession();
@@ -44,9 +46,17 @@ const reposRequest = useAsyncData<GitkutRepo[]>("home-repos", () =>
     : Promise.resolve([]),
 );
 
-await Promise.all([scrapbook.ready, reposRequest]);
+const friendList = useFriendList({
+  key: "home-friends",
+  slug: () => me.value?.slug ?? "",
+  limit: HOME_FRIENDS,
+  own: true,
+});
+
+await Promise.all([scrapbook.ready, reposRequest, friendList.ready]);
 
 const { data: scraps, failed: scrapsFailed } = scrapbook;
+const { data: friends, failed: friendsFailed } = friendList;
 const repos = computed(() => reposRequest.data.value ?? []);
 
 // The day is decided once, on the server, so the browser shows the same
@@ -68,7 +78,11 @@ async function refreshHome() {
 
   try {
     await session.refresh({ force: true });
-    await Promise.all([reposRequest.refresh(), scrapbook.refresh()]);
+    await Promise.all([
+      reposRequest.refresh(),
+      scrapbook.refresh(),
+      friendList.refresh(),
+    ]);
   } finally {
     forceRefresh = false;
   }
@@ -107,6 +121,8 @@ useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
     :scraps-failed="scrapsFailed"
     :fortune="fortune"
     :actions="scrapbook.actions"
+    :friends="friends ?? null"
+    :friends-failed="friendsFailed"
     :loading="loading"
     @refresh="refreshHome"
     @logout="signOut"

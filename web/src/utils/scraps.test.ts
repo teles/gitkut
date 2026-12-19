@@ -142,6 +142,12 @@ describe("scrapErrorKey", () => {
     );
   });
 
+  it("explains a scrapbook kept for friends", () => {
+    expect(scrapErrorKey({ status: 403, code: "friends_only" })).toBe(
+      "scraps.error.friendsOnly",
+    );
+  });
+
   it("falls back to a general message", () => {
     expect(scrapErrorKey({ status: 500 })).toBe("scraps.error.generic");
     expect(scrapErrorKey(new Error("network"))).toBe("scraps.error.generic");

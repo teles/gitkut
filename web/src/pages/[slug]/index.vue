@@ -8,8 +8,10 @@ import { useGitkutI18n } from "../../i18n";
 import { gitkutBadgesFixture } from "../../mocks/fixtures/badges";
 import { gitkutCommunitiesFixture } from "../../mocks/fixtures/communities";
 
-// The profile shows the latest few scraps; the scrapbook page has them all.
+// The profile shows the latest few scraps and friends; their own pages have
+// them all.
 const PROFILE_SCRAPS = 5;
+const PROFILE_FRIENDS = 9;
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
@@ -20,11 +22,49 @@ const scrapbook = useScrapbook({
   limit: PROFILE_SCRAPS,
 });
 
-await Promise.all([session.ready, publicProfile.ready, scrapbook.ready]);
+const friendList = useFriendList({
+  key: `profile-friends-${publicProfile.slug ?? "none"}`,
+  slug: publicProfile.slug ?? "",
+  limit: PROFILE_FRIENDS,
+});
+
+await Promise.all([
+  session.ready,
+  publicProfile.ready,
+  scrapbook.ready,
+  friendList.ready,
+]);
 
 const { me, signingOut, signIn, signOut } = session;
 const { profile, status, loading, slug } = publicProfile;
 const { data: scraps, failed: scrapsFailed, posting, postError } = scrapbook;
+const { data: friends, failed: friendsFailed } = friendList;
+
+const isOwner = computed(
+  () => me.value?.username.toLowerCase() === profile.value?.user.username.toLowerCase(),
+);
+
+// Only someone signed in, looking at another person's page, has a friendship
+// with them to show.
+const friendship = useFriendship({
+  key: `friendship-${slug ?? "none"}`,
+  slug: slug ?? "",
+  enabled: Boolean(me.value && profile.value && !isOwner.value),
+  onChange(before, after) {
+    if (before === "received" && me.value) {
+      me.value = {
+        ...me.value,
+        friendRequests: Math.max(0, me.value.friendRequests - 1),
+      };
+    }
+
+    if (before === "friends" || after === "friends") {
+      friendList.refresh();
+    }
+  },
+});
+
+await friendship.ready;
 
 async function postScrap(message: string, done: (posted: boolean) => void) {
   done(await scrapbook.post(message));
@@ -65,6 +105,10 @@ useHead(() => {
     :scrap-actions="scrapbook.actions"
     :posting="posting"
     :post-error="postError"
+    :friends="friends ?? null"
+    :friends-failed="friendsFailed"
+    :friendship="friendship.control.value"
+    :in-common="friendship.inCommon.value"
     :loading="signingOut"
     @login="signIn"
     @logout="signOut"

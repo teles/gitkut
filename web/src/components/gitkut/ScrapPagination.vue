@@ -3,12 +3,17 @@ import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import { scrapbookPath, showingRange, totalPages } from "../../utils/scraps";
 
-const props = defineProps<{
-  slug: string;
-  page: number;
-  pageSize: number;
-  total: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    slug: string;
+    page: number;
+    pageSize: number;
+    total: number;
+    /** The address of a page of the list; the scrapbook's by default. */
+    pathFor?: (slug: string, page?: number) => string;
+  }>(),
+  { pathFor: scrapbookPath },
+);
 
 const { t } = useGitkutI18n();
 
@@ -31,14 +36,14 @@ const previousPage = computed(() => Math.min(props.page - 1, pages.value));
       class="flex flex-wrap items-center justify-center gap-x-2"
     >
       <template v-if="hasPrevious">
-        <a class="text-gitkut-primary hover:underline" :href="scrapbookPath(slug)">
+        <a class="text-gitkut-primary hover:underline" :href="pathFor(slug)">
           {{ t("pagination.first") }}
         </a>
         <span aria-hidden="true">|</span>
         <a
           class="text-gitkut-primary hover:underline"
           rel="prev"
-          :href="scrapbookPath(slug, previousPage)"
+          :href="pathFor(slug, previousPage)"
         >
           {{ t("pagination.previous") }}
         </a>
@@ -52,15 +57,12 @@ const previousPage = computed(() => Math.min(props.page - 1, pages.value));
         <a
           class="text-gitkut-primary hover:underline"
           rel="next"
-          :href="scrapbookPath(slug, page + 1)"
+          :href="pathFor(slug, page + 1)"
         >
           {{ t("pagination.next") }}
         </a>
         <span aria-hidden="true">|</span>
-        <a
-          class="text-gitkut-primary hover:underline"
-          :href="scrapbookPath(slug, pages)"
-        >
+        <a class="text-gitkut-primary hover:underline" :href="pathFor(slug, pages)">
           {{ t("pagination.last") }}
         </a>
       </template>
