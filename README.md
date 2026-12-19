@@ -120,8 +120,10 @@ Depois abra `http://localhost:5173` e clique em "Entrar com GitHub".
 ## Frontend tooling
 
 O frontend usa Nuxt no Cloudflare Pages e todas as paginas sao renderizadas com
-SSR na edge: a landing (`/`), o inicio de quem esta logado (`/dashboard`), os
-perfis publicos (`/teles`) e os recados de cada perfil (`/teles/scrapbook`).
+SSR na edge: a landing (`/`), o inicio de quem esta logado (`/dashboard`), a
+pagina de amigos de quem esta logado (`/friends`), os perfis publicos
+(`/teles`), os recados de cada perfil (`/teles/scrapbook`) e os amigos de cada
+perfil (`/teles/friends`).
 
 ### Idiomas
 
@@ -277,6 +279,11 @@ A primeira migration cria a base social do Gitkut:
 Durante o callback OAuth, o Worker sincroniza o usuario autenticado em
 `users` e cria um `profiles` inicial quando ainda nao existir.
 
+A quarta migration cria `friendships` (um registro por par de pessoas, com quem
+pediu e se o pedido esta pendente, ignorado ou aceito), `friend_request_log`
+(pedidos enviados no ultimo dia, para o limite diario) e a coluna
+`profiles.scraps_policy` (quem pode escrever nos recados).
+
 ## Perfis publicos
 
 Cada perfil publico usa o `slug` salvo em `profiles.slug`.
@@ -289,12 +296,13 @@ https://gitkut.com/teles
 
 O frontend trata URLs com um unico segmento como perfil publico, exceto slugs
 reservados do produto como `api`, `auth`, `settings`, `communities`,
-`profile`, `repos`, `privacy` e `terms`.
+`friends`, `profile`, `repos`, `privacy` e `terms`.
 
 Com SSR habilitado no Nuxt, essas rotas publicas sao atendidas pelas proprias
 rotas `web/src/pages/[slug]/index.vue` (perfil) e
-`web/src/pages/[slug]/scrapbook.vue` (recados, com `?page=N`), sem fallback de
-SPA em `_redirects`.
+`web/src/pages/[slug]/scrapbook.vue` (recados, com `?page=N`) e
+`web/src/pages/[slug]/friends.vue` (amigos, com `?page=N`), sem fallback de SPA
+em `_redirects`.
 
 ## Recados
 
@@ -308,6 +316,25 @@ Recados (scraps) sao mensagens publicas deixadas no perfil de alguem.
 - Quem escreveu e o dono da pagina podem apagar um recado.
 - O dono ve no topo quantos recados chegaram desde a ultima vez que abriu a
   propria pagina de recados. Nao ha e-mail nem outra notificacao.
+- O dono escolhe quem pode escrever: qualquer pessoa logada ou so os amigos.
+  O proprio dono sempre pode escrever.
+
+## Amigos
+
+Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
+
+- O botao fica no perfil de quem voce visita: adicionar, pedido enviado (com
+  cancelar), aceitar ou ignorar, e amigos (com desfazer, depois de confirmar).
+- Ignorar um pedido e desfazer uma amizade sao silenciosos. Quem pediu continua
+  vendo "pedido enviado". Pedir de volta aceita o pedido.
+- A lista de amigos de cada perfil e publica, de A a Z, em `/teles/friends`. O
+  perfil mostra os 9 primeiros e, para quem visita, os amigos em comum.
+- `/friends` mostra os pedidos recebidos, as sugestoes e os seus amigos. O topo
+  mostra quantos pedidos estao esperando resposta. Nao ha e-mail.
+- As sugestoes vem so do GitHub: pessoas no Gitkut que voce segue la, que
+  seguem voce, ou as duas coisas. Cada sugestao diz o motivo. Nenhum outro
+  criterio escolhe quem aparece.
+- Cada pessoa pode enviar 50 pedidos novos por dia.
 
 ## Rotas da API
 
@@ -315,7 +342,7 @@ Recados (scraps) sao mensagens publicas deixadas no perfil de alguem.
 - `GET /auth/github`: redireciona para o login do GitHub.
 - `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
 - `POST /auth/logout`: apaga a sessao no D1 e remove o cookie. Exige o header `Origin` de uma origem autorizada.
-- `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1, com o `slug` da pagina dele e `newScraps`, a contagem de recados novos.
+- `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1, com o `slug` da pagina dele, `newScraps` (recados novos), `friendRequests` (pedidos de amizade esperando resposta) e `whoCanWrite`.
 - `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado.
 - `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 e repos publicos recentes do GitHub.
 - `GET /api/repos`: retorna repositorios publicos recentes do usuario autenticado, pelo mesmo cache do perfil publico.
@@ -323,6 +350,12 @@ Recados (scraps) sao mensagens publicas deixadas no perfil de alguem.
 - `POST /api/profiles/:slug/scraps`: escreve um recado como o usuario autenticado. Limite de 5 por minuto e 100 por dia por pessoa.
 - `DELETE /api/scraps/:id`: apaga um recado. Vale para quem escreveu e para o dono da pagina.
 - `POST /api/scrapbook/seen`: marca os recados do usuario autenticado como vistos, o que zera o contador.
+- `POST /api/scrapbook/settings`: escolhe quem pode escrever nos recados do usuario autenticado (`anyone` ou `friends`).
+- `GET /api/profiles/:slug/friends?page=1`: lista os amigos de um perfil publico, de A a Z.
+- `GET /api/profiles/:slug/friendship`: diz onde o usuario autenticado esta com o dono do perfil (`none`, `sent`, `received`, `friends`) e os amigos em comum.
+- `POST /api/profiles/:slug/friendship`: pede amizade, ou aceita quando a outra pessoa ja tinha pedido.
+- `DELETE /api/profiles/:slug/friendship`: cancela um pedido enviado, ignora um recebido ou desfaz a amizade.
+- `GET /api/friends`, `GET /api/friends/requests`, `GET /api/friends/suggestions`: os amigos, os pedidos recebidos e as sugestoes do GitHub do usuario autenticado.
 
 Os dados do GitHub (usuario e repositorios) sao uma copia renovada a cada 10
 minutos. `GET /api/me?refresh=1` e `GET /api/repos?refresh=1`, usados pelo botao
