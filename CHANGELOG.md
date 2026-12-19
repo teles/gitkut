@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.6.0
+
+Released on 2026-12-19.
+
+### Features
+
+- **web**: add friends ([52bba23](https://github.com/teles/gitkut/commit/52bba23f3f077d5d5a8530ef3349714d0668d7dc))
+- **api**: add friendships ([b878d02](https://github.com/teles/gitkut/commit/b878d025e88864808f04ac38fa5adcad94c1a30c))
+
+### Other Changes
+
+- docs: describe friends ([67e63b8](https://github.com/teles/gitkut/commit/67e63b8f629fa9acac39bef39537b2f6b94a0254))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.5.0...v0.6.0)
+
 ## v0.5.0
 
 Released on 2026-12-18.
