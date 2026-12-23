@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://github.com/teles/gitkut/actions/workflows/release.yml"><img src="https://github.com/teles/gitkut/actions/workflows/release.yml/badge.svg" alt="Release"></a>
   <a href="https://github.com/teles/gitkut/actions/workflows/security.yml"><img src="https://github.com/teles/gitkut/actions/workflows/security.yml/badge.svg" alt="Security"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a03b56" alt="MIT license"></a>
   <a href="https://gitkut.com"><img src="https://img.shields.io/badge/live-gitkut.com-a03b56" alt="Live at gitkut.com"></a>
   <a href="https://gitkut.com/teles"><img src="https://api.gitkut.com/api/profiles/teles/badge.svg?lang=en" alt="Leave me a scrap on Gitkut"></a>
 </p>
@@ -76,6 +77,7 @@ to copy, is in [Edit profile](https://gitkut.com/profile/edit#readme).
 - [Maintainers](#maintainers)
 - [Thanks](#thanks)
 - [Contributing](#contributing)
+- [License](#license)
 
 ## Privacy and security
 
@@ -200,5 +202,9 @@ Issues and pull requests are welcome. Before opening a pull request, run `pnpm f
 - Commit messages follow Conventional Commits: versions and the [changelog](CHANGELOG.md) come from them.
 - New dependency versions wait 7 days before they can be installed (`pnpm-workspace.yaml`).
 - A feature that stores or shares something new also updates the privacy page and the data export.
+
+## License
+
+[MIT](LICENSE) © José Teles. The icons and fonts keep their own licenses, listed in [Thanks](#thanks).
 
 Gitkut is not affiliated with GitHub, Google or Orkut.
