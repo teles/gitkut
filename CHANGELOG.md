@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.11.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: choose the language of the README badges ([379ebc5](https://github.com/teles/gitkut/commit/379ebc5fe5b418c9459b08620073f93855bc64a9))
+- **api**: draw a badge in the language its address asks for ([58f3c7c](https://github.com/teles/gitkut/commit/58f3c7ce09c9a9a9a2efdc69c5722767baa86727))
+
+### Other Changes
+
+- docs: describe the badge language and the mocks in the tests ([922b854](https://github.com/teles/gitkut/commit/922b854f5b52ff3dc1d295b33e6e6c403201f359))
+- test(web): share the mocked API of Storybook with the tests ([5828f5c](https://github.com/teles/gitkut/commit/5828f5cf030b9a64701d1f77bfef9d2773687bac))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.10.0...v0.11.0)
+
 ## v0.10.0
 
 Released on 2026-12-23.
