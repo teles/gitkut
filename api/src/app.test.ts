@@ -2870,6 +2870,24 @@ describe("the image of a shared profile", () => {
     expect(await image("?v=2")).toBe("image 2");
   });
 
+  it("has another image for the invite, with only who invites", async () => {
+    await setLanguage("pt-BR", teles);
+    const cache = createMemoryCache();
+    const card = await call("/api/profiles/teles/card.png", { cache });
+    const invite = await call("/api/profiles/teles/invite.png?v=1", { cache });
+
+    expect(invite.headers.get("content-type")).toBe("image/png");
+    expect(await invite.text()).not.toBe(await card.text());
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toMatchObject({
+      username: "teles",
+      locale: "pt-BR",
+      invite: true,
+      mood: "",
+      repos: [],
+    });
+  });
+
   it("also comes as two badges for a README", async () => {
     await setLanguage("pt-BR", teles);
 
@@ -2906,6 +2924,7 @@ describe("the image of a shared profile", () => {
     expect((await call("/api/profiles/teles/badge-card.svg")).status).toBe(404);
     expect((await call("/api/profiles/teles/card.png")).status).toBe(404);
     expect((await call("/api/profiles/nobody/card.png")).status).toBe(404);
+    expect((await call("/api/profiles/teles/invite.png")).status).toBe(404);
     expect(cards).toEqual([]);
   });
 

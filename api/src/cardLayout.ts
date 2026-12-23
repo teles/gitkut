@@ -18,6 +18,8 @@ export type ProfileCard = {
   since: string | null;
   locale: CardLocale;
   avatarUrl: string;
+  /** The card of an invite, which says little besides who invites. */
+  invite?: true;
 };
 
 const TEXTS = {
@@ -25,11 +27,17 @@ const TEXTS = {
     mood: (mood: string) => `Mood: ${mood}`,
     since: (year: string) => `On GitHub since ${year}`,
     invite: (address: string) => `Leave me a scrap at ${address}`,
+    invited: ["invited you", "to Gitkut"],
+    place: "There is a place saved for you",
+    enter: "Sign in with your GitHub",
   },
   "pt-BR": {
     mood: (mood: string) => `Humor: ${mood}`,
     since: (year: string) => `No GitHub desde ${year}`,
     invite: (address: string) => `Deixe um recado em ${address}`,
+    invited: ["te convidou", "para o Gitkut"],
+    place: "Tem um lugar guardado para você",
+    enter: "Entre com o seu GitHub",
   },
 } satisfies Record<CardLocale, unknown>;
 
@@ -52,16 +60,24 @@ export function buildCardSvg(
   const texts = TEXTS[card.locale];
   const name = drawable(card.name, metrics) || card.username;
   const mood = drawable(card.mood, metrics);
-  const blocks: Block[] = [
-    nameBlock(name, metrics),
-    lineBlock(`@${card.username}`, 40, "#535f70", 14, metrics),
-  ];
+  const blocks: Block[] = [nameBlock(name, metrics)];
 
-  if (mood) {
+  if (card.invite) {
+    blocks.push(
+      ...texts.invited.map((line) => lineBlock(line, 74, "#a03b56", 10, metrics)),
+      moodBlock(texts.place, metrics),
+    );
+  } else {
+    blocks.push(lineBlock(`@${card.username}`, 40, "#535f70", 14, metrics));
+  }
+
+  if (mood && !card.invite) {
     blocks.push(moodBlock(texts.mood(mood), metrics));
   }
 
-  if (card.repos.length) {
+  if (card.invite) {
+    // Nothing else: it is read in a second, in a chat.
+  } else if (card.repos.length) {
     blocks.push(reposBlock(card.repos.slice(0, CARD_REPOS), metrics));
   } else if (card.since) {
     blocks.push(lineBlock(texts.since(card.since), 36, "#535f70", 28, metrics));
@@ -94,8 +110,9 @@ export function buildCardSvg(
   const address = `gitkut.com/${card.slug}`;
   const inviteWidth = CARD_WIDTH - 56 - 300;
   // A very long address drops the words before it instead of shrinking away.
-  const invite =
-    metrics.width(texts.invite(address), 28) <= inviteWidth
+  const invite = card.invite
+    ? texts.enter
+    : metrics.width(texts.invite(address), 28) <= inviteWidth
       ? texts.invite(address)
       : address;
   const inviteSize = fitSize(invite, inviteWidth, 38, 24, metrics);

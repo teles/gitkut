@@ -28,6 +28,24 @@ export function profileShareMeta(shared: GitkutPublicProfile, apiUrl: string) {
   };
 }
 
+/** What an app shows for the link of an invite, in the language of who sends it. */
+export function inviteShareMeta(shared: GitkutPublicProfile, apiUrl: string) {
+  const { profile, user } = shared;
+  const locale = profile.locale ?? DEFAULT_LOCALE;
+  const name = profile.displayName || user.name || user.username;
+  const title = translate(locale, "invitePage.title", { name });
+  const version = Date.parse(profile.updatedAt) || 0;
+
+  return {
+    title,
+    description: translate(locale, "share.invite.description", { name }),
+    url: `${SITE_URL}/invite/${profile.slug}`,
+    image: `${apiUrl}/api/profiles/${encodeURIComponent(profile.slug)}/invite.png?v=${version}`,
+    imageAlt: title,
+    ogLocale: locale === "pt-BR" ? "pt_BR" : "en_US",
+  };
+}
+
 /** The image of a shared page. A new version makes apps and browsers ask again. */
 export function profileCardUrl(apiUrl: string, slug: string, version: number): string {
   return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/card.png?v=${version}`;

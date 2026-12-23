@@ -69,6 +69,18 @@ describe("text on the card", () => {
     );
   });
 
+  it("invites in the owner's language, without the rest of the page", () => {
+    const svg = buildCardSvg({ ...card, invite: true }, null, metrics);
+
+    for (const line of ["te convidou", "para o Gitkut", "Entre com o seu GitHub"]) {
+      expect(svg).toContain(`>${line}<`);
+    }
+    expect(svg).not.toMatch(/Humor|>gitkut<|recado/);
+    expect(
+      buildCardSvg({ ...card, locale: "en", invite: true }, null, metrics),
+    ).toContain(">invited you<");
+  });
+
   it("escapes what people write", () => {
     const svg = buildCardSvg({ ...card, name: '<b a="1">&', mood: "" }, null, metrics);
 

@@ -303,6 +303,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profiles/:slug",
         "/api/profiles/:slug/readme",
         "/api/profiles/:slug/card.png",
+        "/api/profiles/:slug/invite.png",
         "/api/profiles/:slug/badge.svg",
         "/api/profiles/:slug/badge-card.svg",
         "/api/profiles/:slug/badge-scraps.svg",
@@ -684,39 +685,49 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return c.json({ readme });
   });
 
-  app.get("/api/profiles/:slug/card.png", async (c) => {
-    const profile = await findPublicProfile(c);
+  // Two pictures for the apps where a link is shared: the page of a person, and
+  // the invite they send.
+  app.on(
+    "GET",
+    ["card.png", "invite.png"].map((file) => `/api/profiles/:slug/${file}`),
+    async (c) => {
+      const profile = await findPublicProfile(c);
 
-    if (profile instanceof Response) {
-      return profile;
-    }
+      if (profile instanceof Response) {
+        return profile;
+      }
 
-    if (!dependencies.renderCard) {
-      return c.json({ error: "Images are not available." }, 501);
-    }
+      if (!dependencies.renderCard) {
+        return c.json({ error: "Images are not available." }, 501);
+      }
 
-    const { featuredRepos } = await loadProfileRepos(c, profile);
-    const card: ProfileCard = {
-      slug: profile.slug,
-      username: profile.username,
-      name: profile.displayName ?? profile.name ?? profile.username,
-      mood: profile.mood,
-      repos: featuredRepos.slice(0, CARD_REPOS).map((repo) => repo.name),
-      since: /^\d{4}/.exec(profile.githubCreatedAt ?? "")?.[0] ?? null,
-      locale: profile.locale ?? "en",
-      avatarUrl: profile.avatarUrl,
-    };
-    const image = await loadCardImage(card, {
-      render: dependencies.renderCard,
-      cache: cacheStore(),
-      cacheOrigin: new URL(c.req.url).origin,
-    });
+      const invite = c.req.path.endsWith("/invite.png");
+      const featuredRepos = invite
+        ? []
+        : (await loadProfileRepos(c, profile)).featuredRepos;
+      const card: ProfileCard = {
+        slug: profile.slug,
+        username: profile.username,
+        name: profile.displayName ?? profile.name ?? profile.username,
+        mood: invite ? "" : profile.mood,
+        repos: featuredRepos.slice(0, CARD_REPOS).map((repo) => repo.name),
+        since: /^\d{4}/.exec(profile.githubCreatedAt ?? "")?.[0] ?? null,
+        locale: profile.locale ?? "en",
+        avatarUrl: profile.avatarUrl,
+        ...(invite ? { invite: true as const } : {}),
+      };
+      const image = await loadCardImage(card, {
+        render: dependencies.renderCard,
+        cache: cacheStore(),
+        cacheOrigin: new URL(c.req.url).origin,
+      });
 
-    return c.body(image, 200, {
-      "Content-Type": "image/png",
-      "Cache-Control": "public, max-age=3600",
-    });
-  });
+      return c.body(image, 200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=3600",
+      });
+    },
+  );
 
   // For a README. GitHub keeps its own copy for as long as the header allows.
   app.get("/api/profiles/:slug/badge.svg", async (c) => {

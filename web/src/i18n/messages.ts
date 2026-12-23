@@ -133,6 +133,8 @@ export const en = {
     "This is how your link looks when you paste it in a chat. Send it to someone and ask for the first scrap.",
   "welcome.openPage": "Open my page",
   "welcome.findFriends": "Find people I know",
+  "share.invite.description": (p: { name: string }) =>
+    `Sign in with GitHub and be ${p.name}'s friend right away. We only see what is already public.`,
   "share.imageAlt": (p: { name: string }) => `${p.name}'s Gitkut card`,
 
   "profile.avatarAlt": (p: { name: string }) => `${p.name}'s avatar`,
@@ -648,6 +650,8 @@ export const ptBR: Translation = {
     "É assim que o seu link aparece quando você cola numa conversa. Mande para alguém e peça o primeiro recado.",
   "welcome.openPage": "Abrir minha página",
   "welcome.findFriends": "Encontrar quem eu conheço",
+  "share.invite.description": (p) =>
+    `Entre com o GitHub e já faça parte dos amigos de ${p.name}. Só vemos o que já é público.`,
   "share.imageAlt": (p) => `Cartão de ${p.name} no Gitkut`,
 
   "profile.avatarAlt": (p) => `Foto de ${p.name}`,

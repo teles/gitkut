@@ -3,7 +3,7 @@ import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import InvitePage from "../../components/gitkut/InvitePage.vue";
 import { useGitkutI18n } from "../../i18n";
 import { getGitHubLoginUrl } from "../../services/gitkutApi";
-import { profileShareMeta } from "../../utils/share";
+import { inviteShareMeta } from "../../utils/share";
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
@@ -32,7 +32,7 @@ function accept() {
 }
 
 const share = computed(() =>
-  profile.value ? profileShareMeta(profile.value, session.apiUrl) : null,
+  profile.value ? inviteShareMeta(profile.value, session.apiUrl) : null,
 );
 const title = computed(() =>
   profile.value
@@ -46,10 +46,15 @@ const title = computed(() =>
 );
 
 useHead(() => ({ title: `${title.value} | Gitkut` }));
-// The picture is the one of the page of whoever invites.
+// The app that shows the link does not say who reads it, so this is in the
+// language of whoever invites, unlike the page.
 useSeoMeta({
   robots: "noindex",
-  ogTitle: () => (share.value ? title.value : undefined),
+  description: () => share.value?.description,
+  ogTitle: () => share.value?.title,
+  ogDescription: () => share.value?.description,
+  ogUrl: () => share.value?.url,
+  ogLocale: () => share.value?.ogLocale,
   ogImage: () => share.value?.image,
   ogImageAlt: () => share.value?.imageAlt,
 });

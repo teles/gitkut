@@ -400,6 +400,7 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `GET /api/moderation/reports` e `POST /api/moderation/scraps/:id` (`action`: `remove` ou
   `keep`): so para os ids do GitHub em `MODERATOR_GITHUB_IDS`.
 - `GET /api/profiles/:slug/card.png`: a imagem que aparece quando o perfil e compartilhado.
+- `GET /api/profiles/:slug/invite.png`: a imagem que aparece quando o link de convite e compartilhado.
 - `POST /api/profile/language`: guarda o idioma do usuario autenticado (`en` ou `pt-BR`), usado nessa imagem.
 - `GET /api/repos`: retorna os repositorios publicos (ate 300) do usuario autenticado, pelo mesmo cache do perfil publico.
 - `GET /api/profiles/:slug/scraps?page=1`: lista os recados de um perfil publico, do mais recente para o mais antigo.

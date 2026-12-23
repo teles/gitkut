@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
 import { gitkutUserFixture } from "../mocks/fixtures/user";
-import { badgeMarkdown, profileShareMeta } from "./share";
+import { badgeMarkdown, inviteShareMeta, profileShareMeta } from "./share";
 
 const shared = {
   profile: gitkutProfileFixture,
@@ -36,6 +36,25 @@ describe("profileShareMeta", () => {
 
     expect(description.startsWith("Oi aaa")).toBe(true);
     expect([...description]).toHaveLength(160);
+  });
+});
+
+describe("inviteShareMeta", () => {
+  it("invites in the language of whoever sends it, with its own image", () => {
+    const meta = inviteShareMeta(
+      { ...shared, profile: { ...shared.profile, locale: "pt-BR" } },
+      "https://api.test",
+    );
+
+    expect(meta).toMatchObject({
+      title: "Teles te convidou para o Gitkut",
+      url: "https://gitkut.com/invite/teles",
+      ogLocale: "pt_BR",
+    });
+    expect(meta.description).toContain("amigos de Teles");
+    expect(meta.image).toMatch(
+      /^https:\/\/api\.test\/api\/profiles\/teles\/invite\.png\?v=\d+$/,
+    );
   });
 });
 
