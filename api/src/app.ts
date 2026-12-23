@@ -29,6 +29,7 @@ import {
   setProfileLocale,
   setScrapsPolicy,
   syncGitHubUserWithD1,
+  updateGitHubUser,
   type GitkutProfileRecord,
 } from "./database.js";
 import {
@@ -63,6 +64,7 @@ import { loadGitHubFollows } from "./githubFollows.js";
 import {
   getDefaultRepoCache,
   GITHUB_DATA_FRESH_FOR_MS,
+  type AfterResponse,
   loadPublicRepos,
   type PublicReposResult,
   type RepoCacheStore,
@@ -134,6 +136,8 @@ const GITHUB_USERNAME = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // A signed-in user can ask for a fresh read from GitHub, at most this often.
 const FORCED_REFRESH_FLOOR_MS = 60 * 1000;
+// Past this, a copy of someone's GitHub data is too old to show even once.
+const SERVE_STALE_FOR_MS = 24 * 60 * 60 * 1000;
 
 // One year, this host only: `includeSubDomains` and `preload` would commit every
 // other gitkut.com subdomain to HTTPS and are hard to take back.
@@ -680,6 +684,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       },
       cache: cacheStore(),
       freshForMs: viewer?.userId === profile.userId ? freshnessWindow(c) : undefined,
+      afterResponse: inBackground(c),
     });
 
     return c.json({ readme });
@@ -834,7 +839,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return session;
     }
 
-    const { repos } = await loadRepos(c, session.username, freshnessWindow(c));
+    const { repos } = await loadRepos(
+      c,
+      session.username,
+      freshnessWindow(c),
+      inBackground(c),
+    );
 
     return c.json(repos.map(serializeRepo));
   });
@@ -1412,6 +1422,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         clientSecret: config.githubClientSecret,
       },
       cache: cacheStore(),
+      afterResponse: inBackground(c),
     });
     const [suggestions, followingOnGitkut] = await Promise.all([
       findSuggestions(database(c), user.userId, follows),
@@ -1638,35 +1649,57 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return c.json({ error: "User is not authenticated." }, 401);
   }
 
-  // The GitHub fields of a user are a copy kept in D1. Renew the copy when it
-  // is older than the freshness window; if GitHub cannot be reached, the copy
-  // we have is still a good answer.
+  // The GitHub fields of a user are a copy kept in D1. An old copy is served as
+  // it is and renewed after the response; only a very old one, or someone asking
+  // for fresh data, is worth the wait. If GitHub cannot be reached, the copy we
+  // have is still a good answer.
   async function withFreshGitHubData(
     c: Context<AppEnv>,
     profile: GitkutProfileRecord,
   ): Promise<GitkutProfileRecord> {
     const syncedAt = Date.parse(profile.githubSyncedAt);
+    const age = Number.isFinite(syncedAt) ? Date.now() - syncedAt : Infinity;
 
-    if (Number.isFinite(syncedAt) && Date.now() - syncedAt < freshnessWindow(c)) {
+    if (age < freshnessWindow(c)) {
       return profile;
     }
 
+    const renewal = renewGitHubUser(database(c), profile);
+    const afterResponse = age < SERVE_STALE_FOR_MS ? inBackground(c) : undefined;
+
+    if (afterResponse) {
+      afterResponse(renewal);
+
+      return profile;
+    }
+
+    return (await renewal)
+      ? ((await findGitkutProfileByGitHubId(database(c), profile.githubId)) ?? profile)
+      : profile;
+  }
+
+  /** Says whether it worked. Never throws. */
+  async function renewGitHubUser(
+    db: D1Database,
+    profile: GitkutProfileRecord,
+  ): Promise<boolean> {
     try {
-      const githubUser = await fetchGitHubUserById(profile.githubId, {
-        clientId: config.githubClientId,
-        clientSecret: config.githubClientSecret,
-      });
+      await updateGitHubUser(
+        db,
+        await fetchGitHubUserById(profile.githubId, {
+          clientId: config.githubClientId,
+          clientSecret: config.githubClientSecret,
+        }),
+      );
 
-      await syncGitHubUserWithD1(c.env.DB, githubUser);
-
-      return (await findGitkutProfileByGitHubId(c.env.DB, profile.githubId)) ?? profile;
+      return true;
     } catch (cause) {
       console.error("Failed to refresh the GitHub data of a user.", {
         githubId: profile.githubId,
         error: cause instanceof Error ? cause.message : String(cause),
       });
 
-      return profile;
+      return false;
     }
   }
 
@@ -1679,7 +1712,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
   async function loadProfileRepos(c: Context<AppEnv>, profile: GitkutProfileRecord) {
     const [{ repos, source }, chosen] = await Promise.all([
-      loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS),
+      loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS, inBackground(c)),
       listFeaturedRepos(database(c), profile.userId),
     ]);
     // Chosen repositories that were deleted or made private are left out.
@@ -1700,6 +1733,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     c: Context<AppEnv>,
     username: string,
     freshForMs: number,
+    afterResponse?: AfterResponse,
   ): Promise<PublicReposResult> {
     return loadPublicRepos({
       username,
@@ -1710,6 +1744,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       },
       cache: cacheStore(),
       freshForMs,
+      afterResponse,
     });
   }
 
@@ -1763,6 +1798,24 @@ function freshnessWindow(c: Context<AppEnv>): number {
   return c.req.query("refresh") === "1"
     ? FORCED_REFRESH_FLOOR_MS
     : GITHUB_DATA_FRESH_FOR_MS;
+}
+
+/**
+ * How to go on after the response, or nothing when the caller should wait: the
+ * Refresh button asks for fresh data, and outside a Worker nothing outlives it.
+ */
+function inBackground(c: Context<AppEnv>): AfterResponse | undefined {
+  if (c.req.query("refresh") === "1") {
+    return undefined;
+  }
+
+  try {
+    const context = c.executionCtx;
+
+    return (task) => context.waitUntil(task);
+  } catch {
+    return undefined;
+  }
 }
 
 function sessionCookieOptions(config: GitkutConfig) {

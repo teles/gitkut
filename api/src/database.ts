@@ -115,6 +115,49 @@ export async function hasGitkutUser(
  * Copies the GitHub fields Gitkut shows into D1 and creates the Gitkut profile
  * on the first visit.
  */
+/**
+ * Renews the GitHub fields of someone who is on Gitkut. It never creates anyone:
+ * it can run after the response, when the account may have just been deleted.
+ */
+export async function updateGitHubUser(
+  db: D1Database,
+  user: GitHubUser,
+): Promise<void> {
+  await db
+    .prepare(
+      `
+      UPDATE users SET
+        username = ?2,
+        name = ?3,
+        avatar_url = ?4,
+        github_url = ?5,
+        bio = ?6,
+        location = ?7,
+        public_repos = ?8,
+        followers = ?9,
+        following = ?10,
+        github_created_at = ?11,
+        updated_at = ?12
+      WHERE github_id = ?1
+    `,
+    )
+    .bind(
+      user.id,
+      user.login,
+      user.name,
+      user.avatar_url,
+      user.html_url,
+      user.bio,
+      user.location,
+      user.public_repos,
+      user.followers,
+      user.following,
+      user.created_at,
+      new Date().toISOString(),
+    )
+    .run();
+}
+
 export async function syncGitHubUserWithD1(
   db: D1Database | undefined,
   user: GitHubUser,

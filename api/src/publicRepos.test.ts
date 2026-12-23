@@ -152,6 +152,44 @@ describe("loadPublicRepos", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("serves an old copy at once when it can renew it after the response", async () => {
+    const { cache } = createMemoryCache();
+    let respond = () => Response.json([githubRepo()]);
+
+    stubGitHub(() => respond());
+    const tasks: Promise<unknown>[] = [];
+    const load = (minutes: number) =>
+      loadPublicRepos({
+        username: "teles",
+        cacheOrigin: CACHE_ORIGIN,
+        cache,
+        now: NOW + minutes * MINUTE,
+        afterResponse: (task) => void tasks.push(task),
+      });
+
+    // Nothing to serve yet, so the first visit waits.
+    expect((await load(0)).source).toBe("github");
+    expect(tasks).toHaveLength(0);
+
+    respond = () => Response.json([githubRepo({ name: "gitkut" })]);
+    const old = await load(11);
+
+    expect(old.source).toBe("stale-cache");
+    expect(old.repos[0]?.name).toBe("awesome-seo");
+
+    await Promise.all(tasks);
+    const renewed = await load(12);
+
+    expect(renewed.source).toBe("cache");
+    expect(renewed.repos[0]?.name).toBe("gitkut");
+
+    // A failure after the response is logged, and keeps what there was.
+    respond = rateLimited;
+    await load(30);
+    await expect(Promise.all(tasks)).resolves.toHaveLength(2);
+    expect((await load(31)).repos[0]?.name).toBe("gitkut");
+  });
+
   it("falls back to the last cached copy when GitHub rate limits the request", async () => {
     const { cache } = createMemoryCache();
     let respond = () => Response.json([githubRepo()]);

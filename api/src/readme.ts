@@ -4,7 +4,11 @@ import {
   GitHubRequestError,
   type GitHubAppCredentials,
 } from "./github.js";
-import { GITHUB_DATA_FRESH_FOR_MS, type RepoCacheStore } from "./publicRepos.js";
+import {
+  type AfterResponse,
+  GITHUB_DATA_FRESH_FOR_MS,
+  type RepoCacheStore,
+} from "./publicRepos.js";
 
 /** The public repository whose README shows on its owner's profile. */
 export const README_REPO = ".gitkut";
@@ -260,6 +264,8 @@ export async function loadReadme(options: {
   credentials?: GitHubAppCredentials;
   cache?: RepoCacheStore | null;
   freshForMs?: number;
+  /** Serves an old copy right away and renews it after the response. */
+  afterResponse?: AfterResponse;
   now?: number;
 }): Promise<Readme | null> {
   const now = options.now ?? Date.now();
@@ -273,6 +279,12 @@ export async function loadReadme(options: {
     cached &&
     now - cached.fetchedAt < (options.freshForMs ?? GITHUB_DATA_FRESH_FOR_MS)
   ) {
+    return cached.readme;
+  }
+
+  if (cached && options.afterResponse) {
+    options.afterResponse(loadReadme({ ...options, afterResponse: undefined }));
+
     return cached.readme;
   }
 

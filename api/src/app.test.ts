@@ -614,6 +614,132 @@ describe("signed-in requests", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  // What the runtime gives a Worker to finish work after the response.
+  function backgroundWork() {
+    const tasks: Promise<unknown>[] = [];
+    const context = {
+      waitUntil: (task: Promise<unknown>) => void tasks.push(task),
+      passThroughOnException: () => {},
+      props: {},
+    } as unknown as ExecutionContext;
+
+    return { context, tasks, finish: () => Promise.all(tasks) };
+  }
+
+  it("answers with an old copy at once and renews it after the response", async () => {
+    const sessionId = await signIn();
+    let answerGitHub = () => {};
+    const waiting = new Promise<void>((resolve) => (answerGitHub = resolve));
+    const fetchMock = vi.fn(async (_url: string) => {
+      await waiting;
+
+      return Response.json({ ...githubUser, followers: 300 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+    const { app, env } = createProductionApp();
+    const work = backgroundWork();
+    const followers = async (query = "") => {
+      const response = await app.request(
+        `https://api.gitkut.com/api/me${query}`,
+        { headers: { cookie: `gitkut_session=${sessionId}` } },
+        env,
+        work.context,
+      );
+
+      return ((await response.json()) as { followers: number }).followers;
+    };
+
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    // GitHub has not answered yet, and the page does not wait for it.
+    expect(await followers()).toBe(205);
+    expect(work.tasks).toHaveLength(1);
+
+    answerGitHub();
+    await work.finish();
+    expect(await followers()).toBe(300);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for GitHub when asked to refresh or when the copy is a day old", async () => {
+    const sessionId = await signIn();
+    let followers = 300;
+
+    stubGitHub({ userById: () => Response.json({ ...githubUser, followers }) });
+    const { app, env } = createProductionApp();
+    const work = backgroundWork();
+    const request = async (query = "") => {
+      const response = await app.request(
+        `https://api.gitkut.com/api/me${query}`,
+        { headers: { cookie: `gitkut_session=${sessionId}` } },
+        env,
+        work.context,
+      );
+
+      return ((await response.json()) as { followers: number }).followers;
+    };
+
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    expect(await request("?refresh=1")).toBe(300);
+
+    followers = 400;
+    vi.setSystemTime(NOW + 26 * 60 * MINUTE);
+    expect(await request()).toBe(400);
+    expect(work.tasks).toHaveLength(0);
+  });
+
+  it("does not bring back an account deleted while GitHub was answering", async () => {
+    const sessionId = await signIn();
+    let answerGitHub = () => {};
+    const waiting = new Promise<void>((resolve) => (answerGitHub = resolve));
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await waiting;
+
+        return Response.json(githubUser);
+      }),
+    );
+    const { app, env } = createProductionApp();
+    const work = backgroundWork();
+
+    vi.setSystemTime(NOW + 11 * MINUTE);
+    await app.request(
+      "https://api.gitkut.com/api/me",
+      { headers: { cookie: `gitkut_session=${sessionId}` } },
+      env,
+      work.context,
+    );
+    const deleted = await app.request(
+      "https://api.gitkut.com/api/account",
+      {
+        method: "DELETE",
+        headers: {
+          cookie: `gitkut_session=${sessionId}`,
+          origin: "https://gitkut.com",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ confirm: "teles" }),
+      },
+      env,
+      work.context,
+    );
+
+    expect(deleted.status).toBe(200);
+    answerGitHub();
+    await work.finish();
+
+    const profile = await app.request(
+      "https://api.gitkut.com/api/profiles/teles",
+      {},
+      env,
+      work.context,
+    );
+
+    expect(profile.status).toBe(404);
+  });
+
   it("keeps answering from the stored copy while GitHub is failing", async () => {
     const sessionId = await signIn();
     const fetchMock = stubGitHub({

@@ -54,9 +54,16 @@ The first migration also created tables for communities, badges and daily views.
 
 ## GitHub data
 
-Users and public repositories are copies, renewed when they are more than 10 minutes old, with the
+Users, public repositories and `.gitkut` READMEs are copies, renewed when they are more than 10 minutes
+old. The visit that finds an old copy gets it right away, and the copy is renewed after the response. Only
+the Refresh button and a copy more than a day old wait for GitHub. Everything is read with the
 credentials of the OAuth App and never with someone's token. The Refresh button lowers that to one
 minute. Lists of who follows whom are kept for an hour.
+
+## Where the API runs
+
+D1 is in the east of North America. With Smart Placement on (`api/wrangler.jsonc`), Cloudflare may run the
+API near it instead of near the visitor, when it measures that the answers come sooner.
 
 ## Images
 

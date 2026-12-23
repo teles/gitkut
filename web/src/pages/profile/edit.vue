@@ -33,8 +33,9 @@ const request = useAsyncData("edit-profile", async () => {
   const [profile, repos, readme] = await Promise.all([
     getEditableProfile(options),
     // The texts can still be edited while the repositories cannot be listed.
-    getRepos(options).catch(() => []),
-    // Asks GitHub again, for whoever comes back from writing it.
+    // Both ask GitHub again: whoever is here may have just made a repository, or
+    // come back from writing their README.
+    getRepos({ ...options, refresh: true }).catch(() => []),
     getReadme(me.value.slug, { ...options, refresh: true }).catch(() => null),
   ]);
 

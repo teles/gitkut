@@ -77,6 +77,10 @@ when they are more than 10 minutes old, using the OAuth app's own credentials
 instead of a user token. `?refresh=1` on `/api/me` and `/api/repos` lowers that
 to one minute; the dashboard's Refresh button sends it.
 
+An old copy is served at once and renewed after the response, so nobody waits
+for GitHub. The exceptions are `?refresh=1`, a user copy more than a day old and
+a first visit, when there is no copy yet.
+
 Reserved profile slugs are handled in `src/slugs.ts`. Product routes such as
 `api`, `auth`, `settings`, `profile`, `repos`, `communities`, `friends`,
 `privacy`, and `terms` are not treated as public usernames.

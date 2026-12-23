@@ -13,6 +13,9 @@ export type RepoCacheStore = {
   put(key: string, response: Response): Promise<void>;
 };
 
+/** Runs a task that the response does not wait for. */
+export type AfterResponse = (task: Promise<unknown>) => void;
+
 export type PublicReposResult = {
   repos: GitHubRepo[];
   source: "github" | "cache" | "stale-cache" | "unavailable";
@@ -40,6 +43,11 @@ export async function loadPublicRepos(options: {
   cache?: RepoCacheStore | null;
   /** How old a cached copy may be before GitHub is asked again. */
   freshForMs?: number;
+  /**
+   * Keeps work going after the response. With it, an old copy is served right
+   * away and renewed for the next visit; without it, the caller waits.
+   */
+  afterResponse?: AfterResponse;
   now?: number;
 }): Promise<PublicReposResult> {
   const now = options.now ?? Date.now();
@@ -52,6 +60,12 @@ export async function loadPublicRepos(options: {
 
   if (cached && now - cached.fetchedAt < freshForMs) {
     return { repos: cached.repos, source: "cache" };
+  }
+
+  if (cached && options.afterResponse) {
+    options.afterResponse(loadPublicRepos({ ...options, afterResponse: undefined }));
+
+    return { repos: cached.repos, source: "stale-cache" };
   }
 
   let repos: GitHubRepo[];

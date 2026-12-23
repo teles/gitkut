@@ -3,7 +3,7 @@ import {
   GitHubRequestError,
   type GitHubAppCredentials,
 } from "./github.js";
-import type { RepoCacheStore } from "./publicRepos.js";
+import type { AfterResponse, RepoCacheStore } from "./publicRepos.js";
 
 /** Who someone follows changes slowly; an hour-old copy is good enough. */
 export const FOLLOWS_FRESH_FOR_MS = 60 * 60 * 1000;
@@ -32,6 +32,8 @@ export async function loadGitHubFollows(options: {
   cacheOrigin: string;
   credentials?: GitHubAppCredentials;
   cache?: RepoCacheStore | null;
+  /** Serves an old copy right away and renews it after the response. */
+  afterResponse?: AfterResponse;
   now?: number;
 }): Promise<GitHubFollowsResult> {
   const now = options.now ?? Date.now();
@@ -46,6 +48,16 @@ export async function loadGitHubFollows(options: {
       following: cached.following,
       followers: cached.followers,
       source: "cache",
+    };
+  }
+
+  if (cached && options.afterResponse) {
+    options.afterResponse(loadGitHubFollows({ ...options, afterResponse: undefined }));
+
+    return {
+      following: cached.following,
+      followers: cached.followers,
+      source: "stale-cache",
     };
   }
 

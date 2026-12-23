@@ -159,4 +159,31 @@ describe("loadReadme", () => {
     expect(await load(cache, 60 * MINUTE)).toEqual(readme);
     expect(await load(memoryCache(), 0)).toBeNull();
   });
+
+  it("serves an old copy at once when it can renew it after the response", async () => {
+    const cache = memoryCache();
+    const tasks: Promise<unknown>[] = [];
+    const visit = (now: number) =>
+      loadReadme({
+        username: "Teles",
+        cacheOrigin: "https://api.test",
+        cache,
+        now,
+        afterResponse: (task) => void tasks.push(task),
+      });
+    const github = vi.fn(async () => new Response("<p>Old</p>"));
+
+    vi.stubGlobal("fetch", github);
+    await visit(0);
+    github.mockResolvedValue(new Response("<p>New</p>"));
+
+    expect((await visit(11 * MINUTE))?.nodes).toEqual([
+      { tag: "p", children: ["Old"] },
+    ]);
+    await Promise.all(tasks);
+    expect((await visit(12 * MINUTE))?.nodes).toEqual([
+      { tag: "p", children: ["New"] },
+    ]);
+    expect(github).toHaveBeenCalledTimes(2);
+  });
 });
