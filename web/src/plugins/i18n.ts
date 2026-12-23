@@ -1,3 +1,4 @@
+import { SITE_URL } from "../utils/share";
 import { I18N_KEY, LOCALE_COOKIE, pickLocale, translate, type Locale } from "../i18n";
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -28,13 +29,21 @@ export default defineNuxtPlugin((nuxtApp) => {
     },
   });
 
-  useHead({
-    htmlAttrs: { lang: () => locale.value },
-    meta: [
-      {
-        name: "description",
-        content: () => translate(locale.value, "meta.description"),
-      },
-    ],
+  const description = () => translate(locale.value, "meta.description");
+
+  useHead({ htmlAttrs: { lang: () => locale.value } });
+  // What apps show for a shared link. Profiles replace most of it.
+  useSeoMeta({
+    description,
+    ogSiteName: "Gitkut",
+    ogType: "website",
+    ogTitle: () => `Gitkut - ${translate(locale.value, "landing.title")}`,
+    ogDescription: description,
+    ogUrl: SITE_URL,
+    ogImage: `${SITE_URL}/og.png`,
+    ogImageType: "image/png",
+    ogImageWidth: 1200,
+    ogImageHeight: 630,
+    twitterCard: "summary_large_image",
   });
 });

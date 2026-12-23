@@ -2,11 +2,13 @@
 import { UserRound } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutUser } from "../../types/gitkut";
-import { getDisplayName } from "../../utils/gitkutDisplay";
 import RetroCard from "../retro/RetroCard.vue";
+import CardEditLink from "./CardEditLink.vue";
 
 defineProps<{
   user: GitkutUser;
+  /** Where the owner edits this; absent for everyone else. */
+  editPath?: string;
 }>();
 
 const { t } = useGitkutI18n();
@@ -17,10 +19,12 @@ const { t } = useGitkutI18n();
     <template #icon>
       <UserRound class="h-5 w-5 text-gitkut-primary" />
     </template>
+    <template v-if="editPath" #actions>
+      <CardEditLink :href="editPath">{{ t("about.edit") }}</CardEditLink>
+    </template>
 
-    <div class="space-y-3 text-[15px] leading-6 text-gitkut-ink">
-      <p>{{ t("about.intro", { name: getDisplayName(user) }) }}</p>
-      <p>{{ user.bio || t("about.noBio") }}</p>
-    </div>
+    <p class="whitespace-pre-line break-words text-[15px] leading-6 text-gitkut-ink">
+      {{ user.bio || t("about.noBio") }}
+    </p>
   </RetroCard>
 </template>

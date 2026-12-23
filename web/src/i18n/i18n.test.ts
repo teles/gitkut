@@ -11,6 +11,7 @@ const params = {
   name: "Teles",
   username: "teles",
   project: "gitkut",
+  mood: "Hacking",
   year: "2011",
   label: "Technical",
   value: 2,
@@ -57,15 +58,7 @@ describe("messages", () => {
     const same = keys.filter((key) => render("en", key) === render("pt-BR", key));
 
     // Proper names and symbols are the same in both languages.
-    expect(same.sort()).toEqual(
-      [
-        "devVibes.title",
-        "mood.eyebrow",
-        "octoRing.title",
-        "repos.fork",
-        "scraps.counter",
-      ].sort(),
-    );
+    expect(same.sort()).toEqual(["repos.fork", "scraps.counter"].sort());
   });
 
   it("uses the singular for one new scrap", () => {

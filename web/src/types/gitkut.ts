@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n/messages";
+
 export type GitkutUser = {
   id: number;
   username: string;
@@ -9,6 +11,8 @@ export type GitkutUser = {
   following: number;
   publicRepos: number;
   githubCreatedAt?: string | null;
+  /** Only sent with a public profile. */
+  location?: string | null;
 };
 
 /** The signed-in user, as /api/me describes them. */
@@ -21,6 +25,11 @@ export type GitkutMe = GitkutUser & {
   /** Friend requests waiting for their answer. */
   friendRequests: number;
   whoCanWrite: WhoCanWrite;
+  /**
+   * The language the API remembers for them: null when it knows none yet, and
+   * missing from an API one release behind.
+   */
+  locale?: Locale | null;
 };
 
 /** Who may write on someone's scrapbook. */
@@ -49,6 +58,8 @@ export type GitkutProfile = {
   isPublic: boolean;
   /** Missing from an API one release behind, which means "anyone". */
   whoCanWrite?: WhoCanWrite;
+  /** The owner's language, which the image of a shared link uses. */
+  locale?: Locale | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -56,7 +67,40 @@ export type GitkutProfile = {
 export type GitkutPublicProfile = {
   profile: GitkutProfile;
   user: GitkutUser;
+  /** The most recently updated ones. */
   repos: GitkutRepo[];
+  /** The ones the owner chose, in their order. Empty when they chose none. */
+  featuredRepos: GitkutRepo[];
+  repoStats: GitkutRepoStats | null;
+};
+
+/** Totals over every public repository; null when GitHub did not answer. */
+export type GitkutRepoStats = { stars: number; mainLanguage: string | null };
+
+/** What the edit page starts from. */
+export type GitkutEditableProfile = {
+  slug: string;
+  username: string;
+  avatarUrl: string;
+  followers: number;
+  publicRepos: number;
+  location: string | null;
+  githubName: string | null;
+  githubBio: string | null;
+  displayName: string | null;
+  bio: string | null;
+  mood: string;
+  currentlyHackingOn: string | null;
+  featuredRepos: { id: number; name: string }[];
+};
+
+/** What the edit page saves. An empty name or bio shows the GitHub one. */
+export type GitkutProfileDraft = {
+  displayName: string;
+  bio: string;
+  mood: string;
+  currentlyHackingOn: string;
+  featuredRepoIds: number[];
 };
 
 export type GitkutScrap = {

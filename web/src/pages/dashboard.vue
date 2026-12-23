@@ -7,7 +7,8 @@ import RetroButton from "../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../i18n";
 import { pickFortune } from "../i18n/fortunes";
 import { getRepos } from "../services/gitkutApi";
-import type { GitkutRepo } from "../types/gitkut";
+import type { GitkutRepoStats } from "../types/gitkut";
+import { getRepoStats } from "../utils/gitkutDisplay";
 
 // The home of whoever is signed in: what arrived on their page, their friends
 // and their numbers.
@@ -36,14 +37,26 @@ const scrapbook = useScrapbook({
   slug: () => me.value?.slug ?? "",
   limit: HOME_SCRAPS,
 });
-const reposRequest = useAsyncData<GitkutRepo[]>("home-repos", () =>
-  me.value
-    ? getRepos({
+// Only the totals travel to the browser, not the whole list behind them.
+const statsRequest = useAsyncData<GitkutRepoStats | null>(
+  "home-repo-stats",
+  async () => {
+    if (!me.value) {
+      return null;
+    }
+
+    try {
+      const repos = await getRepos({
         apiUrl: session.apiUrl,
         headers: requestHeaders,
         refresh: forceRefresh,
-      }).catch(() => [])
-    : Promise.resolve([]),
+      });
+
+      return getRepoStats(repos, me.value.publicRepos);
+    } catch {
+      return null;
+    }
+  },
 );
 
 const friendList = useFriendList({
@@ -53,11 +66,11 @@ const friendList = useFriendList({
   own: true,
 });
 
-await Promise.all([scrapbook.ready, reposRequest, friendList.ready]);
+await Promise.all([scrapbook.ready, statsRequest, friendList.ready]);
 
 const { data: scraps, failed: scrapsFailed } = scrapbook;
 const { data: friends, failed: friendsFailed } = friendList;
-const repos = computed(() => reposRequest.data.value ?? []);
+const repoStats = computed(() => statsRequest.data.value ?? null);
 
 // The day is decided once, on the server, so the browser shows the same
 // fortune even when it loads the page a moment after midnight.
@@ -79,7 +92,7 @@ async function refreshHome() {
   try {
     await session.refresh({ force: true });
     await Promise.all([
-      reposRequest.refresh(),
+      statsRequest.refresh(),
       scrapbook.refresh(),
       friendList.refresh(),
     ]);
@@ -115,7 +128,7 @@ useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
   <HomePage
     v-else
     :me="me"
-    :repos="repos"
+    :repo-stats="repoStats"
     :scraps="scraps?.scraps ?? []"
     :total-scraps="scraps?.total"
     :scraps-failed="scrapsFailed"

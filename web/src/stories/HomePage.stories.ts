@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/vue3";
 import HomePage from "../components/gitkut/HomePage.vue";
-import { gitkutReposFixture } from "../mocks/fixtures/repos";
 import { gitkutScrapsFixture } from "../mocks/fixtures/scraps";
 import { gitkutMeFixture } from "../mocks/fixtures/user";
 
@@ -15,7 +14,7 @@ type Story = StoryObj<typeof HomePage>;
 export const Default: Story = {
   args: {
     me: gitkutMeFixture,
-    repos: gitkutReposFixture,
+    repoStats: { stars: 850, mainLanguage: "TypeScript" },
     scraps: gitkutScrapsFixture,
     totalScraps: 23,
     fortune: "Your next pull request will be approved without changes.",

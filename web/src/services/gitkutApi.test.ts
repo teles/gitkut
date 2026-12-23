@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteScrap,
+  getEditableProfile,
   getFriends,
   getFriendship,
   getFriendSuggestions,
@@ -350,5 +351,57 @@ describe("getPublicProfile", () => {
     const answer = await getPublicProfile("teles", "https://api.test");
 
     expect(answer.profile.whoCanWrite).toBeUndefined();
+  });
+
+  it("tells unknown totals from an API that does not send them", async () => {
+    stubFetch(Response.json({ profile, user, repos: [], repoStats: null }));
+    expect((await getPublicProfile("teles", "https://api.test")).repoStats).toBeNull();
+
+    stubFetch(Response.json({ profile, user: { ...user, publicRepos: 0 }, repos: [] }));
+
+    const old = await getPublicProfile("teles", "https://api.test");
+
+    expect(old.featuredRepos).toEqual([]);
+    expect(old.repoStats).toEqual({ stars: 0, mainLanguage: null });
+  });
+});
+
+describe("getEditableProfile", () => {
+  const record = {
+    slug: "teles",
+    username: "teles",
+    avatarUrl: "https://avatars.test/1",
+    followers: 1,
+    publicRepos: 2,
+    location: null,
+    name: "Teles",
+    githubBio: null,
+    displayName: null,
+    gitkutBio: "Oi",
+    mood: "",
+    currentlyHackingOn: null,
+  };
+
+  it("reads what the edit page needs", async () => {
+    stubFetch(
+      Response.json({
+        ...record,
+        featuredRepos: [
+          { id: 1, name: "gitkut", url: "https://github.com/teles/gitkut" },
+        ],
+      }),
+    );
+
+    expect(await getEditableProfile({ apiUrl: "https://api.test" })).toMatchObject({
+      githubName: "Teles",
+      bio: "Oi",
+      featuredRepos: [{ id: 1, name: "gitkut" }],
+    });
+  });
+
+  it("refuses an answer without the chosen repositories, which saving would erase", async () => {
+    stubFetch(Response.json(record));
+
+    await expect(getEditableProfile({ apiUrl: "https://api.test" })).rejects.toThrow();
   });
 });

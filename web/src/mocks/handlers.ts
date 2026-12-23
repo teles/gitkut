@@ -5,7 +5,7 @@ import {
   gitkutFriendshipFixture,
   gitkutFriendSuggestionsFixture,
 } from "./fixtures/friends";
-import { gitkutProfileFixture } from "./fixtures/profile";
+import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
 import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
@@ -13,6 +13,17 @@ import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
 export const handlers = [
   http.get("*/api/me", () => {
     return HttpResponse.json(gitkutMeFixture);
+  }),
+  http.get("*/api/profile", () => {
+    const { githubName, bio, ...profile } = gitkutEditableProfileFixture;
+
+    return HttpResponse.json({ ...profile, name: githubName, gitkutBio: bio });
+  }),
+  http.post("*/api/profile/language", async ({ request }) => {
+    return HttpResponse.json((await request.json()) as { locale: string });
+  }),
+  http.post("*/api/profile", () => {
+    return HttpResponse.json({ ok: true });
   }),
   http.get("*/api/repos", () => {
     return HttpResponse.json(gitkutReposFixture);
@@ -33,6 +44,8 @@ export const handlers = [
         bio: gitkutProfileFixture.gitkutBio,
       },
       repos: gitkutReposFixture,
+      featuredRepos: gitkutReposFixture.slice(4, 7),
+      repoStats: { stars: 850, mainLanguage: "TypeScript" },
     });
   }),
   http.get("*/api/profiles/:slug/scraps", () => {

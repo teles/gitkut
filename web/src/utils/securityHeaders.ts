@@ -41,7 +41,7 @@ export function buildContentSecurityPolicy(apiUrl: string): string {
     "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com https://lh3.googleusercontent.com",
+    "img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
     "manifest-src 'self'",

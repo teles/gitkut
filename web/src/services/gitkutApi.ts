@@ -1,5 +1,6 @@
 import type {
   FriendRelation,
+  GitkutEditableProfile,
   GitkutFriend,
   GitkutFriendPage,
   GitkutFriendRequest,
@@ -8,13 +9,17 @@ import type {
   GitkutFriendSuggestions,
   GitkutMe,
   GitkutProfile,
+  GitkutProfileDraft,
   GitkutPublicProfile,
   GitkutRepo,
+  GitkutRepoStats,
   GitkutScrap,
   GitkutScrapPage,
   GitkutUser,
   WhoCanWrite,
 } from "../types/gitkut";
+import { isLocale, type Locale } from "../i18n";
+import { getRepoStats } from "../utils/gitkutDisplay";
 
 const DEFAULT_API_URL = "http://localhost:8787";
 
@@ -97,7 +102,74 @@ export async function getPublicProfile(
     throw new GitkutApiError("Invalid response while loading public profile.");
   }
 
-  return data;
+  // An API one release behind sends neither of these.
+  const { featuredRepos, repoStats } = data as Record<string, unknown>;
+
+  return {
+    ...data,
+    featuredRepos:
+      Array.isArray(featuredRepos) && featuredRepos.every(isGitkutRepo)
+        ? featuredRepos
+        : [],
+    repoStats:
+      repoStats === null || isGitkutRepoStats(repoStats)
+        ? repoStats
+        : getRepoStats(data.repos, data.user.publicRepos),
+  };
+}
+
+/** The signed-in person's own profile, as the edit page needs it. */
+export async function getEditableProfile(
+  options: SessionRequest = {},
+): Promise<GitkutEditableProfile> {
+  const data = await requestJson<unknown>("/api/profile", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    typeof data.slug !== "string" ||
+    typeof data.username !== "string" ||
+    typeof data.avatarUrl !== "string" ||
+    typeof data.followers !== "number" ||
+    typeof data.publicRepos !== "number" ||
+    typeof data.mood !== "string" ||
+    !isStringOrNull(data.location) ||
+    !isStringOrNull(data.name) ||
+    !isStringOrNull(data.githubBio) ||
+    !isStringOrNull(data.displayName) ||
+    !isStringOrNull(data.gitkutBio) ||
+    !isStringOrNull(data.currentlyHackingOn) ||
+    // Required: without it, saving would erase the repositories already chosen.
+    !Array.isArray(data.featuredRepos) ||
+    !data.featuredRepos.every(isFeaturedRepo)
+  ) {
+    throw new GitkutApiError("Invalid response while loading your profile.");
+  }
+
+  return {
+    slug: data.slug,
+    username: data.username,
+    avatarUrl: data.avatarUrl,
+    followers: data.followers,
+    publicRepos: data.publicRepos,
+    location: data.location,
+    githubName: data.name,
+    githubBio: data.githubBio,
+    displayName: data.displayName,
+    bio: data.gitkutBio,
+    mood: data.mood,
+    currentlyHackingOn: data.currentlyHackingOn,
+    featuredRepos: data.featuredRepos.map(({ id, name }) => ({ id, name })),
+  };
+}
+
+export async function saveProfile(
+  draft: GitkutProfileDraft,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>("/api/profile", { apiUrl, method: "POST", body: draft });
 }
 
 /** One page of the scraps on a profile, newest first. */
@@ -173,6 +245,15 @@ export async function setWhoCanWrite(
   }
 
   return data.whoCanWrite;
+}
+
+/** Remembers the signed-in person's language, for the image of their page. */
+export async function saveLanguage(locale: Locale, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>("/api/profile/language", {
+    apiUrl,
+    method: "POST",
+    body: { locale },
+  });
 }
 
 /** Someone's friends, A to Z. Anyone may read them. */
@@ -333,6 +414,7 @@ export function toGitkutMe(value: unknown): GitkutMe | null {
     scrapsSeenAt: typeof extra.scrapsSeenAt === "string" ? extra.scrapsSeenAt : null,
     friendRequests: typeof extra.friendRequests === "number" ? extra.friendRequests : 0,
     whoCanWrite: isWhoCanWrite(extra.whoCanWrite) ? extra.whoCanWrite : "anyone",
+    locale: extra.locale === null || isLocale(extra.locale) ? extra.locale : undefined,
   };
 }
 
@@ -456,6 +538,7 @@ function isGitkutProfile(value: unknown): value is GitkutProfile {
     typeof value.theme === "string" &&
     typeof value.isPublic === "boolean" &&
     (value.whoCanWrite === undefined || isWhoCanWrite(value.whoCanWrite)) &&
+    (value.locale === undefined || value.locale === null || isLocale(value.locale)) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"
   );
@@ -498,6 +581,20 @@ function isGitkutRepo(value: unknown): value is GitkutRepo {
     typeof value.forks === "number" &&
     typeof value.isFork === "boolean" &&
     typeof value.updatedAt === "string"
+  );
+}
+
+function isGitkutRepoStats(value: unknown): value is GitkutRepoStats {
+  return (
+    isRecord(value) &&
+    typeof value.stars === "number" &&
+    isStringOrNull(value.mainLanguage)
+  );
+}
+
+function isFeaturedRepo(value: unknown): value is { id: number; name: string } {
+  return (
+    isRecord(value) && typeof value.id === "number" && typeof value.name === "string"
   );
 }
 

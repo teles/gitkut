@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { RotateCcw } from "lucide-vue-next";
+import EditProfilePage from "../../components/gitkut/EditProfilePage.vue";
+import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
+import RetroButton from "../../components/retro/RetroButton.vue";
+import { useGitkutI18n } from "../../i18n";
+import { getEditableProfile, getRepos, saveProfile } from "../../services/gitkutApi";
+import type { GitkutProfileDraft } from "../../types/gitkut";
+import { profileErrorKey } from "../../utils/profileEditor";
+
+const { t } = useGitkutI18n();
+const session = useGitkutSession();
+const { me, error: sessionError, signingOut, signIn, signOut } = session;
+
+await session.ready;
+
+if (!me.value && !sessionError.value) {
+  await navigateTo("/", { replace: true });
+}
+
+const requestHeaders = useRequestHeaders(["cookie"]);
+const request = useAsyncData("edit-profile", async () => {
+  if (!me.value) {
+    return null;
+  }
+
+  const options = { apiUrl: session.apiUrl, headers: requestHeaders };
+  const [profile, repos] = await Promise.all([
+    getEditableProfile(options),
+    // The texts can still be edited while the repositories cannot be listed.
+    getRepos(options).catch(() => []),
+  ]);
+
+  return { profile, repos };
+});
+
+await request;
+
+const { data } = request;
+const saving = ref(false);
+const saveError = ref("");
+let dirty = false;
+
+async function save(draft: GitkutProfileDraft) {
+  saving.value = true;
+  saveError.value = "";
+
+  try {
+    await saveProfile(draft, session.apiUrl);
+    leave();
+  } catch (cause) {
+    saveError.value = t(profileErrorKey(cause));
+    saving.value = false;
+  }
+}
+
+function leave() {
+  dirty = false;
+  window.location.href = `/${data.value?.profile.slug ?? ""}`;
+}
+
+function warnBeforeLeaving(event: BeforeUnloadEvent) {
+  if (dirty) {
+    event.preventDefault();
+  }
+}
+
+onMounted(() => window.addEventListener("beforeunload", warnBeforeLeaving));
+onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeLeaving));
+
+function retry() {
+  window.location.reload();
+}
+
+useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
+</script>
+
+<template>
+  <EditProfilePage
+    v-if="me && data"
+    :me="me"
+    :profile="data.profile"
+    :repos="data.repos"
+    :saving="saving"
+    :error="saveError"
+    :loading="signingOut"
+    @save="save"
+    @cancel="leave"
+    @dirty="dirty = $event"
+    @logout="signOut"
+  />
+
+  <GitkutNotice
+    v-else
+    alert
+    :me="me"
+    :eyebrow="t('nav.profile')"
+    :title="t('editProfile.loadError.title')"
+    :body="t('home.error.body')"
+    @login="signIn"
+    @logout="signOut"
+  >
+    <RetroButton @click="retry">
+      <RotateCcw class="h-4 w-4" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
+</template>

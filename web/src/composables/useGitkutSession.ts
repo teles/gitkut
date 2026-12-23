@@ -1,4 +1,5 @@
-import { getGitHubLoginUrl, getMe, logout } from "../services/gitkutApi";
+import { useGitkutI18n } from "../i18n";
+import { getGitHubLoginUrl, getMe, logout, saveLanguage } from "../services/gitkutApi";
 import type { GitkutMe } from "../types/gitkut";
 
 const SESSION_COOKIE = "gitkut_session";
@@ -27,6 +28,40 @@ export function useGitkutSession() {
     return getMe({ apiUrl, headers: requestHeaders, refresh: forceRefresh });
   });
   const { data: me, pending, error, refresh: reload } = request;
+
+  // The image of someone's shared page is drawn in their language, so the API
+  // has to know it: the one they arrive with the first time, then whatever
+  // they pick with the switch. Reading in another language on another device
+  // changes nothing by itself.
+  if (import.meta.client) {
+    const { locale } = useGitkutI18n();
+
+    const remember = async () => {
+      const user = me.value;
+      const language = locale.value;
+
+      if (!user || user.locale === undefined || user.locale === language) {
+        return;
+      }
+
+      try {
+        await saveLanguage(language, apiUrl);
+
+        if (me.value) {
+          me.value = { ...me.value, locale: language };
+        }
+      } catch {
+        // Only the image is affected, and the next visit tries again.
+      }
+    };
+
+    onMounted(() => {
+      if (me.value?.locale === null) {
+        remember();
+      }
+    });
+    watch(locale, remember);
+  }
 
   async function refresh(options: { force?: boolean } = {}) {
     forceRefresh = Boolean(options.force);

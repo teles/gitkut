@@ -8,6 +8,8 @@ const props = withDefaults(
     block?: boolean;
     disabled?: boolean;
     type?: "button" | "submit" | "reset";
+    /** Makes it a link that looks like a button. */
+    href?: string;
   }>(),
   {
     variant: "primary",
@@ -15,6 +17,7 @@ const props = withDefaults(
     block: false,
     disabled: false,
     type: "button",
+    href: undefined,
   },
 );
 
@@ -36,7 +39,10 @@ const classes = computed(() => [
 </script>
 
 <template>
-  <button :type="type" :disabled="disabled" :class="classes">
+  <a v-if="href" :href="href" :class="classes">
+    <slot />
+  </a>
+  <button v-else :type="type" :disabled="disabled" :class="classes">
     <slot />
   </button>
 </template>

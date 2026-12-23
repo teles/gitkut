@@ -19,7 +19,6 @@ export const Default: Story = {
     user: gitkutUserFixture,
     mood: "Hacking",
     currentlyHackingOn: gitkutReposFixture[0]?.name,
-    profileViews: 1337,
   },
   render: (args) => ({
     components: { ProfileCard },

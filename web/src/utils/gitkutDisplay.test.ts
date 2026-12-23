@@ -5,7 +5,7 @@ import {
   getDisplayName,
   getInitials,
   getPrimaryLanguage,
-  getTotalForks,
+  getRepoStats,
   getTotalStars,
   getYearFromDate,
 } from "./gitkutDisplay";
@@ -92,7 +92,9 @@ describe("gitkut display helpers", () => {
   it("summarizes repository stats", () => {
     expect(getPrimaryLanguage(repos)).toBe("TypeScript");
     expect(getTotalStars(repos)).toBe(54);
-    expect(getTotalForks(repos)).toBe(80);
+    expect(getRepoStats(repos, 2)).toEqual({ stars: 54, mainLanguage: "TypeScript" });
+    expect(getRepoStats([], 0)).toEqual({ stars: 0, mainLanguage: null });
+    expect(getRepoStats([], 2)).toBeNull();
   });
 
   it("returns no primary language when repos have no language", () => {

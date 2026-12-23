@@ -5,8 +5,7 @@ import GitkutProfilePageSkeleton from "../../components/gitkut/GitkutProfilePage
 import PublicProfilePage from "../../components/gitkut/PublicProfilePage.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { gitkutBadgesFixture } from "../../mocks/fixtures/badges";
-import { gitkutCommunitiesFixture } from "../../mocks/fixtures/communities";
+import { profileShareMeta } from "../../utils/share";
 
 // The profile shows the latest few scraps and friends; their own pages have
 // them all.
@@ -86,6 +85,22 @@ useHead(() => {
 
   return { title: `${displayName} (@${profile.value.user.username}) | Gitkut` };
 });
+
+const share = computed(() =>
+  profile.value ? profileShareMeta(profile.value, session.apiUrl) : null,
+);
+
+// Left undefined, a tag keeps what every other page has.
+useSeoMeta({
+  description: () => share.value?.description,
+  ogType: () => (share.value ? "profile" : undefined),
+  ogTitle: () => share.value?.title,
+  ogDescription: () => share.value?.description,
+  ogUrl: () => share.value?.url,
+  ogLocale: () => share.value?.ogLocale,
+  ogImage: () => share.value?.image,
+  ogImageAlt: () => share.value?.imageAlt,
+});
 </script>
 
 <template>
@@ -99,8 +114,8 @@ useHead(() => {
     :scraps="scraps?.scraps ?? []"
     :total-scraps="scraps?.total"
     :scraps-failed="scrapsFailed"
-    :communities="gitkutCommunitiesFixture"
-    :badges="gitkutBadgesFixture"
+    :featured-repos="profile.featuredRepos"
+    :repo-stats="profile.repoStats"
     :me="me"
     :scrap-actions="scrapbook.actions"
     :posting="posting"

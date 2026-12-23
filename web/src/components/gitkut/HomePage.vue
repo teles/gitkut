@@ -5,7 +5,7 @@ import { useGitkutI18n } from "../../i18n";
 import type {
   GitkutFriendPage,
   GitkutMe,
-  GitkutRepo,
+  GitkutRepoStats,
   GitkutScrap,
   ScrapActions,
 } from "../../types/gitkut";
@@ -22,7 +22,7 @@ import StatsCard from "./StatsCard.vue";
 const props = withDefaults(
   defineProps<{
     me: GitkutMe;
-    repos: GitkutRepo[];
+    repoStats: GitkutRepoStats | null;
     /** The latest scraps on the person's own page. */
     scraps: GitkutScrap[];
     /** How many scraps their page has in all. */
@@ -180,7 +180,7 @@ const scrapsTitle = computed(() =>
 
       <aside class="space-y-4 lg:col-span-3">
         <FriendsCard :friends="friends" :failed="friendsFailed" all-path="/friends" />
-        <StatsCard :user="me" :repos="repos" />
+        <StatsCard :user="me" :repo-stats="repoStats" />
       </aside>
     </main>
   </div>

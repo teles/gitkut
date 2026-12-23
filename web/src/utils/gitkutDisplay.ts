@@ -1,4 +1,4 @@
-import type { GitkutRepo, GitkutUser } from "../types/gitkut";
+import type { GitkutRepo, GitkutRepoStats, GitkutUser } from "../types/gitkut";
 
 export function formatCompactNumber(value: number, locale = "en"): string {
   return new Intl.NumberFormat(locale, {
@@ -82,6 +82,17 @@ export function getTotalStars(repos: GitkutRepo[]): number {
   return repos.reduce((total, repo) => total + repo.stars, 0);
 }
 
-export function getTotalForks(repos: GitkutRepo[]): number {
-  return repos.reduce((total, repo) => total + repo.forks, 0);
+/**
+ * The totals of a complete list of repositories. An empty list for someone who
+ * has public repositories means GitHub did not answer, so there is no total.
+ */
+export function getRepoStats(
+  repos: GitkutRepo[],
+  publicRepos: number,
+): GitkutRepoStats | null {
+  if (repos.length === 0 && publicRepos > 0) {
+    return null;
+  }
+
+  return { stars: getTotalStars(repos), mainLanguage: getPrimaryLanguage(repos) };
 }

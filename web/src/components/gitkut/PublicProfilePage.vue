@@ -1,29 +1,27 @@
 <script setup lang="ts">
+import { Pencil } from "lucide-vue-next";
 import { computed } from "vue";
+import { useGitkutI18n } from "../../i18n";
+import RetroButton from "../retro/RetroButton.vue";
 import AboutCard from "./AboutCard.vue";
-import CommunitiesCard from "./CommunitiesCard.vue";
-import DevVibesCard from "./DevVibesCard.vue";
 import FeaturedReposCard from "./FeaturedReposCard.vue";
 import FriendsCard from "./FriendsCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
-import MoodCard from "./MoodCard.vue";
-import OctoRingCard from "./OctoRingCard.vue";
 import ProfileCard from "./ProfileCard.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
-import TrophyCaseCard from "./TrophyCaseCard.vue";
 import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
+import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import type {
   FriendshipControl,
-  GitkutBadge,
   GitkutFriend,
   GitkutFriendPage,
-  GitkutCommunity,
   GitkutMe,
   GitkutProfile,
   GitkutRepo,
+  GitkutRepoStats,
   GitkutScrap,
   GitkutUser,
   ScrapActions,
@@ -32,14 +30,16 @@ import type {
 const props = withDefaults(
   defineProps<{
     user: GitkutUser;
+    /** The most recently updated repositories. */
     repos: GitkutRepo[];
+    /** The ones the owner chose. */
+    featuredRepos?: GitkutRepo[];
+    repoStats?: GitkutRepoStats | null;
     /** The most recent scraps on this page. */
     scraps: GitkutScrap[];
     /** How many scraps the page has in all. */
     totalScraps?: number;
     scrapsFailed?: boolean;
-    communities: GitkutCommunity[];
-    badges: GitkutBadge[];
     profile?: GitkutProfile | null;
     /** The signed-in person, if any. */
     me?: GitkutMe | null;
@@ -55,6 +55,8 @@ const props = withDefaults(
     inCommon?: { total: number; friends: GitkutFriend[] } | null;
   }>(),
   {
+    featuredRepos: () => [],
+    repoStats: null,
     friends: null,
     friendsFailed: false,
     friendship: null,
@@ -76,13 +78,7 @@ defineEmits<{
   postScrap: [message: string, done: (posted: boolean) => void];
 }>();
 
-const mood = computed(() => props.profile?.mood ?? "Hacking");
-const currentlyHackingOn = computed(
-  () => props.profile?.currentlyHackingOn ?? props.repos[0]?.name ?? "gitkut",
-);
-const profileViews = computed(
-  () => props.user.followers * 7 + props.repos.length * 23 + 200,
-);
+const { t } = useGitkutI18n();
 const slug = computed(() => props.profile?.slug ?? props.user.username);
 const profilePath = computed(() => `/${slug.value}`);
 const isOwner = computed(
@@ -113,13 +109,17 @@ const canWrite = computed(() =>
       <aside class="space-y-4 lg:col-span-3">
         <ProfileCard
           :user="user"
-          :mood="mood"
-          :currently-hacking-on="currentlyHackingOn"
-          :profile-views="profileViews"
+          :mood="profile?.mood"
+          :currently-hacking-on="profile?.currentlyHackingOn ?? ''"
           :profile-path="profilePath"
         >
-          <template v-if="!isOwner" #actions>
+          <template #actions>
+            <RetroButton v-if="isOwner" :href="EDIT_PROFILE_PATH" block>
+              <Pencil class="h-4 w-4" />
+              {{ t("profile.edit") }}
+            </RetroButton>
             <FriendshipButton
+              v-else
               :control="friendship"
               :signed-in="Boolean(me)"
               :name="name"
@@ -127,13 +127,17 @@ const canWrite = computed(() =>
             />
           </template>
         </ProfileCard>
-        <DevVibesCard />
       </aside>
 
       <section class="space-y-4 lg:col-span-6">
-        <AboutCard :user="user" />
+        <AboutCard :user="user" :edit-path="isOwner ? EDIT_PROFILE_PATH : undefined" />
         <div id="repositories">
-          <FeaturedReposCard :repos="repos" />
+          <FeaturedReposCard
+            :repos="repos"
+            :featured="featuredRepos"
+            :owner-name="name"
+            :edit-path="isOwner ? `${EDIT_PROFILE_PATH}#repositories` : undefined"
+          />
         </div>
         <div id="scrapbook">
           <ScrapsCard
@@ -163,13 +167,7 @@ const canWrite = computed(() =>
             :in-common="isOwner ? null : inCommon"
           />
         </div>
-        <MoodCard :mood="mood" :currently-hacking-on="currentlyHackingOn" />
-        <StatsCard :user="user" :repos="repos" />
-        <div id="communities">
-          <CommunitiesCard :communities="communities" />
-        </div>
-        <TrophyCaseCard :badges="badges" />
-        <OctoRingCard :username="user.username" />
+        <StatsCard :user="user" :repo-stats="repoStats" />
       </aside>
     </main>
   </div>

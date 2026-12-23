@@ -1,6 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/vue3";
-import { gitkutBadgesFixture } from "../mocks/fixtures/badges";
-import { gitkutCommunitiesFixture } from "../mocks/fixtures/communities";
 import {
   gitkutFriendPageFixture,
   gitkutFriendshipFixture,
@@ -25,8 +23,8 @@ export const Default: Story = {
     repos: gitkutReposFixture,
     scraps: gitkutScrapsFixture,
     totalScraps: 23,
-    communities: gitkutCommunitiesFixture,
-    badges: gitkutBadgesFixture,
+    profile: gitkutProfileFixture,
+    repoStats: { stars: 850, mainLanguage: "TypeScript" },
     friends: gitkutFriendPageFixture,
     loading: false,
   },
@@ -37,6 +35,7 @@ export const SignedInOwner: Story = {
   args: {
     ...Default.args,
     me: gitkutMeFixture,
+    featuredRepos: gitkutReposFixture.slice(4, 7),
     scrapActions: {
       reply: async () => "",
       remove: async () => "",

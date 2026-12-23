@@ -7,14 +7,10 @@ import {
   FolderOpen,
   GitFork,
   Link as LinkIcon,
-  Orbit,
   Send,
-  Sparkles,
   Star,
   StickyNote,
-  Trophy,
   UserRound,
-  UsersRound,
 } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutMe } from "../../types/gitkut";
@@ -73,21 +69,6 @@ const { t } = useGitkutI18n();
             <div class="flex items-center gap-2">
               <LinkIcon aria-hidden="true" class="h-4 w-4 shrink-0 text-gitkut-muted" />
               <RetroSkeleton class="h-5 w-44" rounded="full" />
-            </div>
-          </div>
-
-          <div class="mt-5 space-y-2">
-            <div
-              class="flex items-center justify-between gap-3 rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-3 shadow-inset"
-            >
-              <RetroSkeleton class="h-4 w-24" rounded="full" />
-              <RetroSkeleton class="h-4 w-20" rounded="full" />
-            </div>
-            <div
-              class="flex items-center justify-between gap-3 rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-3 shadow-inset"
-            >
-              <RetroSkeleton class="h-4 w-28" rounded="full" />
-              <RetroSkeleton class="h-7 w-16" rounded="full" />
             </div>
           </div>
 
@@ -186,17 +167,6 @@ const { t } = useGitkutI18n();
       </section>
 
       <aside class="space-y-4 lg:col-span-3">
-        <RetroCard :title="t('mood.title')" :eyebrow="t('mood.eyebrow')">
-          <template #icon>
-            <Sparkles aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
-          </template>
-
-          <div class="space-y-3">
-            <RetroSkeleton class="h-20 w-full" rounded="lg" />
-            <RetroSkeleton class="h-20 w-full" rounded="lg" />
-          </div>
-        </RetroCard>
-
         <RetroCard :title="t('stats.title')" :eyebrow="t('stats.eyebrow')">
           <template #icon>
             <BarChart3 aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
@@ -211,40 +181,6 @@ const { t } = useGitkutI18n();
             />
           </div>
           <RetroSkeleton class="mt-3 h-12 w-full" rounded="lg" />
-          <RetroSkeleton class="mt-2 h-12 w-full" rounded="lg" />
-        </RetroCard>
-
-        <RetroCard :title="t('communities.title')">
-          <template #icon>
-            <UsersRound aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
-          </template>
-
-          <div class="flex flex-wrap gap-2">
-            <RetroSkeleton class="h-7 w-24" rounded="full" />
-            <RetroSkeleton class="h-7 w-20" rounded="full" />
-            <RetroSkeleton class="h-7 w-28" rounded="full" />
-            <RetroSkeleton class="h-7 w-24" rounded="full" />
-          </div>
-        </RetroCard>
-
-        <RetroCard :title="t('trophies.title')" :eyebrow="t('trophies.eyebrow')">
-          <template #icon>
-            <Trophy aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
-          </template>
-
-          <div class="flex flex-wrap gap-2">
-            <RetroSkeleton class="h-7 w-24" rounded="full" />
-            <RetroSkeleton class="h-7 w-28" rounded="full" />
-            <RetroSkeleton class="h-7 w-20" rounded="full" />
-          </div>
-        </RetroCard>
-
-        <RetroCard :title="t('octoRing.title')" :eyebrow="t('octoRing.eyebrow')">
-          <template #icon>
-            <Orbit aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
-          </template>
-
-          <RetroSkeleton class="h-28 w-full" rounded="lg" />
         </RetroCard>
       </aside>
     </main>
