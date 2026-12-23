@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.9.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: add the first steps and a share button ([4d4feef](https://github.com/teles/gitkut/commit/4d4feefd4227bbe3bcc19101e3a2101f5f61a99e))
+- **api**: send new people to the first steps after sign-in ([241d2e8](https://github.com/teles/gitkut/commit/241d2e8ccb735f29118a60378280d719c67cbf91))
+
+### Other Changes
+
+- docs: describe the first steps and the icons ([87cc019](https://github.com/teles/gitkut/commit/87cc019a5c083172d47ed030d8b06a943cceccc5))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.8.0...v0.9.0)
+
 ## v0.8.0
 
 Released on 2026-12-23.
