@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { StickyNote } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
@@ -7,6 +6,8 @@ import { scrapbookPath } from "../../utils/scraps";
 import RetroCard from "../retro/RetroCard.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 import ScrapList from "./ScrapList.vue";
+import SilkIcon from "./SilkIcon.vue";
+import EmptyNote from "./EmptyNote.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -60,7 +61,7 @@ const isOwner = computed(
 <template>
   <RetroCard :title="t('scraps.recentTitle')">
     <template #icon>
-      <StickyNote class="h-5 w-5 text-gitkut-primary" />
+      <SilkIcon name="comments" />
     </template>
     <template v-if="count > 0" #actions>
       <a
@@ -87,12 +88,7 @@ const isOwner = computed(
       :actions="actions"
     />
 
-    <p
-      v-else
-      class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-    >
-      {{ t("scraps.empty") }}
-    </p>
+    <EmptyNote v-else icon="comments">{{ t("scraps.empty") }}</EmptyNote>
 
     <div class="mt-4 border-t border-gitkut-lineSoft pt-4">
       <div

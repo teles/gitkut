@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Users } from "lucide-vue-next";
+import { ArrowLeft } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
@@ -15,6 +15,9 @@ import RetroCard from "../retro/RetroCard.vue";
 import FriendRow from "./FriendRow.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapPagination from "./ScrapPagination.vue";
+import SilkIcon from "./SilkIcon.vue";
+import EmptyNote from "./EmptyNote.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -39,7 +42,7 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -48,7 +51,7 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
     />
 
     <main
-      class="mx-auto grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
+      class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
       <aside class="order-2 space-y-4 lg:order-1 lg:col-span-3">
         <RetroCard>
@@ -75,7 +78,7 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
       <section class="order-1 lg:order-2 lg:col-span-9">
         <RetroCard>
           <template #icon>
-            <Users class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon name="group" />
           </template>
           <template #header>
             <div class="min-w-0 flex-1">
@@ -109,12 +112,7 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
             </ul>
           </template>
 
-          <p
-            v-else
-            class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-          >
-            {{ t("friends.empty") }}
-          </p>
+          <EmptyNote v-else icon="group">{{ t("friends.empty") }}</EmptyNote>
 
           <div v-if="friends && friends.total > 0" class="mt-4">
             <ScrapPagination
@@ -128,5 +126,6 @@ const name = computed(() => props.profile.displayName || getDisplayName(props.us
         </RetroCard>
       </section>
     </main>
+    <GitkutFooter />
   </div>
 </template>

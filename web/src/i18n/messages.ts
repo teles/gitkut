@@ -23,6 +23,7 @@ export const en = {
   "nav.language": "Language",
 
   "footer.tagline": "Built for the early-web dreamers.",
+  "footer.icons": "Icons:",
 
   "landing.title": "Your GitHub, but 2004.",
   "landing.lead":
@@ -348,6 +349,7 @@ export const ptBR: Translation = {
   "nav.language": "Idioma",
 
   "footer.tagline": "Feito para quem sonhava com a web de antigamente.",
+  "footer.icons": "Ícones:",
 
   "landing.title": "Seu GitHub, mas em 2004.",
   "landing.lead":

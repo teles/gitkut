@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Lock, ScrollText, StickyNote } from "lucide-vue-next";
+import { ArrowLeft, Lock, ScrollText } from "lucide-vue-next";
 import { computed, useId } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
@@ -20,6 +20,9 @@ import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 import ScrapList from "./ScrapList.vue";
 import ScrapPagination from "./ScrapPagination.vue";
+import SilkIcon from "./SilkIcon.vue";
+import EmptyNote from "./EmptyNote.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -86,7 +89,7 @@ const settingName = useId();
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -96,7 +99,7 @@ const settingName = useId();
     />
 
     <main
-      class="mx-auto grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
+      class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
       <aside class="order-2 space-y-4 lg:order-1 lg:col-span-3">
         <RetroCard>
@@ -171,7 +174,7 @@ const settingName = useId();
       <section class="order-1 lg:order-2 lg:col-span-9">
         <RetroCard>
           <template #icon>
-            <StickyNote class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon name="comments" />
           </template>
           <template #header>
             <div class="min-w-0 flex-1">
@@ -245,11 +248,7 @@ const settingName = useId();
             </template>
 
             <template v-else>
-              <p
-                class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-              >
-                {{ t("scraps.empty") }}
-              </p>
+              <EmptyNote icon="comments">{{ t("scraps.empty") }}</EmptyNote>
               <!-- A page past the last one: still offer the way back. -->
               <div v-if="scraps.total > 0" class="mt-5">
                 <ScrapPagination
@@ -264,5 +263,6 @@ const settingName = useId();
         </RetroCard>
       </section>
     </main>
+    <GitkutFooter />
   </div>
 </template>

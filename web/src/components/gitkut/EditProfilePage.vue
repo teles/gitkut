@@ -22,6 +22,7 @@ import FeaturedReposEditor from "./FeaturedReposEditor.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 import TextField from "./TextField.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -76,7 +77,7 @@ function save() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -84,7 +85,7 @@ function save() {
       @logout="$emit('logout')"
     />
 
-    <main class="mx-auto max-w-gitkut px-4 py-5 md:px-6">
+    <main class="mx-auto w-full max-w-gitkut px-4 py-5 md:px-6">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-2xl font-bold">{{ t("editProfile.title") }}</h1>
         <a
@@ -275,5 +276,6 @@ function save() {
         </aside>
       </div>
     </main>
+    <GitkutFooter />
   </div>
 </template>

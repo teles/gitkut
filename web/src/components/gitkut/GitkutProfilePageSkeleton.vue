@@ -9,7 +9,6 @@ import {
   Link as LinkIcon,
   Send,
   Star,
-  StickyNote,
   UserRound,
 } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
@@ -17,6 +16,7 @@ import type { GitkutMe } from "../../types/gitkut";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import RetroSkeleton from "../retro/RetroSkeleton.vue";
+import SilkIcon from "./SilkIcon.vue";
 
 withDefaults(
   defineProps<{
@@ -136,7 +136,7 @@ const { t } = useGitkutI18n();
 
         <RetroCard :title="t('scraps.recentTitle')">
           <template #icon>
-            <StickyNote aria-hidden="true" class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon name="comments" />
           </template>
 
           <div class="space-y-4">

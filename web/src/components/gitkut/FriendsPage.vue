@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Clock, Github, Info, UserPlus, Users } from "lucide-vue-next";
+import { Check, Clock, Github, Info, UserPlus } from "lucide-vue-next";
 import { computed, reactive } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
@@ -19,6 +19,9 @@ import CopyLinkButton from "./CopyLinkButton.vue";
 import FriendRow from "./FriendRow.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapPagination from "./ScrapPagination.vue";
+import SilkIcon from "./SilkIcon.vue";
+import EmptyNote from "./EmptyNote.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 /** Resolves to where the two people stand afterwards, or to a message. */
 export type PersonAction = (
@@ -92,7 +95,7 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -101,12 +104,12 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
     />
 
     <main
-      class="mx-auto grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
+      class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
       <section class="space-y-4 lg:col-span-9">
         <RetroCard :title="t('friendsPage.requests', { count: openRequests })">
           <template #icon>
-            <UserPlus class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon name="group" />
           </template>
 
           <p
@@ -260,7 +263,7 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
 
         <RetroCard :title="t('friendsPage.mine', { count: friends?.total ?? 0 })">
           <template #icon>
-            <Users class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon name="group" />
           </template>
           <template v-if="friends?.total" #actions>
             <span class="font-mono text-[11px] font-bold text-gitkut-muted">
@@ -293,12 +296,7 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
             </div>
           </template>
 
-          <p
-            v-else
-            class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-          >
-            {{ t("friendsPage.mine.empty") }}
-          </p>
+          <EmptyNote v-else icon="group">{{ t("friendsPage.mine.empty") }}</EmptyNote>
         </RetroCard>
       </section>
 
@@ -332,5 +330,6 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
         </RetroCard>
       </aside>
     </main>
+    <GitkutFooter />
   </div>
 </template>

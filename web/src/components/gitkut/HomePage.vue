@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Clover, Link as LinkIcon, StickyNote, UserPlus } from "lucide-vue-next";
+import { Link as LinkIcon } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
@@ -18,6 +18,9 @@ import FriendsCard from "./FriendsCard.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapList from "./ScrapList.vue";
 import StatsCard from "./StatsCard.vue";
+import EmptyNote from "./EmptyNote.vue";
+import SilkIcon from "./SilkIcon.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -63,7 +66,7 @@ const scrapsTitle = computed(() =>
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -74,7 +77,7 @@ const scrapsTitle = computed(() =>
     />
 
     <main
-      class="mx-auto grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
+      class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
       <aside class="space-y-4 lg:col-span-3">
         <RetroCard>
@@ -119,7 +122,7 @@ const scrapsTitle = computed(() =>
           v-if="me.friendRequests > 0"
           class="flex flex-wrap items-center gap-3 rounded-lg border border-gitkut-pink bg-gitkut-pinkSoft p-4 text-sm font-bold text-gitkut-primaryDark"
         >
-          <UserPlus class="h-5 w-5 shrink-0" />
+          <SilkIcon name="group" :size="24" />
           <span class="flex-1">
             {{ t("home.friendRequests", { count: me.friendRequests }) }}
           </span>
@@ -131,7 +134,7 @@ const scrapsTitle = computed(() =>
         <p
           class="flex items-start gap-3 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm leading-5 text-[#554245] shadow-inset"
         >
-          <Clover class="mt-0.5 h-5 w-5 shrink-0 text-gitkut-primary" />
+          <SilkIcon name="rainbow" :size="24" />
           <span>
             <strong class="font-bold">{{ t("home.fortune") }}</strong>
             {{ fortune }}
@@ -140,7 +143,7 @@ const scrapsTitle = computed(() =>
 
         <RetroCard :title="scrapsTitle">
           <template #icon>
-            <StickyNote class="h-5 w-5 text-gitkut-primary" />
+            <SilkIcon :name="me.newScraps > 0 ? 'email' : 'comments'" />
           </template>
           <template v-if="total > 0" #actions>
             <a
@@ -168,13 +171,10 @@ const scrapsTitle = computed(() =>
             :actions="actions"
           />
 
-          <div
-            v-else
-            class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-          >
+          <EmptyNote v-else icon="comments">
             <p class="font-bold text-gitkut-ink">{{ t("home.noScraps") }}</p>
             <p class="mt-1">{{ t("home.noScraps.hint") }}</p>
-          </div>
+          </EmptyNote>
         </RetroCard>
       </section>
 
@@ -183,5 +183,6 @@ const scrapsTitle = computed(() =>
         <StatsCard :user="me" :repo-stats="repoStats" />
       </aside>
     </main>
+    <GitkutFooter />
   </div>
 </template>

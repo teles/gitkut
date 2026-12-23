@@ -2,6 +2,7 @@
 import { useGitkutI18n } from "../../i18n";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroBadge from "../retro/RetroBadge.vue";
+import SilkIcon from "./SilkIcon.vue";
 
 // A made-up page for GitHub's own mascot, so no real person is on show.
 withDefaults(
@@ -27,8 +28,9 @@ const AVATAR = "https://avatars.githubusercontent.com/u/583231?v=4";
         <p class="text-xl font-bold leading-6">Octocat</p>
         <p class="text-sm text-gitkut-muted">@octocat</p>
         <p
-          class="mt-2 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow px-3 py-1.5 text-sm font-bold text-[#554245]"
+          class="mt-2 flex items-center gap-2 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow px-3 py-1.5 text-sm font-bold text-[#554245]"
         >
+          <SilkIcon name="smile" />
           {{ t("profile.mood", { mood: t("landing.example.mood") }) }}
         </p>
       </div>

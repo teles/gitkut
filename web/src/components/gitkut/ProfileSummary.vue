@@ -2,6 +2,7 @@
 import { Code2 } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
 import RetroAvatar from "../retro/RetroAvatar.vue";
+import SilkIcon from "./SilkIcon.vue";
 
 // Who someone is at a glance. The profile card and the preview on the edit
 // page both use it, so the preview cannot drift from the real thing.
@@ -44,9 +45,10 @@ const { t } = useGitkutI18n();
 
     <p
       v-if="mood"
-      class="mt-4 w-full break-words rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-3 text-sm font-bold text-[#554245] shadow-inset"
+      class="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-3 text-sm font-bold text-[#554245] shadow-inset"
     >
-      {{ t("profile.mood", { mood }) }}
+      <SilkIcon name="smile" />
+      <span class="min-w-0 break-words">{{ t("profile.mood", { mood }) }}</span>
     </p>
 
     <p

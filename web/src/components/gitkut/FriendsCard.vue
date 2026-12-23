@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Users } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutFriend, GitkutFriendPage } from "../../types/gitkut";
 import { listNames } from "../../utils/friends";
 import RetroCard from "../retro/RetroCard.vue";
 import FriendAvatarLink from "./FriendAvatarLink.vue";
+import SilkIcon from "./SilkIcon.vue";
+import EmptyNote from "./EmptyNote.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -45,7 +46,7 @@ const inCommonText = computed(() => {
 <template>
   <RetroCard :title="t('friends.title', { count: total })">
     <template #icon>
-      <Users class="h-5 w-5 text-gitkut-primary" />
+      <SilkIcon name="group" />
     </template>
     <template v-if="total > 0" #actions>
       <a class="text-xs font-bold text-gitkut-primary hover:underline" :href="allPath">
@@ -67,12 +68,7 @@ const inCommonText = computed(() => {
       </li>
     </ul>
 
-    <p
-      v-else
-      class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
-    >
-      {{ t("friends.empty") }}
-    </p>
+    <EmptyNote v-else icon="group">{{ t("friends.empty") }}</EmptyNote>
 
     <p
       v-if="inCommonText"

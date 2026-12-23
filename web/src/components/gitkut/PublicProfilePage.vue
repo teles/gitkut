@@ -26,6 +26,7 @@ import type {
   GitkutUser,
   ScrapActions,
 } from "../../types/gitkut";
+import GitkutFooter from "./GitkutFooter.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -94,7 +95,7 @@ const canWrite = computed(() =>
 </script>
 
 <template>
-  <div class="min-h-screen bg-gitkut-bg text-gitkut-ink">
+  <div class="flex min-h-screen flex-col bg-gitkut-bg text-gitkut-ink">
     <GitkutTopbar
       :me="me"
       :loading="loading"
@@ -104,7 +105,7 @@ const canWrite = computed(() =>
     />
 
     <main
-      class="mx-auto grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
+      class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
       <aside class="space-y-4 lg:col-span-3">
         <ProfileCard
@@ -170,5 +171,6 @@ const canWrite = computed(() =>
         <StatsCard :user="user" :repo-stats="repoStats" />
       </aside>
     </main>
+    <GitkutFooter />
   </div>
 </template>

@@ -5,6 +5,7 @@ import type { GitkutMe } from "../../types/gitkut";
 import RetroButton from "../retro/RetroButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import LandingExample from "./LandingExample.vue";
+import GitkutFooter from "./GitkutFooter.vue";
 
 withDefaults(
   defineProps<{
@@ -135,15 +136,6 @@ const promises = [
       </section>
     </main>
 
-    <footer class="border-t border-gitkut-line bg-gitkut-cardSoft">
-      <div
-        class="mx-auto flex max-w-gitkut flex-col items-center justify-between gap-4 px-6 py-8 md:flex-row"
-      >
-        <span class="text-lg font-bold italic text-gitkut-primary">Gitkut</span>
-        <span class="text-center text-sm text-gitkut-muted">
-          &copy; 2026 Gitkut &mdash; {{ t("footer.tagline") }}
-        </span>
-      </div>
-    </footer>
+    <GitkutFooter />
   </div>
 </template>

@@ -1,0 +1,11 @@
+These icons come from "FamFamFam Silk as SVG" by nismo-camassia,
+https://github.com/nismo-camassia/famfamfam-silk-svg
+licensed under Creative Commons Attribution 4.0 International
+(https://creativecommons.org/licenses/by/4.0/).
+
+It is a recreation of the Silk icon set by Mark James,
+https://github.com/markjames/famfamfam-silk-icons
+licensed under Creative Commons Attribution 2.5
+(https://creativecommons.org/licenses/by/2.5/).
+
+The files were renamed. The drawings were not changed.
