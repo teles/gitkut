@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.10.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: offer the README badges with their code ([ed3498a](https://github.com/teles/gitkut/commit/ed3498aaab346439660413159785384636b6950b))
+- **api**: draw two badges for a GitHub README ([185d2d7](https://github.com/teles/gitkut/commit/185d2d73b1e15135bd6e8974c8158e1fe868080d))
+
+### Other Changes
+
+- docs: list the README badges ([362f748](https://github.com/teles/gitkut/commit/362f74803a44ffcad0c1d8c18db5119f4a3b7734))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.9.0...v0.10.0)
+
 ## v0.9.0
 
 Released on 2026-12-23.
