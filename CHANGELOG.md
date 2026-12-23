@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.17.0
+
+Released on 2026-12-23.
+
+### Features
+
+- let friends leave compliments, as on Orkut ([8ad09f8](https://github.com/teles/gitkut/commit/8ad09f87d66a2b69303aa3c57a06ca54c5ab0d8d))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.16.1...v0.17.0)
+
 ## v0.16.1
 
 Released on 2026-12-23.
