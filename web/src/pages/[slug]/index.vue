@@ -28,12 +28,16 @@ const friendList = useFriendList({
   limit: PROFILE_FRIENDS,
 });
 
-// Without it the page is complete all the same.
+// Without it the page is complete all the same. Not having one is not the same
+// as failing to ask: only the first is worth telling the owner about.
 const readmeRequest = useAsyncData(
   `profile-readme-${publicProfile.slug ?? "none"}`,
   () =>
     publicProfile.slug
-      ? getReadme(publicProfile.slug, { apiUrl: session.apiUrl }).catch(() => null)
+      ? getReadme(publicProfile.slug, { apiUrl: session.apiUrl }).then(
+          (readme) => ({ readme, missing: !readme }),
+          () => null,
+        )
       : Promise.resolve(null),
 );
 
@@ -142,7 +146,8 @@ useSeoMeta({
     :scraps-failed="scrapsFailed"
     :featured-repos="profile.featuredRepos"
     :repo-stats="profile.repoStats"
-    :readme="readmeRequest.data.value"
+    :readme="readmeRequest.data.value?.readme"
+    :readme-missing="readmeRequest.data.value?.missing"
     :me="me"
     :scrap-actions="scrapbook.actions"
     :posting="posting"

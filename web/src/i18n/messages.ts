@@ -496,6 +496,28 @@ export const en = {
   "readmeCard.more": "Show more",
   "readmeCard.less": "Show less",
   "readmeCard.truncated": "It goes on. The rest is on GitHub.",
+  "readmeInvite.title": "Your page can have a README",
+  "readmeInvite.body":
+    "You write it on GitHub and it shows right here: pictures, lists, links, whatever you like.",
+  "readmeInvite.how": "See how, with an example",
+  "readmeInvite.step.create":
+    "Create the public repository .gitkut and turn on the option to add a README.",
+  "readmeInvite.step.paste": "Paste this example in README.md and make it yours.",
+  "readmeInvite.example": `### Welcome to my Gitkut! 🌈
+
+**Right now:** tell what you are working on
+
+**Communities I would join on Orkut:**
+
+- I hate waking up early
+- It works on my machine
+- I open 40 tabs and close none
+
+Passing by? **Leave me a scrap!**
+`,
+  "readmeInvite.copy": "Copy the example",
+  "readmeInvite.copied": "Example copied",
+  "readmeInvite.onlyYou": "Only you see this suggestion.",
   "readmeSetup.title": "A README on your page",
   "readmeSetup.body":
     "Create a public repository named .gitkut with a README.md in it. It shows on your page, below your bio, with pictures, lists and links.",
@@ -1025,6 +1047,28 @@ export const ptBR: Translation = {
   "readmeCard.more": "Ver mais",
   "readmeCard.less": "Ver menos",
   "readmeCard.truncated": "Ele continua. O resto está no GitHub.",
+  "readmeInvite.title": "Sua página pode ter um README",
+  "readmeInvite.body":
+    "Você escreve no GitHub e ele aparece bem aqui: imagens, listas, links, o que quiser.",
+  "readmeInvite.how": "Ver como, com um exemplo",
+  "readmeInvite.step.create":
+    "Crie o repositório público .gitkut e ligue a opção de adicionar um README.",
+  "readmeInvite.step.paste": "Cole este exemplo no README.md e deixe com a sua cara.",
+  "readmeInvite.example": `### Bem-vindo ao meu Gitkut! 🌈
+
+**Agora:** conte no que você está mexendo
+
+**Comunidades que eu teria no Orkut:**
+
+- Eu odeio acordar cedo
+- Funciona na minha máquina
+- Eu abro 40 abas e não fecho nenhuma
+
+Passou por aqui? **Deixa um recado!**
+`,
+  "readmeInvite.copy": "Copiar o exemplo",
+  "readmeInvite.copied": "Exemplo copiado",
+  "readmeInvite.onlyYou": "Só você vê esta sugestão.",
   "readmeSetup.title": "Um README na sua página",
   "readmeSetup.body":
     "Crie um repositório público chamado .gitkut com um README.md. Ele aparece na sua página, abaixo da bio, com imagens, listas e links.",

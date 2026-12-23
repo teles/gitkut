@@ -99,3 +99,8 @@ export const SignedInFriend: Story = {
     },
   },
 };
+
+/** The owner has no README yet, and learns that they can have one. */
+export const OwnerWithoutReadme: Story = {
+  args: { ...SignedInOwner.args, readmeMissing: true },
+};
