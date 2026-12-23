@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.19.0
+
+Released on 2026-12-23.
+
+### Features
+
+- show which scrap a reply answers, on both pages ([c53005b](https://github.com/teles/gitkut/commit/c53005bfb5fd274b1a0de34c97e3037999ee4d19))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.18.0...v0.19.0)
+
 ## v0.18.0
 
 Released on 2026-12-23.
