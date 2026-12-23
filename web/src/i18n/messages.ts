@@ -25,11 +25,61 @@ export const en = {
   slogan: "Made for fun, not for addiction.",
   "footer.icons": "Icons:",
 
+  "privacy.title": "Privacy",
+  "privacy.lead":
+    "Gitkut is a page made from what is already public on your GitHub, plus what you choose to write here. This is all it sees and keeps.",
+  "privacy.hint":
+    "We only see what is already public on your GitHub: no private code, no password, and nothing there is changed.",
+  "privacy.hint.link": "How we treat your data",
+  "privacy.github": "What Gitkut sees on GitHub",
+  "privacy.github.reads":
+    "Your public profile, your public repositories, and who you follow and who follows you. We ask GitHub for no extra permission.",
+  "privacy.github.never":
+    "It cannot see private repositories, private code or your password, and it cannot change anything on your GitHub.",
+  "privacy.github.token":
+    "The key GitHub gives us when you sign in is used once, to learn who you are. It is not stored, and we ask GitHub to cancel it right after.",
+  "privacy.keeps": "What Gitkut keeps",
+  "privacy.keeps.github":
+    "From GitHub: your account number, username, name, photo, bio, location, when the account was created, and how many repositories, followers and people followed you have.",
+  "privacy.keeps.page":
+    "From your page: name, bio, mood, featured repositories, language and settings.",
+  "privacy.keeps.social":
+    "What you do here: scraps, friendships and requests, blocks and reports.",
+  "privacy.keeps.invites":
+    "If someone invites you before you join: your GitHub number, username, name and photo, until you join or they cancel the invite.",
+  "privacy.keeps.session":
+    "When you signed in, so you stay signed in for up to 30 days. Cookies are only for signing in and for your language.",
+  "privacy.who": "Who can see it",
+  "privacy.who.everyone":
+    "Everyone: your page, your friends list and the scraps. Scraps are not private messages.",
+  "privacy.who.you":
+    "Only you, on the site: requests, invites and the people you blocked. Moderators see reported scraps.",
+  "privacy.who.admin":
+    "Whoever runs Gitkut, today only Teles, has access to the database and so could read everything in it. That is why it keeps little.",
+  "privacy.others": "Who else takes part",
+  "privacy.others.cloudflare":
+    "Cloudflare hosts the site and the database, and handles the internet address of visitors. We use that address to limit abuse and do not store it.",
+  "privacy.others.github":
+    "Photos and README pictures come from GitHub, which therefore sees the address of whoever opens a page.",
+  "privacy.others.none":
+    "Nobody else. No ads, no analytics, and no data is sold or handed over.",
+  "privacy.leave": "Take it along, or leave",
+  "privacy.leave.export":
+    "You can download everything Gitkut keeps about you in one file.",
+  "privacy.leave.delete":
+    "You can delete your account yourself. Your page, your friendships and the scraps you wrote are deleted right away.",
+  "privacy.leave.traces":
+    "What stays: if someone blocked you, your GitHub account number, so the block keeps working; and reports you made, without your name. Database backups can take up to 30 days to expire.",
+  "privacy.contact": "The code is open, so you can check all of this. Questions:",
+  "privacy.updated": "Last changed on December 23, 2026.",
+  "account.export": "Download my data",
+  "account.export.what":
+    "A file with your page, your scraps, your friendships and everything else Gitkut keeps about you.",
+  "account.export.yes": "Download",
   "landing.title": "Your GitHub, but 2004.",
   "landing.lead":
     "Turn your GitHub into a retro profile with your mood, your favorite repos and a scrapbook. One link to share, and friends can leave you a scrap.",
   "landing.cta": "Create my page with GitHub",
-  "landing.cta.hint": "Free. We only read your public GitHub data.",
   "landing.loginError": "The GitHub sign-in did not finish. Please try again.",
   "landing.example": "An example of a Gitkut page",
   "landing.example.mood": "Debugging with coffee",
@@ -294,7 +344,7 @@ export const en = {
   "report.done": "Thank you. The scrap is hidden and will be reviewed.",
   "report.error": "The report could not be sent. Try again in a moment.",
   "account.title": "Account and privacy",
-  "account.link": "Account and privacy: blocked people, delete account",
+  "account.link": "Account and privacy: blocked people, your data, delete account",
   "account.back": "Back to editing",
   "account.reports": "Review reported scraps",
   "account.blocked": "Blocked people",
@@ -377,11 +427,58 @@ export const en = {
   "friendsPage.mine": (p: { count: number }) => `My friends (${p.count})`,
   "friendsPage.mine.empty":
     "No friends yet. Add someone you know, or accept a request when one arrives.",
-  "friendsPage.invite.title": "Invite from GitHub",
   "friendsPage.invite.body": (p: { count: number }) =>
     p.count === 1
-      ? "1 person you follow on GitHub is not on Gitkut yet. Send them your link."
-      : `${p.count} people you follow on GitHub are not on Gitkut yet. Send them your link.`,
+      ? "1 person you follow on GitHub is not on Gitkut yet."
+      : `${p.count} people you follow on GitHub are not on Gitkut yet.`,
+  "invite.title": "Invite a friend",
+  "invite.body":
+    "For someone with a GitHub account who is not on Gitkut yet. When they come in through your link, you are friends right away.",
+  "invite.label": "Their GitHub username",
+  "invite.submit": "Invite",
+  "invite.sending": "Inviting...",
+  "invite.ready": (p: { username: string }) => `The invite for @${p.username} is ready`,
+  "invite.ready.hint":
+    "Now send them this link. Gitkut does not write to anyone for you.",
+  "invite.message": "I am on Gitkut and I saved you a place. Come be my friend there!",
+  "invite.open": "Waiting for them",
+  "invite.since": (p: { date: string }) => `Invited on ${p.date}`,
+  "invite.cancel": "Cancel invite",
+  "invite.alreadyHere": "This person is already on Gitkut.",
+  "invite.alreadyHere.open": "Open their page",
+  "invite.error.username": "Write a GitHub username, such as @octocat.",
+  "invite.error.notFound": "There is nobody with that username on GitHub.",
+  "invite.error.self": "That is you! Invite someone else.",
+  "invite.error.full": "You have too many open invites. Cancel one first.",
+  "invite.error.blocked": "You blocked this person. Unblock them to invite them.",
+  "invite.error.rateLimited":
+    "That is a lot of invites for one day. Try again tomorrow.",
+  "invite.error.signedOut": "Your session has ended. Sign in again.",
+  "invite.error.generic": "That did not work. Try again in a moment.",
+  "invitePage.title": (p: { name: string }) => `${p.name} invited you to Gitkut`,
+  "invitePage.accept": "Accept with GitHub",
+  "invitePage.hint": (p: { name: string }) =>
+    `If ${p.name} invited your GitHub account, you become friends as soon as you sign in.`,
+  "invitePage.see": (p: { name: string }) => `See ${p.name}'s page first`,
+  "invitePage.own": "This is your invite link",
+  "invitePage.own.body":
+    "Send it to the people you invited. For them, it opens with your name and your picture.",
+  "invitePage.own.back": "Back to my friends",
+  "invitePage.notFound": "Whoever invited you no longer has a page at this address.",
+  "readmeCard.title": "My README",
+  "readmeCard.open": "See on GitHub",
+  "readmeCard.more": "Show more",
+  "readmeCard.less": "Show less",
+  "readmeCard.truncated": "It goes on. The rest is on GitHub.",
+  "readmeSetup.title": "A README on your page",
+  "readmeSetup.body":
+    "Create a public repository named .gitkut with a README.md in it. It shows on your page, below your bio, with pictures, lists and links.",
+  "readmeSetup.exists": "The README of your .gitkut repository is on your page.",
+  "readmeSetup.delay": "Changes on GitHub take up to 10 minutes to show here.",
+  "readmeSetup.create": "Create it on GitHub",
+  "readmeSetup.edit": "Edit it on GitHub",
+  "welcome.newFriend": (p: { username: string }) =>
+    `You and @${p.username} are friends now`,
   "friendsPage.how.title": "How friends work",
   "friendsPage.how.both": "A friendship needs a yes from both sides.",
   "friendsPage.how.silent": "Ignoring a request or removing a friend is silent.",
@@ -436,11 +533,61 @@ export const ptBR: Translation = {
   slogan: "Feito para divertir, não para viciar.",
   "footer.icons": "Ícones:",
 
+  "privacy.title": "Privacidade",
+  "privacy.lead":
+    "O Gitkut é uma página feita com o que já é público no seu GitHub, mais o que você escolhe escrever aqui. Isto é tudo o que ele vê e guarda.",
+  "privacy.hint":
+    "Só vemos o que já é público no seu GitHub: nada de código privado nem senha, e nada muda por lá.",
+  "privacy.hint.link": "Como cuidamos dos seus dados",
+  "privacy.github": "O que o Gitkut vê no GitHub",
+  "privacy.github.reads":
+    "Seu perfil público, seus repositórios públicos, quem você segue e quem segue você. Não pedimos nenhuma permissão extra ao GitHub.",
+  "privacy.github.never":
+    "Ele não vê repositórios privados, código privado nem sua senha, e não consegue mudar nada no seu GitHub.",
+  "privacy.github.token":
+    "A chave que o GitHub nos dá no login é usada uma vez, para saber quem você é. Ela não é guardada, e pedimos ao GitHub que a cancele logo em seguida.",
+  "privacy.keeps": "O que o Gitkut guarda",
+  "privacy.keeps.github":
+    "Do GitHub: número da conta, usuário, nome, foto, bio, localização, data de criação da conta e quantos repositórios, seguidores e pessoas seguidas você tem.",
+  "privacy.keeps.page":
+    "Da sua página: nome, bio, humor, repositórios em destaque, idioma e configurações.",
+  "privacy.keeps.social":
+    "O que você faz aqui: recados, amizades e pedidos, bloqueios e denúncias.",
+  "privacy.keeps.invites":
+    "Se alguém convidar você antes de você entrar: seu número, usuário, nome e foto do GitHub, até você entrar ou a pessoa cancelar o convite.",
+  "privacy.keeps.session":
+    "Quando você entrou, para manter o login por até 30 dias. Os cookies servem só para o login e para o idioma.",
+  "privacy.who": "Quem pode ver",
+  "privacy.who.everyone":
+    "Todo mundo: sua página, sua lista de amigos e os recados. Recado não é mensagem privada.",
+  "privacy.who.you":
+    "Só você, no site: pedidos, convites e as pessoas que você bloqueou. Moderadores veem os recados denunciados.",
+  "privacy.who.admin":
+    "Quem administra o Gitkut, hoje só Teles, tem acesso ao banco de dados e poderia ler tudo o que está nele. Por isso guardamos pouco.",
+  "privacy.others": "Quem mais participa",
+  "privacy.others.cloudflare":
+    "A Cloudflare hospeda o site e o banco de dados e recebe o endereço de internet de quem visita. Usamos esse endereço para limitar abusos e não o guardamos.",
+  "privacy.others.github":
+    "As fotos e as imagens de README vêm do GitHub, que por isso vê o endereço de quem abre uma página.",
+  "privacy.others.none":
+    "Mais ninguém. Sem anúncios, sem ferramentas de análise, e nenhum dado é vendido ou repassado.",
+  "privacy.leave": "Levar seus dados ou sair",
+  "privacy.leave.export":
+    "Você pode baixar num arquivo tudo o que o Gitkut guarda sobre você.",
+  "privacy.leave.delete":
+    "Você mesmo pode excluir sua conta. Sua página, suas amizades e os recados que você escreveu são apagados na hora.",
+  "privacy.leave.traces":
+    "O que fica: se alguém bloqueou você, o número da sua conta do GitHub, para o bloqueio continuar valendo; e as denúncias que você fez, sem o seu nome. As cópias de segurança do banco podem levar até 30 dias para expirar.",
+  "privacy.contact": "O código é aberto, então dá para conferir tudo isto. Dúvidas:",
+  "privacy.updated": "Última mudança em 23 de dezembro de 2026.",
+  "account.export": "Baixar meus dados",
+  "account.export.what":
+    "Um arquivo com sua página, seus recados, suas amizades e tudo mais que o Gitkut guarda sobre você.",
+  "account.export.yes": "Baixar",
   "landing.title": "Seu GitHub, mas em 2004.",
   "landing.lead":
     "Transforme seu GitHub num perfil retrô com seu humor, seus repositórios favoritos e seus recados. É um link para compartilhar, e quem é seu amigo pode deixar um recado.",
   "landing.cta": "Criar minha página com o GitHub",
-  "landing.cta.hint": "De graça. Só lemos seus dados públicos do GitHub.",
   "landing.loginError": "O login com o GitHub não foi concluído. Tente de novo.",
   "landing.example": "Um exemplo de página no Gitkut",
   "landing.example.mood": "Debugando com café",
@@ -703,7 +850,7 @@ export const ptBR: Translation = {
   "report.done": "Obrigado. O recado foi escondido e vai ser revisado.",
   "report.error": "Não deu para enviar a denúncia. Tente de novo daqui a pouco.",
   "account.title": "Conta e privacidade",
-  "account.link": "Conta e privacidade: pessoas bloqueadas, excluir conta",
+  "account.link": "Conta e privacidade: pessoas bloqueadas, seus dados, excluir conta",
   "account.back": "Voltar para a edição",
   "account.reports": "Revisar recados denunciados",
   "account.blocked": "Pessoas bloqueadas",
@@ -783,11 +930,58 @@ export const ptBR: Translation = {
   "friendsPage.mine": (p) => `Meus amigos (${p.count})`,
   "friendsPage.mine.empty":
     "Nenhum amigo ainda. Adicione alguém que você conhece ou aceite um pedido quando chegar.",
-  "friendsPage.invite.title": "Convide do GitHub",
   "friendsPage.invite.body": (p) =>
     p.count === 1
-      ? "1 pessoa que você segue no GitHub ainda não está no Gitkut. Mande seu link para ela."
-      : `${p.count} pessoas que você segue no GitHub ainda não estão no Gitkut. Mande seu link para elas.`,
+      ? "1 pessoa que você segue no GitHub ainda não está no Gitkut."
+      : `${p.count} pessoas que você segue no GitHub ainda não estão no Gitkut.`,
+  "invite.title": "Convide um amigo",
+  "invite.body":
+    "Para quem tem conta no GitHub e ainda não está no Gitkut. Quando a pessoa entrar pelo seu link, vocês já viram amigos.",
+  "invite.label": "Usuário da pessoa no GitHub",
+  "invite.submit": "Convidar",
+  "invite.sending": "Convidando...",
+  "invite.ready": (p) => `O convite para @${p.username} está pronto`,
+  "invite.ready.hint":
+    "Agora mande este link para a pessoa. O Gitkut não escreve para ninguém por você.",
+  "invite.message":
+    "Estou no Gitkut e guardei um lugar para você. Vem ser meu amigo lá!",
+  "invite.open": "Esperando a pessoa entrar",
+  "invite.since": (p) => `Convite de ${p.date}`,
+  "invite.cancel": "Cancelar convite",
+  "invite.alreadyHere": "Essa pessoa já está no Gitkut.",
+  "invite.alreadyHere.open": "Abrir a página dela",
+  "invite.error.username": "Escreva um usuário do GitHub, como @octocat.",
+  "invite.error.notFound": "Não existe ninguém com esse usuário no GitHub.",
+  "invite.error.self": "Essa pessoa é você! Convide outra.",
+  "invite.error.full": "Você tem convites demais em aberto. Cancele um antes.",
+  "invite.error.blocked": "Você bloqueou essa pessoa. Desbloqueie para convidar.",
+  "invite.error.rateLimited": "Foram muitos convites para um dia só. Tente amanhã.",
+  "invite.error.signedOut": "Sua sessão terminou. Entre de novo.",
+  "invite.error.generic": "Não deu certo. Tente de novo daqui a pouco.",
+  "invitePage.title": (p) => `${p.name} te convidou para o Gitkut`,
+  "invitePage.accept": "Aceitar com o GitHub",
+  "invitePage.hint": (p) =>
+    `Se ${p.name} convidou a sua conta do GitHub, vocês viram amigos assim que você entrar.`,
+  "invitePage.see": (p) => `Ver a página de ${p.name} antes`,
+  "invitePage.own": "Este é o seu link de convite",
+  "invitePage.own.body":
+    "Mande para quem você convidou. Para essas pessoas, ele abre com o seu nome e a sua foto.",
+  "invitePage.own.back": "Voltar para meus amigos",
+  "invitePage.notFound": "Quem te convidou não tem mais uma página neste endereço.",
+  "readmeCard.title": "Meu README",
+  "readmeCard.open": "Ver no GitHub",
+  "readmeCard.more": "Ver mais",
+  "readmeCard.less": "Ver menos",
+  "readmeCard.truncated": "Ele continua. O resto está no GitHub.",
+  "readmeSetup.title": "Um README na sua página",
+  "readmeSetup.body":
+    "Crie um repositório público chamado .gitkut com um README.md. Ele aparece na sua página, abaixo da bio, com imagens, listas e links.",
+  "readmeSetup.exists": "O README do seu repositório .gitkut está na sua página.",
+  "readmeSetup.delay":
+    "O que você muda no GitHub leva até 10 minutos para aparecer aqui.",
+  "readmeSetup.create": "Criar no GitHub",
+  "readmeSetup.edit": "Editar no GitHub",
+  "welcome.newFriend": (p) => `Você e @${p.username} agora são amigos`,
   "friendsPage.how.title": "Como funciona",
   "friendsPage.how.both": "Uma amizade precisa do sim dos dois lados.",
   "friendsPage.how.silent": "Ignorar um pedido ou desfazer uma amizade é silencioso.",

@@ -4,6 +4,7 @@ import {
   gitkutFriendshipFixture,
 } from "../mocks/fixtures/friends";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
+import { gitkutReadmeFixture } from "../mocks/fixtures/readme";
 import { gitkutReposFixture } from "../mocks/fixtures/repos";
 import { gitkutScrapsFixture } from "../mocks/fixtures/scraps";
 import { gitkutMeFixture, gitkutUserFixture } from "../mocks/fixtures/user";
@@ -69,4 +70,9 @@ export const FriendsOnlyScrapbook: Story = {
     ...SignedInVisitor.args,
     profile: { ...gitkutProfileFixture, whoCanWrite: "friends" },
   },
+};
+
+/** The owner keeps a README in their .gitkut repository. */
+export const WithReadme: Story = {
+  args: { ...Default.args, readme: gitkutReadmeFixture },
 };

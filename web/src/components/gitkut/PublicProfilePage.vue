@@ -10,6 +10,7 @@ import FriendsCard from "./FriendsCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ProfileCard from "./ProfileCard.vue";
+import ReadmeCard from "./ReadmeCard.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
 import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
@@ -21,6 +22,7 @@ import type {
   GitkutFriendPage,
   GitkutMe,
   GitkutProfile,
+  GitkutReadme,
   GitkutRepo,
   GitkutRepoStats,
   GitkutScrap,
@@ -37,6 +39,8 @@ const props = withDefaults(
     /** The ones the owner chose. */
     featuredRepos?: GitkutRepo[];
     repoStats?: GitkutRepoStats | null;
+    /** The README of the owner's .gitkut repository, if they have one. */
+    readme?: GitkutReadme | null;
     /** The most recent scraps on this page. */
     scraps: GitkutScrap[];
     /** How many scraps the page has in all. */
@@ -60,6 +64,7 @@ const props = withDefaults(
   {
     featuredRepos: () => [],
     repoStats: null,
+    readme: null,
     friends: null,
     friendsFailed: false,
     friendship: null,
@@ -139,6 +144,7 @@ const canWrite = computed(() =>
 
       <section class="space-y-4 lg:col-span-6">
         <AboutCard :user="user" :edit-path="isOwner ? EDIT_PROFILE_PATH : undefined" />
+        <ReadmeCard v-if="readme" :readme="readme" :username="user.username" />
         <div id="repositories">
           <FeaturedReposCard
             :repos="repos"

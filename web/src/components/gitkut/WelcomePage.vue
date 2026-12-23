@@ -31,12 +31,14 @@ const props = withDefaults(
     apiUrl: string;
     /** Changes after a save, so the images are asked for again. */
     version: number;
+    /** The username of whoever invited them, now a friend. */
+    newFriend?: string;
     saving?: boolean;
     /** An already translated message about the last attempt to save. */
     error?: string;
     loading?: boolean;
   }>(),
-  { saving: false, error: "", loading: false },
+  { newFriend: "", saving: false, error: "", loading: false },
 );
 
 const emit = defineEmits<{
@@ -70,6 +72,15 @@ function save() {
     />
 
     <main class="mx-auto w-full max-w-2xl px-4 py-8 md:px-6">
+      <p
+        v-if="newFriend"
+        class="mb-4 flex items-center gap-2 rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-3 text-sm font-bold text-[#554245]"
+        role="status"
+      >
+        <SilkIcon name="group" />
+        {{ t("welcome.newFriend", { username: newFriend }) }}
+      </p>
+
       <form v-if="step === 'edit'" class="space-y-4" @submit.prevent="save">
         <div>
           <h1 class="break-words text-2xl font-bold">

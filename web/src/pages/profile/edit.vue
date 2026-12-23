@@ -4,7 +4,12 @@ import EditProfilePage from "../../components/gitkut/EditProfilePage.vue";
 import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { getEditableProfile, getRepos, saveProfile } from "../../services/gitkutApi";
+import {
+  getEditableProfile,
+  getReadme,
+  getRepos,
+  saveProfile,
+} from "../../services/gitkutApi";
 import type { GitkutProfileDraft } from "../../types/gitkut";
 import { profileErrorKey } from "../../utils/profileEditor";
 
@@ -25,13 +30,15 @@ const request = useAsyncData("edit-profile", async () => {
   }
 
   const options = { apiUrl: session.apiUrl, headers: requestHeaders };
-  const [profile, repos] = await Promise.all([
+  const [profile, repos, readme] = await Promise.all([
     getEditableProfile(options),
     // The texts can still be edited while the repositories cannot be listed.
     getRepos(options).catch(() => []),
+    // Asks GitHub again, for whoever comes back from writing it.
+    getReadme(me.value.slug, { ...options, refresh: true }).catch(() => null),
   ]);
 
-  return { profile, repos };
+  return { profile, repos, hasReadme: readme !== null };
 });
 
 await request;
@@ -84,6 +91,7 @@ useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
     :profile="data.profile"
     :repos="data.repos"
     :api-url="session.apiUrl"
+    :has-readme="data.hasReadme"
     :version="version"
     :saving="saving"
     :error="saveError"

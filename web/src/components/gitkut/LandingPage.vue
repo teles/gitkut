@@ -6,6 +6,7 @@ import RetroButton from "../retro/RetroButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import LandingExample from "./LandingExample.vue";
 import GitkutFooter from "./GitkutFooter.vue";
+import PrivacyHint from "./PrivacyHint.vue";
 
 withDefaults(
   defineProps<{
@@ -71,7 +72,7 @@ const promises = [
               <LogIn class="h-4 w-4" />
               {{ t("landing.cta") }}
             </RetroButton>
-            <p class="mt-2 text-sm text-gitkut-muted">{{ t("landing.cta.hint") }}</p>
+            <PrivacyHint class="mt-2 max-w-lg" />
           </div>
         </div>
 
@@ -141,6 +142,7 @@ const promises = [
           <LogIn class="h-4 w-4" />
           {{ t("landing.cta") }}
         </RetroButton>
+        <PrivacyHint class="max-w-lg" />
       </section>
     </main>
 

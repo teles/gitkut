@@ -16,6 +16,8 @@ const RESERVED_PUBLIC_ROUTES = new Set([
   "friends",
   "help",
   "home",
+  "invite",
+  "invites",
   "login",
   "logout",
   "new",

@@ -12,6 +12,8 @@ const props = defineProps<{
   path: string;
   /** The reader's own page: the message speaks for them. */
   mine?: boolean;
+  /** What to say with the link instead. */
+  message?: string;
   /** Makes sharing the main action of the place it is in. */
   prominent?: boolean;
 }>();
@@ -26,7 +28,7 @@ onMounted(() => {
 async function share() {
   try {
     await navigator.share({
-      text: props.mine ? t("share.mine") : undefined,
+      text: props.message ?? (props.mine ? t("share.mine") : undefined),
       url: `${window.location.origin}${props.path}`,
     });
   } catch {

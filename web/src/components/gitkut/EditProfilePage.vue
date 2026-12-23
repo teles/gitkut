@@ -24,6 +24,7 @@ import GitkutTopbar from "./GitkutTopbar.vue";
 import MoodField from "./MoodField.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 import ReadmeBadges from "./ReadmeBadges.vue";
+import ReadmeSetup from "./ReadmeSetup.vue";
 import TextField from "./TextField.vue";
 import GitkutFooter from "./GitkutFooter.vue";
 
@@ -33,6 +34,8 @@ const props = withDefaults(
     profile: GitkutEditableProfile;
     repos: GitkutRepo[];
     apiUrl: string;
+    /** They have a README on their page. */
+    hasReadme?: boolean;
     /** Changes when the profile does, for the preview of the badges. */
     version: number;
     saving?: boolean;
@@ -40,7 +43,7 @@ const props = withDefaults(
     error?: string;
     loading?: boolean;
   }>(),
-  { saving: false, error: "", loading: false },
+  { hasReadme: false, saving: false, error: "", loading: false },
 );
 
 const emit = defineEmits<{
@@ -221,7 +224,7 @@ function save() {
           </div>
         </form>
 
-        <aside class="lg:col-span-4 lg:row-span-2">
+        <aside class="lg:col-span-4 lg:row-span-3">
           <div class="lg:sticky lg:top-24">
             <RetroCard
               :title="t('editProfile.preview')"
@@ -241,6 +244,10 @@ function save() {
             </RetroCard>
           </div>
         </aside>
+
+        <div id="gitkut-readme" class="scroll-mt-24 lg:col-span-8">
+          <ReadmeSetup :username="profile.username" :exists="hasReadme" />
+        </div>
 
         <div id="readme" class="scroll-mt-24 lg:col-span-8">
           <ReadmeBadges :api-url="apiUrl" :slug="profile.slug" :version="version" />

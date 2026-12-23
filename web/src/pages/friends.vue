@@ -3,8 +3,11 @@ import FriendsPage, { type PersonAction } from "../components/gitkut/FriendsPage
 import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
 import { useGitkutI18n } from "../i18n";
 import {
+  cancelInvite,
   getFriendRequests,
   getFriendSuggestions,
+  getInvites,
+  invitePerson,
   removeFriendship,
   requestFriendship,
 } from "../services/gitkutApi";
@@ -14,6 +17,7 @@ import type {
   GitkutFriendRequest,
 } from "../types/gitkut";
 import { friendshipErrorKey } from "../utils/friends";
+import { inviteErrorKey } from "../utils/invites";
 import { pageFromQuery } from "../utils/scraps";
 
 const { t } = useGitkutI18n();
@@ -54,7 +58,36 @@ const suggestionsRequest = useAsyncData(
   { server: false, lazy: true },
 );
 
-await Promise.all([friendList.ready, requestsRequest]);
+const invitesRequest = useAsyncData("invites", () =>
+  me.value
+    ? getInvites({ apiUrl: session.apiUrl, headers: requestHeaders }).catch(() => null)
+    : Promise.resolve([]),
+);
+
+await Promise.all([friendList.ready, requestsRequest, invitesRequest]);
+
+async function invite(username: string) {
+  try {
+    const result = await invitePerson(username, session.apiUrl);
+
+    await invitesRequest.refresh();
+
+    return result;
+  } catch (cause) {
+    return { error: t(inviteErrorKey(cause)) };
+  }
+}
+
+async function undoInvite(username: string) {
+  try {
+    await cancelInvite(username, session.apiUrl);
+    await invitesRequest.refresh();
+
+    return {};
+  } catch (cause) {
+    return { error: t(inviteErrorKey(cause)) };
+  }
+}
 
 function answered(friend: GitkutFriend) {
   const waiting = requestsRequest.data.value?.some(
@@ -118,6 +151,9 @@ useHead(() => ({ title: `${t("nav.friends")} | Gitkut` }));
     :accept="accept"
     :ignore="ignore"
     :add="add"
+    :invites="invitesRequest.data.value ?? null"
+    :invite="invite"
+    :cancel-invite="undoInvite"
     :loading="pending || signingOut"
     @logout="signOut"
   />

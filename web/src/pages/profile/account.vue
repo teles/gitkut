@@ -4,7 +4,12 @@ import AccountPage from "../../components/gitkut/AccountPage.vue";
 import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { deleteAccount, getBlocked, setBlocked } from "../../services/gitkutApi";
+import {
+  deleteAccount,
+  getAccountExportUrl,
+  getBlocked,
+  setBlocked,
+} from "../../services/gitkutApi";
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
@@ -74,6 +79,7 @@ useHead(() => ({ title: `${t("account.title")} | Gitkut` }));
   <AccountPage
     v-if="me"
     :me="me"
+    :export-url="getAccountExportUrl(session.apiUrl)"
     :blocked="blocked ?? null"
     :unblocking="unblocking"
     :unblock-failed="unblockFailed"

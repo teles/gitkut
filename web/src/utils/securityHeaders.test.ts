@@ -15,11 +15,7 @@ describe("buildContentSecurityPolicy", () => {
   it("lets the browser call the production API and nothing local", () => {
     const policy = buildContentSecurityPolicy("https://api.gitkut.com");
 
-    expect(connectSources(policy)).toEqual([
-      "'self'",
-      "https://api.gitkut.com",
-      "https://cloudflareinsights.com",
-    ]);
+    expect(connectSources(policy)).toEqual(["'self'", "https://api.gitkut.com"]);
     expect(policy).not.toContain("localhost");
   });
 

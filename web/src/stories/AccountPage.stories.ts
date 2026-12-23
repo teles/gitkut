@@ -12,11 +12,13 @@ export default meta;
 type Story = StoryObj<typeof AccountPage>;
 
 export const Default: Story = {
-  args: { me: gitkutMeFixture, blocked: gitkutBlockedFixture },
+  args: { me: gitkutMeFixture, exportUrl: "#", blocked: gitkutBlockedFixture },
 };
 
-export const NobodyBlocked: Story = { args: { me: gitkutMeFixture, blocked: [] } };
+export const NobodyBlocked: Story = {
+  args: { me: gitkutMeFixture, exportUrl: "#", blocked: [] },
+};
 
 export const Moderator: Story = {
-  args: { me: { ...gitkutMeFixture, moderator: true }, blocked: [] },
+  args: { me: { ...gitkutMeFixture, moderator: true }, exportUrl: "#", blocked: [] },
 };

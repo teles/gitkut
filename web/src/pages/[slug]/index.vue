@@ -5,6 +5,7 @@ import GitkutProfilePageSkeleton from "../../components/gitkut/GitkutProfilePage
 import PublicProfilePage from "../../components/gitkut/PublicProfilePage.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
+import { getReadme } from "../../services/gitkutApi";
 import { profileShareMeta } from "../../utils/share";
 
 // The profile shows the latest few scraps and friends; their own pages have
@@ -27,7 +28,17 @@ const friendList = useFriendList({
   limit: PROFILE_FRIENDS,
 });
 
+// Without it the page is complete all the same.
+const readmeRequest = useAsyncData(
+  `profile-readme-${publicProfile.slug ?? "none"}`,
+  () =>
+    publicProfile.slug
+      ? getReadme(publicProfile.slug, { apiUrl: session.apiUrl }).catch(() => null)
+      : Promise.resolve(null),
+);
+
 await Promise.all([
+  readmeRequest,
   session.ready,
   publicProfile.ready,
   scrapbook.ready,
@@ -122,6 +133,7 @@ useSeoMeta({
     :scraps-failed="scrapsFailed"
     :featured-repos="profile.featuredRepos"
     :repo-stats="profile.repoStats"
+    :readme="readmeRequest.data.value"
     :me="me"
     :scrap-actions="scrapbook.actions"
     :posting="posting"

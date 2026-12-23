@@ -381,7 +381,7 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 
 - `GET /health`: retorna `{ "ok": true }`.
 - `GET /auth/github`: redireciona para o login do GitHub.
-- `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
+- `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, pede ao GitHub que o revogue, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
 - `POST /auth/logout`: apaga a sessao no D1 e remove o cookie. Exige o header `Origin` de uma origem autorizada.
 - `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1, com o `slug` da pagina dele, `newScraps` (recados novos), `friendRequests` (pedidos de amizade esperando resposta) e `whoCanWrite`.
 - `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado, com os repositorios em destaque.
@@ -391,6 +391,10 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `POST /api/scraps/:id/report`: denuncia um recado (`reason`: `spam`, `abuse` ou `other`).
 - `POST` e `DELETE /api/scraps/:id/readme`: poe ou tira um recado do cartao do README (ate 3).
 - `GET /api/profiles/:slug/badge-scraps.svg`: o cartao com esses recados.
+- `GET /api/profiles/:slug/readme`: o README do repositorio publico `.gitkut` da pessoa, ja filtrado.
+- `GET` e `POST /api/invites`, `DELETE /api/invites/:username`: convites para contas do GitHub que
+  ainda nao estao no Gitkut. O link e `/invite/<slug>`; quem entra por ele vira amigo.
+- `GET /api/account/export`: baixa um arquivo com tudo o que o Gitkut guarda sobre quem esta logado.
 - `GET /api/blocks`, `POST` e `DELETE /api/blocks/:username`: pessoas bloqueadas.
 - `DELETE /api/account`: exclui a conta; `confirm` precisa ser o nome de usuario.
 - `GET /api/moderation/reports` e `POST /api/moderation/scraps/:id` (`action`: `remove` ou

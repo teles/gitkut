@@ -4,6 +4,7 @@ import type {
   GitkutFriendRequest,
   GitkutFriendship,
   GitkutFriendSuggestions,
+  GitkutInvite,
 } from "../../types/gitkut";
 
 function friend(username: string, name: string, id: number): GitkutFriend {
@@ -66,3 +67,12 @@ export const gitkutFriendSuggestionsFixture: GitkutFriendSuggestions = {
   followingNotOnGitkut: 94,
   unavailable: false,
 };
+
+export const gitkutInvitesFixture: GitkutInvite[] = [
+  {
+    username: "gaearon",
+    name: "Dan",
+    avatarUrl: "https://avatars.githubusercontent.com/u/810438?v=4",
+    createdAt: "2026-12-20T12:00:00Z",
+  },
+];

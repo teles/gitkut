@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Ban, Flag, Trash2 } from "lucide-vue-next";
+import { Ban, Download, Flag, Trash2 } from "lucide-vue-next";
 import { computed, ref, useId } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutBlockedPerson, GitkutMe } from "../../types/gitkut";
+import { PRIVACY_PATH } from "../../utils/privacy";
 import { EDIT_PROFILE_PATH, REPORTS_PATH } from "../../utils/profileEditor";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
@@ -13,6 +14,8 @@ import GitkutTopbar from "./GitkutTopbar.vue";
 const props = withDefaults(
   defineProps<{
     me: GitkutMe;
+    /** Where the file with their data is downloaded from. */
+    exportUrl: string;
     /** Null when the list could not be loaded. */
     blocked: GitkutBlockedPerson[] | null;
     /** The username being unblocked right now. */
@@ -106,6 +109,23 @@ function submit() {
         >
           {{ t("friendship.error.generic") }}
         </p>
+      </RetroCard>
+
+      <RetroCard :title="t('account.export')">
+        <template #icon><Download class="h-5 w-5 text-gitkut-primary" /></template>
+        <p class="text-sm leading-6">{{ t("account.export.what") }}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-4">
+          <RetroButton variant="secondary" :href="exportUrl">
+            <Download class="h-4 w-4" />
+            {{ t("account.export.yes") }}
+          </RetroButton>
+          <a
+            class="text-sm font-bold text-gitkut-primary hover:underline"
+            :href="PRIVACY_PATH"
+          >
+            {{ t("privacy.hint.link") }}
+          </a>
+        </div>
       </RetroCard>
 
       <RetroCard :title="t('account.delete')">

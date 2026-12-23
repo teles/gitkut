@@ -186,6 +186,20 @@ export type SuggestionReason = "mutual" | "following" | "follower";
 
 export type GitkutFriendSuggestion = GitkutFriend & { reason: SuggestionReason };
 
+/** Someone invited who is not on Gitkut yet. */
+export type GitkutInvite = {
+  username: string;
+  name: string;
+  avatarUrl: string;
+  createdAt: string;
+};
+
+/** A piece of a README: a text, or an allowed element. Never HTML. */
+export type ReadmeNode =
+  string | { tag: string; attrs?: Record<string, string>; children?: ReadmeNode[] };
+
+export type GitkutReadme = { nodes: ReadmeNode[]; truncated: boolean };
+
 export type GitkutFriendSuggestions = {
   suggestions: GitkutFriendSuggestion[];
   total: number;

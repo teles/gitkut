@@ -4,6 +4,7 @@ import {
   gitkutFriendPageFixture,
   gitkutFriendRequestsFixture,
   gitkutFriendSuggestionsFixture,
+  gitkutInvitesFixture,
 } from "../mocks/fixtures/friends";
 import { gitkutMeFixture } from "../mocks/fixtures/user";
 
@@ -24,6 +25,9 @@ export const Default: Story = {
     accept: async () => ({ relation: "friends" }),
     ignore: async () => ({ relation: "none" }),
     add: async () => ({ relation: "sent" }),
+    invites: gitkutInvitesFixture,
+    invite: async (username) => ({ username }),
+    cancelInvite: async () => ({}),
   },
 };
 
@@ -37,6 +41,7 @@ export const NewHere: Story = {
     ...Default.args,
     me: { ...gitkutMeFixture, friendRequests: 0 },
     requests: [],
+    invites: [],
     suggestions: {
       suggestions: [],
       total: 0,

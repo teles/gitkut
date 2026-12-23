@@ -4,7 +4,12 @@ import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import WelcomePage from "../../components/gitkut/WelcomePage.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { getEditableProfile, getRepos, saveProfile } from "../../services/gitkutApi";
+import {
+  getEditableProfile,
+  getFriendship,
+  getRepos,
+  saveProfile,
+} from "../../services/gitkutApi";
 import type { GitkutProfileDraft } from "../../types/gitkut";
 import { profileErrorKey } from "../../utils/profileEditor";
 import { profileCardUrl } from "../../utils/share";
@@ -22,18 +27,28 @@ if (!me.value && !sessionError.value) {
 }
 
 const requestHeaders = useRequestHeaders(["cookie"]);
+const invitedBy = useRoute().query.friend;
 const request = useAsyncData("welcome-profile", async () => {
   if (!me.value) {
     return null;
   }
 
   const options = { apiUrl: session.apiUrl, headers: requestHeaders };
-  const [profile, repos] = await Promise.all([
+  const [profile, repos, friendship] = await Promise.all([
     getEditableProfile(options),
     getRepos(options).catch(() => []),
+    // The address says who invited them; the API says if it is true.
+    typeof invitedBy === "string"
+      ? getFriendship(invitedBy, options).catch(() => null)
+      : null,
   ]);
 
-  return { profile, repos };
+  const newFriend =
+    typeof invitedBy === "string" && friendship?.relation === "friends"
+      ? invitedBy
+      : "";
+
+  return { profile, repos, newFriend };
 });
 
 await request;
@@ -84,6 +99,7 @@ useHead(() => ({
     :repos="data.repos"
     :step="step"
     :card-url="cardUrl"
+    :new-friend="data.newFriend"
     :api-url="session.apiUrl"
     :version="version"
     :saving="saving"

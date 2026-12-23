@@ -4,9 +4,11 @@ import {
   gitkutFriendRequestsFixture,
   gitkutFriendshipFixture,
   gitkutFriendSuggestionsFixture,
+  gitkutInvitesFixture,
 } from "./fixtures/friends";
 import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutBlockedFixture, gitkutReportedScrapsFixture } from "./fixtures/safety";
+import { gitkutReadmeFixture } from "./fixtures/readme";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
 import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
@@ -48,6 +50,20 @@ export const handlers = [
       featuredRepos: gitkutReposFixture.slice(4, 7),
       repoStats: { stars: 850, mainLanguage: "TypeScript" },
     });
+  }),
+  http.get("*/api/profiles/:slug/readme", () => {
+    return HttpResponse.json({ readme: gitkutReadmeFixture });
+  }),
+  http.get("*/api/invites", () => {
+    return HttpResponse.json({ invites: gitkutInvitesFixture });
+  }),
+  http.post("*/api/invites", async ({ request }) => {
+    const { username } = (await request.json()) as { username: string };
+
+    return HttpResponse.json({ status: "invited", username }, { status: 201 });
+  }),
+  http.delete("*/api/invites/:username", () => {
+    return HttpResponse.json({ ok: true });
   }),
   http.get("*/api/profiles/:slug/scraps", () => {
     return HttpResponse.json(gitkutScrapPageFixture);

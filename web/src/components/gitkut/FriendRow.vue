@@ -11,8 +11,10 @@ withDefaults(
     note?: string;
     /** Offer the link to their scrapbook. */
     scrapLink?: boolean;
+    /** They have no page because they are not on Gitkut. */
+    notHere?: boolean;
   }>(),
-  { note: "", scrapLink: false },
+  { note: "", scrapLink: false, notHere: false },
 );
 
 const { t } = useGitkutI18n();
@@ -42,7 +44,9 @@ const { t } = useGitkutI18n();
       </span>
       <span class="block truncate text-xs text-gitkut-muted">
         @{{ friend.username }}
-        <template v-if="!friend.slug"> · {{ t("friends.privateProfile") }}</template>
+        <template v-if="!friend.slug && !notHere">
+          · {{ t("friends.privateProfile") }}</template
+        >
       </span>
       <span v-if="note" class="mt-0.5 block text-xs text-gitkut-muted">{{ note }}</span>
       <a

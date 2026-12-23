@@ -8,16 +8,19 @@ import type {
   GitkutFriendship,
   GitkutFriendSuggestion,
   GitkutFriendSuggestions,
+  GitkutInvite,
   GitkutMe,
   GitkutProfile,
   GitkutProfileDraft,
   GitkutPublicProfile,
+  GitkutReadme,
   GitkutRepo,
-  GitkutRepoStats,
   GitkutReportedScrap,
+  GitkutRepoStats,
   GitkutScrap,
   GitkutScrapPage,
   GitkutUser,
+  ReadmeNode,
   ReportReason,
   WhoCanWrite,
 } from "../types/gitkut";
@@ -53,8 +56,11 @@ type SessionRequest = {
   refresh?: boolean;
 };
 
-export function getGitHubLoginUrl(apiUrl?: string) {
-  return `${resolveApiUrl(apiUrl)}/auth/github`;
+/** Where signing in starts. `invitedBy` is the address of whoever invited. */
+export function getGitHubLoginUrl(apiUrl?: string, invitedBy?: string) {
+  const url = `${resolveApiUrl(apiUrl)}/auth/github`;
+
+  return invitedBy ? `${url}?invite=${encodeURIComponent(invitedBy)}` : url;
 }
 
 /** The signed-in user, or null when nobody is signed in. */
@@ -303,6 +309,11 @@ export async function deleteAccount(username: string, apiUrl?: string): Promise<
   });
 }
 
+/** Opens as a download of everything Gitkut keeps about whoever is signed in. */
+export function getAccountExportUrl(apiUrl?: string): string {
+  return `${resolveApiUrl(apiUrl)}/api/account/export`;
+}
+
 /** The reported scraps, for moderators. */
 export async function getReportedScraps(
   options: SessionRequest = {},
@@ -508,6 +519,105 @@ export async function getFriendSuggestions(
   }
 
   return data as GitkutFriendSuggestions;
+}
+
+/** The people someone invited who have not arrived yet. */
+export async function getInvites(
+  options: SessionRequest = {},
+): Promise<GitkutInvite[]> {
+  const data = await requestJson<unknown>("/api/invites", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.invites) ||
+    !data.invites.every(
+      (invite) =>
+        isRecord(invite) &&
+        typeof invite.username === "string" &&
+        typeof invite.name === "string" &&
+        typeof invite.avatarUrl === "string" &&
+        typeof invite.createdAt === "string",
+    )
+  ) {
+    throw new GitkutApiError("Invalid response while loading the invites.");
+  }
+
+  return data.invites as GitkutInvite[];
+}
+
+/** Invites a GitHub account, or tells where to find it when it is here already. */
+export async function invitePerson(
+  username: string,
+  apiUrl?: string,
+): Promise<{ username: string } | { alreadyHere: string }> {
+  const data = await requestJson<unknown>("/api/invites", {
+    apiUrl,
+    method: "POST",
+    body: { username },
+  });
+
+  if (isRecord(data) && typeof data.slug === "string") {
+    return { alreadyHere: data.slug };
+  }
+
+  if (isRecord(data) && typeof data.username === "string") {
+    return { username: data.username };
+  }
+
+  throw new GitkutApiError("Invalid response while inviting.");
+}
+
+export async function cancelInvite(username: string, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>(`/api/invites/${encodeURIComponent(username)}`, {
+    apiUrl,
+    method: "DELETE",
+  });
+}
+
+/** The README someone keeps for their Gitkut page, or null when there is none. */
+export async function getReadme(
+  slug: string,
+  options: SessionRequest = {},
+): Promise<GitkutReadme | null> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/readme`,
+    {
+      apiUrl: options.apiUrl,
+      headers: options.headers,
+      query: options.refresh ? { refresh: "1" } : undefined,
+    },
+  );
+
+  if (isRecord(data) && data.readme === null) {
+    return null;
+  }
+
+  if (
+    !isRecord(data) ||
+    !isRecord(data.readme) ||
+    !Array.isArray(data.readme.nodes) ||
+    !data.readme.nodes.every(isReadmeNode)
+  ) {
+    throw new GitkutApiError("Invalid response while loading the README.");
+  }
+
+  return { nodes: data.readme.nodes, truncated: data.readme.truncated === true };
+}
+
+function isReadmeNode(value: unknown): value is ReadmeNode {
+  return (
+    typeof value === "string" ||
+    (isRecord(value) &&
+      typeof value.tag === "string" &&
+      (value.attrs === undefined ||
+        (isRecord(value.attrs) &&
+          Object.values(value.attrs).every((attr) => typeof attr === "string"))) &&
+      (value.children === undefined ||
+        (Array.isArray(value.children) && value.children.every(isReadmeNode))))
+  );
 }
 
 export async function logout(apiUrl?: string): Promise<void> {

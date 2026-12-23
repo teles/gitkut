@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useGitkutI18n } from "../../i18n";
+import { PRIVACY_PATH } from "../../utils/privacy";
 
 const { t } = useGitkutI18n();
 </script>
@@ -10,6 +11,12 @@ const { t } = useGitkutI18n();
       class="mx-auto flex max-w-gitkut flex-col items-center justify-between gap-2 px-6 py-6 text-center text-sm text-gitkut-muted md:flex-row"
     >
       <span>&copy; 2026 Gitkut &mdash; {{ t("slogan") }}</span>
+      <a
+        class="font-bold hover:text-gitkut-primary hover:underline"
+        :href="PRIVACY_PATH"
+      >
+        {{ t("privacy.title") }}
+      </a>
       <!-- The license of the icons asks for this credit. -->
       <span class="text-xs">
         {{ t("footer.icons") }}

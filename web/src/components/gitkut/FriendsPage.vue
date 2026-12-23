@@ -8,6 +8,7 @@ import type {
   GitkutFriendPage,
   GitkutFriendRequest,
   GitkutFriendSuggestions,
+  GitkutInvite,
   GitkutMe,
   SuggestionReason,
 } from "../../types/gitkut";
@@ -15,9 +16,12 @@ import { myFriendsPath } from "../../utils/friends";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
-import ShareLink from "./ShareLink.vue";
 import FriendRow from "./FriendRow.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
+import InviteCard, {
+  type CancelInviteAction,
+  type InviteAction,
+} from "./InviteCard.vue";
 import ScrapPagination from "./ScrapPagination.vue";
 import SilkIcon from "./SilkIcon.vue";
 import EmptyNote from "./EmptyNote.vue";
@@ -41,6 +45,10 @@ const props = withDefaults(
     accept: PersonAction;
     ignore: PersonAction;
     add: PersonAction;
+    /** People invited who are not here yet. */
+    invites: GitkutInvite[] | null;
+    invite: InviteAction;
+    cancelInvite: CancelInviteAction;
     loading?: boolean;
   }>(),
   {
@@ -187,6 +195,16 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
           </p>
         </RetroCard>
 
+        <div id="invite" class="scroll-mt-24">
+          <InviteCard
+            :slug="me.slug"
+            :invites="invites"
+            :invite="invite"
+            :cancel="cancelInvite"
+            :following-not-here="suggestions?.followingNotOnGitkut"
+          />
+        </div>
+
         <RetroCard :title="t('friendsPage.suggestions')">
           <template #icon>
             <Github class="h-5 w-5 text-gitkut-primary" />
@@ -310,23 +328,6 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
             <li>{{ t("friendsPage.how.silent") }}</li>
             <li>{{ t("friendsPage.how.public") }}</li>
           </ul>
-        </RetroCard>
-
-        <RetroCard
-          v-if="suggestions && suggestions.followingNotOnGitkut > 0"
-          :title="t('friendsPage.invite.title')"
-        >
-          <template #icon>
-            <Github class="h-5 w-5 text-gitkut-primary" />
-          </template>
-          <p class="text-sm leading-5 text-gitkut-muted">
-            {{
-              t("friendsPage.invite.body", { count: suggestions.followingNotOnGitkut })
-            }}
-          </p>
-          <div class="mt-3">
-            <ShareLink :path="`/${me.slug}`" mine />
-          </div>
         </RetroCard>
       </aside>
     </main>
