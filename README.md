@@ -319,6 +319,19 @@ Em `/profile/edit` a pessoa escolhe o que a pagina dela diz:
 O perfil so mostra dados reais. Estrelas e linguagem principal somam todos os
 repositorios publicos (ate 300) e somem quando o GitHub nao responde.
 
+## Primeiros passos
+
+No primeiro login, a API manda a pessoa para `/profile/welcome` em vez de
+`/dashboard`: ela escolhe humor e repositorios (ou pula) e termina vendo o cartao
+do proprio link, com os botoes de compartilhar e copiar. "Compartilhar" abre o
+menu do aparelho e so aparece nos navegadores que tem um.
+
+## Icones
+
+Os momentos sociais (recados, amigos, humor, sorte) usam os icones Silk, em
+`web/public/icons/silk`, com a licenca ao lado e o credito no rodape. Botoes e
+controles usam Lucide.
+
 ## Link compartilhado
 
 Quem cola `gitkut.com/teles` num aplicativo de conversa ve um cartao com foto,
