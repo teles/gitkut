@@ -59,7 +59,7 @@ const SCRAP_JOINS = `
 // Control characters other than the line break, plus the invisible characters
 // that reorder or hide text and are used to disguise what a message says. The
 // joiners that emoji and some scripts need (U+200C, U+200D) are left alone.
-const UNSAFE_CHARACTERS =
+export const UNSAFE_CHARACTERS =
   /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 
 /**

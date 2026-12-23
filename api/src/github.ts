@@ -135,28 +135,49 @@ export async function fetchGitHubUserById(
   return response.json() as Promise<GitHubUser>;
 }
 
+// Three pages cover 300 repositories. The few accounts with more are read up to
+// there, most recently updated first.
+const REPO_PAGE_SIZE = 100;
+const REPO_MAX_PAGES = 3;
+
+/** The public repositories of an account, most recently updated first. */
 export async function fetchPublicReposByUsername(
   username: string,
   credentials?: GitHubAppCredentials,
 ): Promise<GitHubRepo[]> {
-  const params = new URLSearchParams({
-    sort: "updated",
-    direction: "desc",
-    per_page: "12",
-  });
+  const repos = new Map<number, GitHubRepo>();
 
-  const response = await fetch(
-    `https://api.github.com/users/${encodeURIComponent(username)}/repos?${params}`,
-    {
-      headers: publicApiHeaders(credentials),
-    },
-  );
+  for (let page = 1; page <= REPO_MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      sort: "updated",
+      direction: "desc",
+      per_page: String(REPO_PAGE_SIZE),
+      page: String(page),
+    });
+    const response = await fetch(
+      `https://api.github.com/users/${encodeURIComponent(username)}/repos?${params}`,
+      { headers: publicApiHeaders(credentials) },
+    );
 
-  if (!response.ok) {
-    throw new GitHubRequestError("GitHub public repos request", response);
+    if (!response.ok) {
+      throw new GitHubRequestError("GitHub public repos request", response);
+    }
+
+    const batch = (await response.json()) as GitHubRepo[];
+
+    // A repository updated between two requests can show up on both pages.
+    for (const repo of batch) {
+      if (!repos.has(repo.id)) {
+        repos.set(repo.id, repo);
+      }
+    }
+
+    if (batch.length < REPO_PAGE_SIZE) {
+      break;
+    }
   }
 
-  return response.json() as Promise<GitHubRepo[]>;
+  return [...repos.values()];
 }
 
 export type GitHubFollowKind = "following" | "followers";

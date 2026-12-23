@@ -45,7 +45,7 @@ export async function loadPublicRepos(options: {
   const now = options.now ?? Date.now();
   const freshForMs = options.freshForMs ?? GITHUB_DATA_FRESH_FOR_MS;
   const cache = options.cache ?? null;
-  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v1/${encodeURIComponent(
+  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v2/${encodeURIComponent(
     options.username.toLowerCase(),
   )}`;
   const cached = cache ? await readCachedRepos(cache, cacheKey) : null;

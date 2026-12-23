@@ -11,6 +11,7 @@ import {
 import { createApp } from "./app";
 import { configFromRecord, type WorkerBindings } from "./config";
 import { getGitkutUserId, syncGitHubUserWithD1 } from "./database";
+import type { ProfileCard } from "./cardLayout";
 import type { GitHubUser } from "./github";
 import type { RepoCacheStore } from "./publicRepos";
 import { createSession, hashSessionId } from "./sessions";
@@ -85,6 +86,7 @@ const serializedMe = {
   scrapsSeenAt: null,
   friendRequests: 0,
   whoCanWrite: "anyone",
+  locale: null,
 };
 
 const octocat: GitHubUser = {
@@ -282,7 +284,7 @@ describe("GET /api/profiles/:slug", () => {
 
     expect(response.status).toBe(200);
     expect(body.profile.slug).toBe("teles");
-    expect(body.user).toEqual(serializedUser);
+    expect(body.user).toEqual({ ...serializedUser, location: null });
     expect(body.repos).toEqual([serializedRepo]);
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
@@ -539,7 +541,8 @@ describe("signed-in requests", () => {
     vi.setSystemTime(NOW + 11 * MINUTE);
     const renewed = await (await request()).json();
 
-    expect(renewed).toEqual({ ...serializedMe, followers: 300, name: "Teles M." });
+    // The name is the one on their Gitkut page, which GitHub does not change.
+    expect(renewed).toEqual({ ...serializedMe, followers: 300 });
     expect(requestedUrls(fetchMock)).toEqual(["https://api.github.com/user/762639"]);
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
@@ -632,7 +635,7 @@ describe("signed-in requests", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual([serializedRepo]);
     expect(requestedUrls(fetchMock)).toEqual([
-      "https://api.github.com/users/teles/repos?sort=updated&direction=desc&per_page=12",
+      "https://api.github.com/users/teles/repos?sort=updated&direction=desc&per_page=100&page=1",
     ]);
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
@@ -2439,6 +2442,341 @@ describe("friendships", () => {
         403,
       );
       expect((await me(teles)).whoCanWrite).toBe("anyone");
+    });
+  });
+});
+
+describe("editing a profile", () => {
+  const draft = {
+    displayName: "José Teles",
+    bio: "Faço coisas para a web.",
+    mood: "Debugando com café",
+    currentlyHackingOn: "gitkut",
+    featuredRepoIds: [] as number[],
+  };
+  const repo = (id: number, extra = {}) => ({
+    ...githubRepo,
+    id,
+    name: `repo-${id}`,
+    full_name: `teles/repo-${id}`,
+    html_url: `https://github.com/teles/repo-${id}`,
+    ...extra,
+  });
+  const manyRepos = Array.from({ length: 20 }, (_, index) =>
+    repo(index + 1, { stargazers_count: 10 }),
+  );
+
+  type PublicProfile = {
+    profile: Record<string, unknown>;
+    user: Record<string, unknown>;
+    repos: { id: number }[];
+    featuredRepos: { id: number; name: string }[];
+    repoStats: { stars: number; mainLanguage: string | null } | null;
+  };
+
+  let teles: string;
+  let octo: string;
+
+  beforeEach(async () => {
+    teles = await signIn();
+    octo = await signIn(octocat);
+    stubGitHub({ repos: () => Response.json(manyRepos) });
+  });
+
+  function call(
+    method: string,
+    path: string,
+    options: { session?: string | null; body?: unknown; origin?: string } = {},
+  ) {
+    const { app, env } = createProductionApp();
+
+    return app.request(
+      `https://api.gitkut.com${path}`,
+      {
+        method,
+        headers: {
+          Origin: options.origin ?? "https://gitkut.com",
+          ...(options.session ? { Cookie: `gitkut_session=${options.session}` } : {}),
+        },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      },
+      env,
+    );
+  }
+
+  const save = (
+    changes: object = {},
+    session: string | null = teles,
+    origin?: string,
+  ) =>
+    call("POST", "/api/profile", { session, origin, body: { ...draft, ...changes } });
+  const publicProfile = async (slug = "teles") =>
+    (await (await call("GET", `/api/profiles/${slug}`)).json()) as PublicProfile;
+  const ownProfile = async (session = teles) =>
+    (await (await call("GET", "/api/profile", { session })).json()) as {
+      displayName: string | null;
+      gitkutBio: string | null;
+      featuredRepos: { id: number; name: string; url: string }[];
+    };
+
+  it("shows everyone what the owner wrote", async () => {
+    const response = await save({ bio: "  Linha 1\r\n\r\n\r\n\r\nLinha 2 " });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+
+    const { profile, user } = await publicProfile();
+
+    expect(profile).toMatchObject({
+      displayName: "José Teles",
+      gitkutBio: "Linha 1\n\nLinha 2",
+      mood: "Debugando com café",
+      currentlyHackingOn: "gitkut",
+    });
+    expect(user).toMatchObject({ name: "José Teles", bio: "Linha 1\n\nLinha 2" });
+  });
+
+  it("goes back to the GitHub name and bio when those are left empty", async () => {
+    await save();
+    await save({ displayName: " ", bio: "", mood: "", currentlyHackingOn: "" });
+
+    const { profile, user } = await publicProfile();
+
+    expect(profile).toMatchObject({
+      displayName: null,
+      gitkutBio: null,
+      mood: "",
+      currentlyHackingOn: null,
+    });
+    expect(user).toMatchObject({ name: "Teles", bio: "Software Engineer" });
+  });
+
+  it("keeps the edit when GitHub data is synced again", async () => {
+    await save();
+    await syncGitHubUserWithD1(database.db, githubUser, { login: true });
+
+    expect((await publicProfile()).profile.displayName).toBe("José Teles");
+  });
+
+  it("accepts texts at the limit, counting an emoji as one", async () => {
+    expect((await save({ mood: "🎉".repeat(40), bio: "a".repeat(500) })).status).toBe(
+      200,
+    );
+  });
+
+  it.each([
+    ["displayName", "a".repeat(61)],
+    ["bio", "a".repeat(501)],
+    ["mood", "a".repeat(41)],
+    ["currentlyHackingOn", "a".repeat(61)],
+    ["mood", undefined],
+    ["bio", null],
+  ])("refuses an invalid %s and changes nothing", async (field, value) => {
+    const response = await save({ [field]: value });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "invalid_profile", field });
+    expect((await ownProfile()).displayName).toBe("Teles");
+  });
+
+  it("shows the chosen repositories in order, wherever they are in the list", async () => {
+    expect((await save({ featuredRepoIds: [18, 3] })).status).toBe(200);
+
+    const profile = await publicProfile();
+
+    expect(profile.featuredRepos.map(({ id }) => id)).toEqual([18, 3]);
+    expect(profile.repos).toHaveLength(12);
+    expect((await ownProfile()).featuredRepos).toEqual([
+      { id: 18, name: "repo-18", url: "https://github.com/teles/repo-18" },
+      { id: 3, name: "repo-3", url: "https://github.com/teles/repo-3" },
+    ]);
+
+    await save({ featuredRepoIds: [3] });
+    expect((await publicProfile()).featuredRepos.map(({ id }) => id)).toEqual([3]);
+  });
+
+  it.each([[[999]], [[1, 1]], [[1, 2, 3, 4, 5, 6, 7]], [["1"]], [[-1]], [null]])(
+    "refuses the repositories %j",
+    async (featuredRepoIds) => {
+      const response = await save({ featuredRepoIds });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "invalid_repos" });
+      expect((await ownProfile()).displayName).toBe("Teles");
+    },
+  );
+
+  it("keeps earlier choices when GitHub is down, but cannot check new ones", async () => {
+    await save({ featuredRepoIds: [1, 2] });
+    stubGitHub({ repos: () => new Response(null, { status: 503 }) });
+
+    expect((await save({ featuredRepoIds: [2, 1] })).status).toBe(200);
+
+    const response = await save({ featuredRepoIds: [1, 5] });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "github_unavailable" });
+    expect((await ownProfile()).featuredRepos.map(({ id }) => id)).toEqual([2, 1]);
+    expect((await publicProfile()).repoStats).toBeNull();
+  });
+
+  it("leaves out a chosen repository that is no longer public", async () => {
+    await save({ featuredRepoIds: [1, 2] });
+    stubGitHub({ repos: () => Response.json([repo(2)]) });
+
+    expect((await publicProfile()).featuredRepos.map(({ id }) => id)).toEqual([2]);
+  });
+
+  it("counts the stars of every public repository, across pages", async () => {
+    const all = Array.from({ length: 130 }, (_, index) =>
+      repo(index + 1, { stargazers_count: 1 }),
+    );
+    let page = 0;
+
+    stubGitHub({
+      repos: () => {
+        page += 1;
+
+        return Response.json(all.slice((page - 1) * 100, page * 100));
+      },
+    });
+
+    expect((await publicProfile()).repoStats).toEqual({
+      stars: 130,
+      mainLanguage: "TypeScript",
+    });
+    expect(page).toBe(2);
+  });
+
+  it("only changes the profile of the person who asked", async () => {
+    await save({}, octo);
+
+    expect((await ownProfile()).displayName).toBe("Teles");
+    expect((await ownProfile(octo)).displayName).toBe("José Teles");
+  });
+
+  it("requires a session and a request from the web app", async () => {
+    expect((await save({}, null)).status).toBe(401);
+    expect((await save({}, teles, "https://evil.example")).status).toBe(403);
+    expect((await ownProfile()).displayName).toBe("Teles");
+  });
+});
+
+describe("the image of a shared profile", () => {
+  const cards: ProfileCard[] = [];
+  let teles: string;
+
+  beforeEach(async () => {
+    cards.length = 0;
+    teles = await signIn();
+    stubGitHub();
+  });
+
+  function call(
+    path: string,
+    options: {
+      cache?: RepoCacheStore;
+      session?: string;
+      body?: unknown;
+      origin?: string;
+    } = {},
+  ) {
+    const env = createEnv();
+    const app = createApp(configFromRecord(env), {
+      repoCache: options.cache ?? null,
+      renderCard: async (card) => {
+        cards.push(card);
+
+        return new TextEncoder().encode(`image ${cards.length}`);
+      },
+    });
+
+    return app.request(
+      `https://api.gitkut.com${path}`,
+      {
+        method: options.body === undefined ? "GET" : "POST",
+        headers: {
+          Origin: options.origin ?? "https://gitkut.com",
+          ...(options.session ? { Cookie: `gitkut_session=${options.session}` } : {}),
+        },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      },
+      env,
+    );
+  }
+
+  const setLanguage = (locale: unknown, session?: string, origin?: string) =>
+    call("/api/profile/language", { session, origin, body: { locale } });
+
+  it("says what the profile says, in the owner's language", async () => {
+    await setLanguage("pt-BR", teles);
+    await call("/api/profile", {
+      session: teles,
+      body: {
+        displayName: "José",
+        bio: "",
+        mood: "No embalo",
+        currentlyHackingOn: "",
+        featuredRepoIds: [1],
+      },
+    });
+
+    const response = await call("/api/profiles/teles/card.png?v=1");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(cards).toEqual([
+      {
+        slug: "teles",
+        username: "teles",
+        name: "José",
+        mood: "No embalo",
+        repos: ["awesome-seo"],
+        since: "2011",
+        locale: "pt-BR",
+        avatarUrl: githubUser.avatar_url,
+      },
+    ]);
+  });
+
+  it("is drawn once, whatever the address says, until the profile changes", async () => {
+    const cache = createMemoryCache();
+    const image = async (query: string) =>
+      (await call(`/api/profiles/teles/card.png${query}`, { cache })).text();
+
+    expect(await image("")).toBe("image 1");
+    expect(await image("?v=2")).toBe("image 1");
+
+    await setLanguage("pt-BR", teles);
+
+    expect(await image("?v=2")).toBe("image 2");
+  });
+
+  it("does not exist for a private or unknown profile", async () => {
+    await database.db.prepare("UPDATE profiles SET is_public = 0").run();
+
+    expect((await call("/api/profiles/teles/card.png")).status).toBe(404);
+    expect((await call("/api/profiles/nobody/card.png")).status).toBe(404);
+    expect(cards).toEqual([]);
+  });
+
+  it("remembers the language of the person who asked", async () => {
+    const response = await setLanguage("pt-BR", teles);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await (await call("/api/me", { session: teles })).json()).toMatchObject({
+      locale: "pt-BR",
+    });
+  });
+
+  it("refuses other languages, other sites and signed-out visitors", async () => {
+    expect((await setLanguage("fr", teles)).status).toBe(400);
+    expect((await setLanguage("en")).status).toBe(401);
+    expect((await setLanguage("en", teles, "https://evil.example")).status).toBe(403);
+    expect(await (await call("/api/me", { session: teles })).json()).toMatchObject({
+      locale: null,
     });
   });
 });

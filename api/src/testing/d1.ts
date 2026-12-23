@@ -3,6 +3,7 @@ import initialMigration from "../../migrations/0001_initial_gitkut_social_graph.
 import sessionsMigration from "../../migrations/0002_sessions.sql?raw";
 import scrapbookMigration from "../../migrations/0003_scrapbook.sql?raw";
 import friendshipsMigration from "../../migrations/0004_friendships.sql?raw";
+import profileLocaleMigration from "../../migrations/0005_profile_locale.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -11,6 +12,7 @@ const MIGRATIONS = [
   sessionsMigration,
   scrapbookMigration,
   friendshipsMigration,
+  profileLocaleMigration,
 ];
 
 export type TestDatabase = {

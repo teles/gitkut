@@ -220,6 +220,7 @@ Authenticated D1 profile endpoint:
 
 ```text
 GET /api/profile
+POST /api/profile
 ```
 
 Public profile endpoint:

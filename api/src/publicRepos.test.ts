@@ -238,7 +238,7 @@ describe("loadPublicRepos", () => {
     const [key] = [...entries.keys()];
     const cached = JSON.parse(entries.get(key ?? "") ?? "{}");
 
-    expect(key).toBe("https://api.gitkut.com/__cache/github/public-repos/v1/teles");
+    expect(key).toBe("https://api.gitkut.com/__cache/github/public-repos/v2/teles");
     expect(cached.fetchedAt).toBe(NOW);
     expect(cached.repos).toEqual(result.repos);
     expect(result.repos[0]).not.toHaveProperty("owner");

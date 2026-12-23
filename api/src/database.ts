@@ -33,9 +33,17 @@ export type GitkutProfileRecord = {
   scrapsSeenAt: string | null;
   /** Who may write on their scrapbook. */
   scrapsPolicy: ScrapsPolicy;
+  /** The language they use Gitkut in; null until it is known. */
+  locale: ProfileLocale | null;
 };
 
 export type ScrapsPolicy = "anyone" | "friends";
+
+export type ProfileLocale = "en" | "pt-BR";
+
+export function isProfileLocale(value: unknown): value is ProfileLocale {
+  return value === "en" || value === "pt-BR";
+}
 
 type GitkutProfileRow = {
   user_id: string;
@@ -65,6 +73,7 @@ type GitkutProfileRow = {
   github_synced_at: string;
   scraps_seen_at: string | null;
   scraps_policy: string;
+  locale: string | null;
 };
 
 const PROFILE_COLUMNS = `
@@ -93,6 +102,7 @@ const PROFILE_COLUMNS = `
   profiles.is_public,
   profiles.scraps_seen_at,
   profiles.scraps_policy,
+  profiles.locale,
   profiles.created_at AS profile_created_at,
   profiles.updated_at AS profile_updated_at
 `;
@@ -307,6 +317,7 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     githubSyncedAt: row.github_synced_at,
     scrapsSeenAt: row.scraps_seen_at,
     scrapsPolicy: row.scraps_policy === "friends" ? "friends" : "anyone",
+    locale: isProfileLocale(row.locale) ? row.locale : null,
   };
 }
 
@@ -318,5 +329,17 @@ export async function setScrapsPolicy(
   await db
     .prepare("UPDATE profiles SET scraps_policy = ?2 WHERE user_id = ?1")
     .bind(userId, policy)
+    .run();
+}
+
+/** Also touches the profile, so a shared link asks for a new image. */
+export async function setProfileLocale(
+  db: D1Database,
+  userId: string,
+  locale: ProfileLocale,
+): Promise<void> {
+  await db
+    .prepare("UPDATE profiles SET locale = ?2, updated_at = ?3 WHERE user_id = ?1")
+    .bind(userId, locale, new Date().toISOString())
     .run();
 }

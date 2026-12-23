@@ -2,12 +2,15 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { CARD_REPOS, type ProfileCard } from "./cardLayout.js";
 import { isLocalHostname, type GitkutConfig, type WorkerBindings } from "./config.js";
 import {
   findGitkutProfileByGitHubId,
   findGitkutProfileBySessionId,
   findPublicGitkutProfileBySlug,
   getGitkutUserId,
+  isProfileLocale,
+  setProfileLocale,
   setScrapsPolicy,
   syncGitHubUserWithD1,
   type GitkutProfileRecord,
@@ -34,13 +37,23 @@ import {
   fetchGitHubUserById,
   type GitHubRepo,
 } from "./github.js";
+import { loadCardImage } from "./cardCache.js";
 import { loadGitHubFollows } from "./githubFollows.js";
 import {
   getDefaultRepoCache,
   GITHUB_DATA_FRESH_FOR_MS,
   loadPublicRepos,
+  type PublicReposResult,
   type RepoCacheStore,
 } from "./publicRepos.js";
+import {
+  listFeaturedRepos,
+  normalizeProfileTexts,
+  readFeaturedRepoIds,
+  resolveFeaturedRepos,
+  saveProfile,
+  summarizeRepos,
+} from "./profileEditing.js";
 import {
   countNewScraps,
   createScrap,
@@ -67,6 +80,8 @@ type AppEnv = {
 
 type AppDependencies = {
   repoCache?: RepoCacheStore | null;
+  /** Draws the image shown when a profile is shared, as PNG. */
+  renderCard?: (card: ProfileCard) => Promise<Uint8Array>;
 };
 
 const SESSION_COOKIE = "gitkut_session";
@@ -90,6 +105,7 @@ const PRIVATE_ROUTES = [
   "/auth/*",
   "/api/me",
   "/api/profile",
+  "/api/profile/language",
   "/api/repos",
   "/api/scraps/*",
   "/api/scrapbook/*",
@@ -100,7 +116,9 @@ const PRIVATE_ROUTES = [
 // How many suggestions and friends-in-common one answer carries.
 const SUGGESTIONS_LIMIT = 24;
 const IN_COMMON_LIMIT = 9;
-// A scrap is at most 500 characters; nothing the API accepts needs more.
+// How many recent repositories a public profile carries.
+const RECENT_REPOS_LIMIT = 12;
+// Scraps and bios are at most 500 characters; nothing the API accepts needs more.
 const MAX_JSON_BODY_LENGTH = 8000;
 
 export function createApp(config: GitkutConfig, dependencies: AppDependencies = {}) {
@@ -201,7 +219,9 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/auth/logout",
         "/api/me",
         "/api/profile",
+        "/api/profile/language",
         "/api/profiles/:slug",
+        "/api/profiles/:slug/card.png",
         "/api/profiles/:slug/scraps",
         "/api/profiles/:slug/friends",
         "/api/profiles/:slug/friendship",
@@ -354,7 +374,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return c.json({
       id: profile.githubId,
       username: profile.username,
-      name: profile.name,
+      name: profile.displayName ?? profile.name,
       avatarUrl: profile.avatarUrl,
       url: profile.githubUrl,
       bio: profile.githubBio,
@@ -367,6 +387,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       scrapsSeenAt: profile.scrapsSeenAt,
       friendRequests,
       whoCanWrite: profile.scrapsPolicy,
+      locale: profile.locale,
     });
   });
 
@@ -377,7 +398,81 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return session;
     }
 
-    return c.json(await withFreshGitHubData(c, session));
+    const profile = await withFreshGitHubData(c, session);
+
+    return c.json({
+      ...profile,
+      featuredRepos: await listFeaturedRepos(database(c), profile.userId),
+    });
+  });
+
+  // Saves the whole edit form: the owner's texts and their chosen repositories.
+  app.post("/api/profile", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const body = await readJsonBody(c);
+    const result = normalizeProfileTexts(body);
+
+    if ("invalid" in result) {
+      return c.json(
+        {
+          error: `${result.invalid} is missing or too long.`,
+          code: "invalid_profile",
+          field: result.invalid,
+        },
+        400,
+      );
+    }
+
+    const ids = readFeaturedRepoIds(body.featuredRepoIds);
+
+    if (!ids) {
+      return c.json(
+        {
+          error: "featuredRepoIds must list up to 6 different repositories.",
+          code: "invalid_repos",
+        },
+        400,
+      );
+    }
+
+    const alreadyChosen = await listFeaturedRepos(database(c), user.userId);
+    // GitHub is only needed to check repositories that were not chosen before.
+    const needsGitHub = ids.some((id) => !alreadyChosen.some((repo) => repo.id === id));
+    const available = needsGitHub
+      ? await loadRepos(c, user.username, GITHUB_DATA_FRESH_FOR_MS)
+      : null;
+    const featuredRepos = resolveFeaturedRepos(
+      ids,
+      available?.repos ?? [],
+      alreadyChosen,
+    );
+
+    if (!featuredRepos) {
+      return available?.source === "unavailable"
+        ? c.json(
+            {
+              error: "GitHub could not be reached to check the repositories.",
+              code: "github_unavailable",
+            },
+            503,
+          )
+        : c.json(
+            {
+              error: "Only your own public repositories can be featured.",
+              code: "invalid_repos",
+            },
+            400,
+          );
+    }
+
+    await saveProfile(database(c), user.userId, result.texts, featuredRepos);
+
+    return c.json({ ok: true });
   });
 
   app.get("/api/profiles/:slug", async (c) => {
@@ -387,7 +482,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return profile;
     }
 
-    const repos = await loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS);
+    const { repos, source, featuredRepos } = await loadProfileRepos(c, profile);
 
     return c.json({
       profile: {
@@ -399,6 +494,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         theme: profile.theme,
         isPublic: profile.isPublic,
         whoCanWrite: profile.scrapsPolicy,
+        locale: profile.locale,
         createdAt: profile.createdAt,
         updatedAt: profile.updatedAt,
       },
@@ -413,8 +509,48 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         following: profile.following,
         publicRepos: profile.publicRepos,
         githubCreatedAt: profile.githubCreatedAt,
+        location: profile.location,
       },
-      repos: repos.map(serializeRepo),
+      repos: repos.slice(0, RECENT_REPOS_LIMIT).map(serializeRepo),
+      featuredRepos: featuredRepos.map(serializeRepo),
+      // Null says the numbers are unknown, which is not the same as zero.
+      repoStats: source === "unavailable" ? null : summarizeRepos(repos),
+    });
+  });
+
+  // The image apps show for a shared link. The address carries ?v= so an edited
+  // profile gets a new one; the version is not part of what is cached here.
+  app.get("/api/profiles/:slug/card.png", async (c) => {
+    const profile = await findPublicProfile(c);
+
+    if (profile instanceof Response) {
+      return profile;
+    }
+
+    if (!dependencies.renderCard) {
+      return c.json({ error: "Images are not available." }, 501);
+    }
+
+    const { featuredRepos } = await loadProfileRepos(c, profile);
+    const card: ProfileCard = {
+      slug: profile.slug,
+      username: profile.username,
+      name: profile.displayName ?? profile.name ?? profile.username,
+      mood: profile.mood,
+      repos: featuredRepos.slice(0, CARD_REPOS).map((repo) => repo.name),
+      since: /^\d{4}/.exec(profile.githubCreatedAt ?? "")?.[0] ?? null,
+      locale: profile.locale ?? "en",
+      avatarUrl: profile.avatarUrl,
+    };
+    const image = await loadCardImage(card, {
+      render: dependencies.renderCard,
+      cache: cacheStore(),
+      cacheOrigin: new URL(c.req.url).origin,
+    });
+
+    return c.body(image, 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=3600",
     });
   });
 
@@ -425,7 +561,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return session;
     }
 
-    const repos = await loadRepos(c, session.username, freshnessWindow(c));
+    const { repos } = await loadRepos(c, session.username, freshnessWindow(c));
 
     return c.json(repos.map(serializeRepo));
   });
@@ -576,6 +712,30 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     await setScrapsPolicy(database(c), user.userId, whoCanWrite);
 
     return c.json({ whoCanWrite });
+  });
+
+  // Remembers the language of the signed-in person, for the image of their page.
+  app.post("/api/profile/language", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const { locale } = await readJsonBody(c);
+
+    if (!isProfileLocale(locale)) {
+      return c.json(
+        { error: 'locale must be "en" or "pt-BR".', code: "invalid_setting" },
+        400,
+      );
+    }
+
+    if (locale !== user.locale) {
+      await setProfileLocale(database(c), user.userId, locale);
+    }
+
+    return c.json({ locale });
   });
 
   // Anyone can see who someone's friends are, as on the profile itself.
@@ -755,10 +915,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         clientId: config.githubClientId,
         clientSecret: config.githubClientSecret,
       },
-      cache:
-        dependencies.repoCache === undefined
-          ? getDefaultRepoCache()
-          : dependencies.repoCache,
+      cache: cacheStore(),
     });
     const [suggestions, followingOnGitkut] = await Promise.all([
       findSuggestions(database(c), user.userId, follows),
@@ -854,26 +1011,40 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
   }
 
+  async function loadProfileRepos(c: Context<AppEnv>, profile: GitkutProfileRecord) {
+    const [{ repos, source }, chosen] = await Promise.all([
+      loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS),
+      listFeaturedRepos(database(c), profile.userId),
+    ]);
+    // Chosen repositories that were deleted or made private are left out.
+    const featuredRepos = chosen.flatMap(
+      ({ id }) => repos.find((repo) => repo.id === id) ?? [],
+    );
+
+    return { repos, source, featuredRepos };
+  }
+
+  function cacheStore(): RepoCacheStore | null {
+    return dependencies.repoCache === undefined
+      ? getDefaultRepoCache()
+      : dependencies.repoCache;
+  }
+
   async function loadRepos(
     c: Context<AppEnv>,
     username: string,
     freshForMs: number,
-  ): Promise<GitHubRepo[]> {
-    const { repos } = await loadPublicRepos({
+  ): Promise<PublicReposResult> {
+    return loadPublicRepos({
       username,
       cacheOrigin: new URL(c.req.url).origin,
       credentials: {
         clientId: config.githubClientId,
         clientSecret: config.githubClientSecret,
       },
-      cache:
-        dependencies.repoCache === undefined
-          ? getDefaultRepoCache()
-          : dependencies.repoCache,
+      cache: cacheStore(),
       freshForMs,
     });
-
-    return repos;
   }
 
   return app;
