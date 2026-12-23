@@ -4,6 +4,7 @@ import {
   canDeleteScrap,
   canPostScrap,
   canReplyToScrap,
+  canShowOnReadme,
   canReportScrap,
   countCharacters,
   isNewScrap,
@@ -171,5 +172,14 @@ describe("scrapErrorKey", () => {
     expect(scrapErrorKey(new Error("network"))).toBe("scraps.error.generic");
     expect(scrapErrorKey(null)).toBe("scraps.error.generic");
     expect(scrapErrorKey("oops")).toBe("scraps.error.generic");
+  });
+});
+
+describe("canShowOnReadme", () => {
+  it("is for the owner of the page, about what others wrote", () => {
+    expect(canShowOnReadme(scrap, { username: "Teles" }, "teles")).toBe(true);
+    expect(canShowOnReadme(scrap, { username: "octocat" }, "teles")).toBe(false);
+    expect(canShowOnReadme(scrap, null, "teles")).toBe(false);
+    expect(canShowOnReadme(scrap, { username: "octocat" }, "octocat")).toBe(false);
   });
 });

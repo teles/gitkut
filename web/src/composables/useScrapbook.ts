@@ -1,6 +1,12 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from "vue";
 import { useGitkutI18n } from "../i18n";
-import { deleteScrap, getScraps, postScrap, reportScrap } from "../services/gitkutApi";
+import {
+  deleteScrap,
+  getScraps,
+  postScrap,
+  reportScrap,
+  setScrapOnReadme,
+} from "../services/gitkutApi";
 import type {
   GitkutScrap,
   GitkutScrapPage,
@@ -112,6 +118,26 @@ export function useScrapbook(options: {
       }
 
       reported.value = true;
+      await refresh();
+
+      return "";
+    },
+
+    async readme(scrap: GitkutScrap, shown: boolean) {
+      try {
+        await setScrapOnReadme(scrap.id, shown, apiUrl);
+      } catch (cause) {
+        const key = scrapErrorKey(cause);
+
+        if (key === "scraps.error.signedOut") {
+          return t(key);
+        }
+
+        return (cause as { code?: unknown } | null)?.code === "readme_full"
+          ? t("scraps.readme.full")
+          : t("scraps.readme.error");
+      }
+
       await refresh();
 
       return "";

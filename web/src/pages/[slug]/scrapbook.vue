@@ -117,8 +117,7 @@ async function postScrap(message: string, done: (posted: boolean) => void) {
 }
 
 const actions: ScrapActions = {
-  reply: scrapbook.actions.reply,
-  report: scrapbook.actions.report,
+  ...scrapbook.actions,
   async remove(scrap: GitkutScrap) {
     const error = (await scrapbook.actions.remove?.(scrap)) ?? "";
 

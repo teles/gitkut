@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useGitkutI18n, type Locale } from "../../i18n";
 import { badgeMarkdown, badgeUrl, type BadgeFile } from "../../utils/share";
 import RetroCard from "../retro/RetroCard.vue";
@@ -22,8 +22,15 @@ const LANGUAGES: { locale: Locale; name: string }[] = [
 ];
 const BADGES = [
   { file: "badge-card.svg", label: "readme.card" },
+  { file: "badge-scraps.svg", label: "readme.scraps", hint: "readme.scraps.hint" },
   { file: "badge.svg", label: "readme.small" },
-] as const satisfies readonly { file: BadgeFile; label: string }[];
+] as const satisfies readonly { file: BadgeFile; label: string; hint?: string }[];
+
+// The scraps change without the profile changing, so each visit asks again.
+const visit = ref(0);
+onMounted(() => {
+  visit.value = Date.now();
+});
 </script>
 
 <template>
@@ -53,10 +60,13 @@ const BADGES = [
         >
           <img
             class="h-auto max-w-full"
-            :src="`${badgeUrl(apiUrl, slug, badge.file, badgeLocale)}&v=${version}`"
+            :src="`${badgeUrl(apiUrl, slug, badge.file, badgeLocale)}&v=${version}-${visit}`"
             :alt="t(badge.label)"
           />
         </div>
+        <p v-if="'hint' in badge" class="text-xs text-gitkut-muted">
+          {{ t(badge.hint) }}
+        </p>
         <CopyButton
           block
           :text="() => badgeMarkdown(apiUrl, slug, badge.file, badgeLocale)"

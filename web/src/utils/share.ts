@@ -34,7 +34,7 @@ export function profileCardUrl(apiUrl: string, slug: string, version: number): s
 }
 
 /** The images someone can put in their GitHub README. */
-export type BadgeFile = "badge.svg" | "badge-card.svg";
+export type BadgeFile = "badge.svg" | "badge-card.svg" | "badge-scraps.svg";
 
 export function badgeUrl(
   apiUrl: string,

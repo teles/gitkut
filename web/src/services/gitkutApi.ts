@@ -246,6 +246,18 @@ export async function reportScrap(
   });
 }
 
+/** Shows a scrap on the README card of the page's owner, or takes it off. */
+export async function setScrapOnReadme(
+  id: string,
+  shown: boolean,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/scraps/${encodeURIComponent(id)}/readme`, {
+    apiUrl,
+    method: shown ? "POST" : "DELETE",
+  });
+}
+
 export async function setBlocked(
   username: string,
   blocked: boolean,

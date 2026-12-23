@@ -62,6 +62,9 @@ export const en = {
   "readme.language": "Badge language",
   "readme.card": "Card",
   "readme.small": "Badge",
+  "readme.scraps": "Scraps",
+  "readme.scraps.hint":
+    'Shows up to three scraps, the ones you choose with "Show on my README" on your scrapbook.',
   "readme.alt": "Leave me a scrap on Gitkut",
   "readme.copy": (p: { name: string }) => `Copy code: ${p.name}`,
   "readme.copied": "Code copied",
@@ -192,7 +195,8 @@ export const en = {
   "scraps.counter": (p: { count: number; max: number }) => `${p.count}/${p.max}`,
   "scraps.signInToWrite": "Sign in with GitHub to leave a scrap",
   "scraps.reply": "Reply",
-  "scraps.replyHint": "Your reply is posted on their scrapbook.",
+  "scraps.replyHint":
+    "Your reply is posted on their scrapbook, and they can show it on their GitHub.",
   "scraps.replySent": (p: { username: string }) =>
     `Posted on @${p.username}'s scrapbook.`,
   "scraps.seeIt": "See it there",
@@ -201,6 +205,14 @@ export const en = {
   "scraps.deleteYes": "Yes, delete",
   "scraps.deleting": "Deleting...",
   "scraps.new": "new",
+  "scraps.readme.show": "Show on my README",
+  "scraps.readme.hide": "Take off my README",
+  "scraps.readme.shown": "It is on the card for your GitHub README.",
+  "scraps.readme.getCode": "Get the code",
+  "scraps.readme.full": "The card holds three scraps. Take one off first.",
+  "scraps.readme.error": "That could not be saved. Try again in a moment.",
+  "scraps.readme.note":
+    "Scraps are public, and the owner of the page can show yours on their GitHub.",
   "scraps.error.rateLimited":
     "You are writing scraps too fast. Wait a minute and try again.",
   "scraps.error.signedOut": "Your session has ended. Sign in again to write.",
@@ -222,6 +234,8 @@ export const en = {
   "scrapbook.rules.public": "Scraps are public: anyone can read them.",
   "scrapbook.rules.delete":
     "You can delete what you wrote, and anything left on your own page.",
+  "scrapbook.rules.readme":
+    "The owner of the page can show a scrap on their GitHub README.",
   "scrapbook.rules.order": "Newest first, always. Nothing here is ranked.",
   "scrapbook.rules.friendsOnly": (p: { name: string }) =>
     `Only ${p.name}'s friends can write here.`,
@@ -458,6 +472,9 @@ export const ptBR: Translation = {
   "readme.language": "Idioma do selo",
   "readme.card": "Cartão",
   "readme.small": "Selo",
+  "readme.scraps": "Recados",
+  "readme.scraps.hint":
+    'Mostra até três recados: os que você escolher em "Mostrar no README", na sua página de recados.',
   "readme.alt": "Deixe um recado para mim no Gitkut",
   "readme.copy": (p) => `Copiar código: ${p.name}`,
   "readme.copied": "Código copiado",
@@ -588,7 +605,8 @@ export const ptBR: Translation = {
   "scraps.counter": (p) => `${p.count}/${p.max}`,
   "scraps.signInToWrite": "Entre com o GitHub para deixar um recado",
   "scraps.reply": "Responder",
-  "scraps.replyHint": "Sua resposta vai para os recados da outra pessoa.",
+  "scraps.replyHint":
+    "Sua resposta vai para os recados da outra pessoa, que pode mostrá-la no GitHub.",
   "scraps.replySent": (p) => `Enviado para os recados de @${p.username}.`,
   "scraps.seeIt": "Ver lá",
   "scraps.delete": "Apagar",
@@ -596,6 +614,14 @@ export const ptBR: Translation = {
   "scraps.deleteYes": "Sim, apagar",
   "scraps.deleting": "Apagando...",
   "scraps.new": "novo",
+  "scraps.readme.show": "Mostrar no README",
+  "scraps.readme.hide": "Tirar do README",
+  "scraps.readme.shown": "Está no cartão do seu README do GitHub.",
+  "scraps.readme.getCode": "Pegar o código",
+  "scraps.readme.full": "O cartão leva três recados. Tire um antes.",
+  "scraps.readme.error": "Não deu para salvar. Tente de novo daqui a pouco.",
+  "scraps.readme.note":
+    "Recados são públicos, e quem recebe pode mostrar o seu no GitHub.",
   "scraps.error.rateLimited":
     "Você está mandando recados rápido demais. Espere um minuto e tente de novo.",
   "scraps.error.signedOut": "Sua sessão terminou. Entre de novo para escrever.",
@@ -617,6 +643,8 @@ export const ptBR: Translation = {
   "scrapbook.rules.public": "Recados são públicos: qualquer pessoa pode ler.",
   "scrapbook.rules.delete":
     "Você pode apagar o que escreveu e tudo o que deixarem na sua página.",
+  "scrapbook.rules.readme":
+    "Quem recebe pode mostrar um recado no próprio README do GitHub.",
   "scrapbook.rules.order": "Sempre os mais recentes primeiro. Nada aqui é ranqueado.",
   "scrapbook.rules.friendsOnly": (p) =>
     `Só os amigos de ${p.name} podem escrever aqui.`,

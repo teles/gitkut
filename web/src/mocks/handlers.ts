@@ -76,6 +76,12 @@ export const handlers = [
   http.post("*/api/scraps/:id/report", () => {
     return HttpResponse.json({ ok: true }, { status: 201 });
   }),
+  http.post("*/api/scraps/:id/readme", () => {
+    return HttpResponse.json({ onReadme: true });
+  }),
+  http.delete("*/api/scraps/:id/readme", () => {
+    return HttpResponse.json({ onReadme: false });
+  }),
   http.get("*/api/blocks", () => {
     return HttpResponse.json({ blocked: gitkutBlockedFixture });
   }),

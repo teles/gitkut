@@ -16,6 +16,8 @@ const props = withDefaults(
     /** A smaller box, used for replies. */
     compact?: boolean;
     cancellable?: boolean;
+    /** What to know before writing. */
+    note?: string;
   }>(),
   {
     signedIn: false,
@@ -23,6 +25,7 @@ const props = withDefaults(
     error: "",
     compact: false,
     cancellable: false,
+    note: "",
   },
 );
 
@@ -94,6 +97,8 @@ function submit() {
         </RetroButton>
       </div>
     </div>
+
+    <p v-if="note" class="text-xs text-gitkut-muted">{{ note }}</p>
 
     <p v-if="error" class="text-sm text-gitkut-primaryDark" role="alert">
       {{ error }}

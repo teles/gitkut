@@ -124,6 +124,7 @@ const isOwner = computed(
         :signed-in="Boolean(viewer)"
         :busy="posting"
         :error="postError"
+        :note="isOwner ? '' : t('scraps.readme.note')"
         :placeholder="
           isOwner ? t('scraps.placeholderOwn') : t('scraps.placeholder', { username })
         "

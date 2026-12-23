@@ -49,6 +49,19 @@ export function canReportScrap(scrap: GitkutScrap, viewer: Viewer): boolean {
   return Boolean(viewer) && !sameUsername(viewer?.username, scrap.authorUsername);
 }
 
+/** The owner chooses what others wrote on their page for the README card. */
+export function canShowOnReadme(
+  scrap: GitkutScrap,
+  viewer: Viewer,
+  ownerUsername: string,
+): boolean {
+  return (
+    sameUsername(viewer?.username, ownerUsername) &&
+    Boolean(scrap.authorUsername) &&
+    !sameUsername(scrap.authorUsername, ownerUsername)
+  );
+}
+
 /** New for the owner: written by someone else after they last looked. */
 export function isNewScrap(
   scrap: GitkutScrap,

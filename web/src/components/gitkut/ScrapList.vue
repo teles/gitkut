@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CornerUpLeft, Flag, Trash2 } from "lucide-vue-next";
+import { BookMarked, CornerUpLeft, Flag, Trash2 } from "lucide-vue-next";
 import { onMounted, ref } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutScrap, ReportReason, ScrapActions } from "../../types/gitkut";
@@ -8,6 +8,7 @@ import {
   canDeleteScrap,
   canReplyToScrap,
   canReportScrap,
+  canShowOnReadme,
   isNewScrap,
   scrapbookPath,
 } from "../../utils/scraps";
@@ -133,6 +134,19 @@ function askReport(scrap: GitkutScrap) {
   failure.value = null;
 }
 
+async function toggleReadme(scrap: GitkutScrap) {
+  busy.value = scrap.id;
+  failure.value = null;
+
+  const error = (await props.actions.readme?.(scrap, !scrap.onReadme)) ?? "";
+
+  busy.value = null;
+
+  if (error) {
+    failure.value = { id: scrap.id, message: error };
+  }
+}
+
 async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
   busy.value = scrap.id;
   failure.value = null;
@@ -211,7 +225,8 @@ async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
           v-if="
             (actions.reply && canReplyToScrap(scrap, viewer)) ||
             (actions.remove && canDeleteScrap(scrap, viewer, ownerUsername)) ||
-            (actions.report && canReportScrap(scrap, viewer))
+            (actions.report && canReportScrap(scrap, viewer)) ||
+            (actions.readme && canShowOnReadme(scrap, viewer, ownerUsername))
           "
           class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[11px] font-bold"
         >
@@ -224,6 +239,18 @@ async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
           >
             <CornerUpLeft class="h-3.5 w-3.5" />
             {{ t("scraps.reply") }}
+          </button>
+
+          <button
+            v-if="actions.readme && canShowOnReadme(scrap, viewer, ownerUsername)"
+            class="gitkut-focus inline-flex items-center gap-1 rounded hover:text-gitkut-primaryDark hover:underline"
+            :class="scrap.onReadme ? 'text-gitkut-primary' : 'text-gitkut-muted'"
+            type="button"
+            :disabled="busy === scrap.id"
+            @click="toggleReadme(scrap)"
+          >
+            <BookMarked class="h-3.5 w-3.5" />
+            {{ scrap.onReadme ? t("scraps.readme.hide") : t("scraps.readme.show") }}
           </button>
 
           <template
@@ -273,6 +300,23 @@ async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
             {{ t("report.action") }}
           </button>
         </div>
+
+        <p
+          v-if="
+            scrap.onReadme &&
+            actions.readme &&
+            canShowOnReadme(scrap, viewer, ownerUsername)
+          "
+          class="mt-2 text-xs text-gitkut-muted"
+        >
+          {{ t("scraps.readme.shown") }}
+          <a
+            class="font-bold text-gitkut-primary hover:underline"
+            href="/profile/edit#readme"
+          >
+            {{ t("scraps.readme.getCode") }}
+          </a>
+        </p>
 
         <div
           v-if="reporting === scrap.id"

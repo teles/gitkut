@@ -133,6 +133,7 @@ const settingName = useId();
           <ul class="list-disc space-y-2 pl-5 text-sm leading-5 text-gitkut-muted">
             <li>{{ t("scrapbook.rules.public") }}</li>
             <li>{{ t("scrapbook.rules.delete") }}</li>
+            <li>{{ t("scrapbook.rules.readme") }}</li>
             <li>{{ t("scrapbook.rules.order") }}</li>
             <li v-if="whoCanWrite === 'friends'">
               {{ t("scrapbook.rules.friendsOnly", { name }) }}
@@ -222,6 +223,7 @@ const settingName = useId();
             :signed-in="Boolean(me)"
             :busy="posting"
             :error="postError"
+            :note="isOwner ? '' : t('scraps.readme.note')"
             :placeholder="
               isOwner
                 ? t('scraps.placeholderOwn')

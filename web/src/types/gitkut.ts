@@ -115,6 +115,8 @@ export type GitkutScrap = {
   authorSlug: string | null;
   message: string;
   createdAt: string;
+  /** The owner of the page shows it on the card in their GitHub README. */
+  onReadme?: boolean;
 };
 
 export type GitkutScrapPage = {
@@ -242,4 +244,6 @@ export type ScrapActions = {
   reply?: (scrap: GitkutScrap, message: string) => Promise<string>;
   remove?: (scrap: GitkutScrap) => Promise<string>;
   report?: (scrap: GitkutScrap, reason: ReportReason) => Promise<string>;
+  /** Shows a scrap on the owner's README card, or takes it off. */
+  readme?: (scrap: GitkutScrap, shown: boolean) => Promise<string>;
 };
