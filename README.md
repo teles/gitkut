@@ -121,7 +121,8 @@ Depois abra `http://localhost:5173` e clique em "Entrar com GitHub".
 
 O frontend usa Nuxt no Cloudflare Pages e todas as paginas sao renderizadas com
 SSR na edge: a landing (`/`), o inicio de quem esta logado (`/dashboard`), a
-pagina de amigos de quem esta logado (`/friends`), os perfis publicos
+pagina de amigos de quem esta logado (`/friends`), a edicao do proprio perfil
+(`/profile/edit`), os perfis publicos
 (`/teles`), os recados de cada perfil (`/teles/scrapbook`) e os amigos de cada
 perfil (`/teles/friends`).
 
@@ -284,6 +285,8 @@ pediu e se o pedido esta pendente, ignorado ou aceito), `friend_request_log`
 (pedidos enviados no ultimo dia, para o limite diario) e a coluna
 `profiles.scraps_policy` (quem pode escrever nos recados).
 
+A quinta migration cria `profiles.locale`, o idioma de cada pessoa.
+
 ## Perfis publicos
 
 Cada perfil publico usa o `slug` salvo em `profiles.slug`.
@@ -303,6 +306,28 @@ rotas `web/src/pages/[slug]/index.vue` (perfil) e
 `web/src/pages/[slug]/scrapbook.vue` (recados, com `?page=N`) e
 `web/src/pages/[slug]/friends.vue` (amigos, com `?page=N`), sem fallback de SPA
 em `_redirects`.
+
+## Editar o perfil
+
+Em `/profile/edit` a pessoa escolhe o que a pagina dela diz:
+
+- Nome (ate 60 caracteres) e bio (ate 500). Em branco, valem os do GitHub.
+- Humor (ate 40) e "mexendo agora em" (ate 60). Em branco, nao aparecem.
+- Ate 6 repositorios publicos em destaque, na ordem que quiser. Sem escolha, o
+  perfil mostra os 4 atualizados mais recentemente.
+
+O perfil so mostra dados reais. Estrelas e linguagem principal somam todos os
+repositorios publicos (ate 300) e somem quando o GitHub nao responde.
+
+## Link compartilhado
+
+Quem cola `gitkut.com/teles` num aplicativo de conversa ve um cartao com foto,
+nome, humor e ate 3 repositorios em destaque. A API desenha a imagem (PNG de
+1200x630) e guarda uma copia por conteudo, entao so redesenha quando algo muda.
+
+O cartao sai no idioma do dono do perfil: o do navegador na primeira visita
+logada e, depois, o ultimo escolhido no seletor "EN | PT". Emojis nao aparecem
+no cartao, e um nome em alfabeto que a fonte nao cobre vira o nome de usuario.
 
 ## Recados
 
@@ -343,9 +368,12 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `GET /auth/github/callback`: recebe o `code`, troca por `access_token`, usa o token uma unica vez para saber quem entrou, cria uma sessao no D1 e volta para o front com o cookie `httpOnly` `gitkut_session`. O token do GitHub nao e guardado nem enviado ao navegador.
 - `POST /auth/logout`: apaga a sessao no D1 e remove o cookie. Exige o header `Origin` de uma origem autorizada.
 - `GET /api/me`: retorna dados basicos do usuario autenticado, lidos do D1, com o `slug` da pagina dele, `newScraps` (recados novos), `friendRequests` (pedidos de amizade esperando resposta) e `whoCanWrite`.
-- `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado.
-- `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 e repos publicos recentes do GitHub.
-- `GET /api/repos`: retorna repositorios publicos recentes do usuario autenticado, pelo mesmo cache do perfil publico.
+- `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado, com os repositorios em destaque.
+- `POST /api/profile`: salva nome, bio, humor, "mexendo agora em" e repositorios em destaque, tudo de uma vez.
+- `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 os repos em destaque, os 12 mais recentes do GitHub e os totais de todos os repos.
+- `GET /api/profiles/:slug/card.png`: a imagem que aparece quando o perfil e compartilhado.
+- `POST /api/profile/language`: guarda o idioma do usuario autenticado (`en` ou `pt-BR`), usado nessa imagem.
+- `GET /api/repos`: retorna os repositorios publicos (ate 300) do usuario autenticado, pelo mesmo cache do perfil publico.
 - `GET /api/profiles/:slug/scraps?page=1`: lista os recados de um perfil publico, do mais recente para o mais antigo.
 - `POST /api/profiles/:slug/scraps`: escreve um recado como o usuario autenticado. Limite de 5 por minuto e 100 por dia por pessoa.
 - `DELETE /api/scraps/:id`: apaga um recado. Vale para quem escreveu e para o dono da pagina.
