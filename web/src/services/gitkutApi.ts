@@ -3,6 +3,7 @@ import type {
   GitkutBlockedPerson,
   GitkutEditableProfile,
   GitkutFriend,
+  GitkutCompliments,
   GitkutFriendPage,
   GitkutFriendRequest,
   GitkutFriendship,
@@ -26,6 +27,7 @@ import type {
   WhoCanWrite,
 } from "../types/gitkut";
 import { isLocale, type Locale } from "../i18n";
+import { NO_COMPLIMENTS } from "../utils/compliments";
 import { getRepoStats } from "../utils/gitkutDisplay";
 
 const DEFAULT_API_URL = "http://localhost:8787";
@@ -112,11 +114,12 @@ export async function getPublicProfile(
     throw new GitkutApiError("Invalid response while loading public profile.");
   }
 
-  // An API one release behind sends neither of these.
-  const { featuredRepos, repoStats } = data as Record<string, unknown>;
+  // An API one release behind sends none of these.
+  const { compliments, featuredRepos, repoStats } = data as Record<string, unknown>;
 
   return {
     ...data,
+    compliments: isCompliments(compliments) ? compliments : NO_COMPLIMENTS,
     featuredRepos:
       Array.isArray(featuredRepos) && featuredRepos.every(isGitkutRepo)
         ? featuredRepos
@@ -444,7 +447,37 @@ export async function getFriendship(
     throw new GitkutApiError("Invalid response while loading the friendship.");
   }
 
-  return data as GitkutFriendship;
+  return {
+    ...(data as GitkutFriendship),
+    compliments: isCompliments(data.compliments) ? data.compliments : null,
+  };
+}
+
+/** Says what the signed-in person thinks of a friend; zeros take it back. */
+export async function giveCompliments(
+  slug: string,
+  compliments: GitkutCompliments,
+  apiUrl?: string,
+): Promise<{ given: GitkutCompliments; received: GitkutCompliments }> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/compliments`,
+    { apiUrl, method: "POST", body: compliments },
+  );
+
+  if (!isRecord(data) || !isCompliments(data.given) || !isCompliments(data.received)) {
+    throw new GitkutApiError("Invalid response while leaving a compliment.");
+  }
+
+  return { given: data.given, received: data.received };
+}
+
+function isCompliments(value: unknown): value is GitkutCompliments {
+  return (
+    isRecord(value) &&
+    [value.trusty, value.cool, value.sexy].every(
+      (level) => level === 0 || level === 1 || level === 2 || level === 3,
+    )
+  );
 }
 
 /**

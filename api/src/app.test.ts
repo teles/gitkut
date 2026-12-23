@@ -1994,6 +1994,7 @@ describe("friendships", () => {
         relation: "none",
         since: null,
         inCommon: { total: 0, friends: [] },
+        compliments: null,
       });
     });
 

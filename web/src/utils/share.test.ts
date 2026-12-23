@@ -9,6 +9,7 @@ const shared = {
   repos: [],
   featuredRepos: [],
   repoStats: null,
+  compliments: { trusty: 0, cool: 0, sexy: 0 },
 };
 
 describe("profileShareMeta", () => {

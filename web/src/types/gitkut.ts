@@ -74,7 +74,12 @@ export type GitkutPublicProfile = {
   /** The ones the owner chose, in their order. Empty when they chose none. */
   featuredRepos: GitkutRepo[];
   repoStats: GitkutRepoStats | null;
+  /** The average of what friends said. */
+  compliments: GitkutCompliments;
 };
+
+/** From 1 to 3 icons for each quality, or 0 when there is none. */
+export type GitkutCompliments = { trusty: number; cool: number; sexy: number };
 
 /** Totals over every public repository; null when GitHub did not answer. */
 export type GitkutRepoStats = { stars: number; mainLanguage: string | null };
@@ -174,6 +179,8 @@ export type GitkutFriendship = {
   /** When they became friends. */
   since: string | null;
   inCommon: { total: number; friends: GitkutFriend[] };
+  /** What the viewer said about the other person, while they are friends. */
+  compliments?: GitkutCompliments | null;
 };
 
 export type GitkutFriendRequest = GitkutFriend & {
@@ -213,6 +220,14 @@ export type GitkutFriendSuggestions = {
   followingNotOnGitkut: number;
   /** GitHub could not be reached and there was no copy to fall back on. */
   unavailable: boolean;
+};
+
+/** What the viewer says about a friend, and how to change it. */
+export type ComplimentsControl = {
+  given: GitkutCompliments;
+  busy: boolean;
+  error: string;
+  give: (compliments: GitkutCompliments) => Promise<void>;
 };
 
 /**

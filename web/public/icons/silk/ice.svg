@@ -1,0 +1,14 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2 5L5 2H14V11L11 14H2V5Z" fill="url(#side)"/>
+<path d="M2 5L5 2H14L11 5H2Z" fill="#DDF5FF"/>
+<path d="M2 5H11V14H2V5Z" fill="url(#front)"/>
+<path d="M3.5 6.5H9.500V12.500H3.500V6.500Z" stroke="white" stroke-opacity="0.55"/>
+<path d="M4.500 9.500L6.500 7.500" stroke="white" stroke-linecap="round"/>
+<path d="M1.500 4.793L4.793 1.500H14.500V11.207L11.207 14.500H1.500V4.793Z" stroke="url(#edge)" stroke-linejoin="round"/>
+<path d="M2 5H11M11 5V14M11 5L14 2" stroke="#5DB4DF"/>
+<defs>
+<linearGradient id="front" x1="2" y1="5" x2="11" y2="14" gradientUnits="userSpaceOnUse"><stop stop-color="#C4ECFD"/><stop offset="1" stop-color="#6CC3EC"/></linearGradient>
+<linearGradient id="side" x1="11" y1="2" x2="14" y2="14" gradientUnits="userSpaceOnUse"><stop stop-color="#8FD3F2"/><stop offset="1" stop-color="#4BA6D6"/></linearGradient>
+<linearGradient id="edge" x1="2" y1="2" x2="14" y2="14" gradientUnits="userSpaceOnUse"><stop stop-color="#6FC0E6"/><stop offset="1" stop-color="#2A7FB0"/></linearGradient>
+</defs>
+</svg>

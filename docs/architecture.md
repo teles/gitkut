@@ -45,6 +45,7 @@ One D1 database, `gitkut-db`, available to the Worker as `DB`.
 | `sessions` | One row per signed-in browser, with only the hash of its id |
 | `scraps` | Messages, and whether they are on the README card |
 | `friendships` | One row per pair: who asked, and pending, ignored or accepted |
+| `compliments` | What a friend thinks of someone, from 0 to 3 for each quality. Goes away with the friendship |
 | `friend_request_log` | Requests of the last day, for the limit |
 | `blocks` | Who blocked whom |
 | `scrap_reports` | Reports and their outcome |

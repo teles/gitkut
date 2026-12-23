@@ -71,6 +71,8 @@ const friendship = useFriendship({
 
     if (before === "friends" || after === "friends") {
       friendList.refresh();
+      // Whoever is no longer a friend takes their compliments along.
+      publicProfile.refresh().then(compliments.forget);
     }
 
     // Blocking hides what the person wrote, and unblocking brings it back.
@@ -78,6 +80,13 @@ const friendship = useFriendship({
       scrapbook.refresh();
     }
   },
+});
+
+const compliments = useCompliments({
+  slug: slug ?? "",
+  received: () => profile.value?.compliments,
+  given: () => friendship.data.value?.compliments,
+  friends: () => friendship.relation.value === "friends",
 });
 
 await friendship.ready;
@@ -143,6 +152,8 @@ useSeoMeta({
     :friends-failed="friendsFailed"
     :friendship="friendship.control.value"
     :in-common="friendship.inCommon.value"
+    :compliments="compliments.received.value"
+    :compliments-control="compliments.control.value"
     :loading="signingOut"
     @login="signIn"
     @logout="signOut"

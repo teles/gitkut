@@ -1,3 +1,5 @@
+import { averageCompliments } from "./compliments.js";
+
 /**
  * Deletes someone's account: their profile, sessions, friendships, the scraps
  * on their page and the ones they wrote on other pages. Only the blocks other
@@ -32,6 +34,8 @@ export async function exportAccount(db: D1Database, userId: string) {
     blocked,
     reportsMade,
     sessions,
+    complimentsGiven,
+    complimentsReceived,
   ] = await Promise.all([
     all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
         public_repos, followers, following, github_created_at, created_at, updated_at
@@ -70,6 +74,11 @@ export async function exportAccount(db: D1Database, userId: string) {
       FROM scrap_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
     all(`SELECT created_at, expires_at
       FROM sessions WHERE user_id = ?1 ORDER BY created_at`),
+    all(`SELECT users.username AS "to", trusty, cool, sexy
+      FROM compliments INNER JOIN users ON users.id = compliments.to_user_id
+      WHERE compliments.from_user_id = ?1 ORDER BY users.username`),
+    // As their page shows it: who gave what is told to nobody.
+    averageCompliments(db, userId),
   ]);
 
   return {
@@ -83,5 +92,7 @@ export async function exportAccount(db: D1Database, userId: string) {
     blocked,
     reportsMade,
     sessions,
+    complimentsGiven,
+    complimentsReceived,
   };
 }

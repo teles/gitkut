@@ -60,7 +60,13 @@ export function useFriendship(options: {
     try {
       const { relation, since } = await change(toValue(options.slug), apiUrl);
 
-      data.value = { ...current, relation, since };
+      // What was said goes away with the friendship.
+      data.value = {
+        ...current,
+        relation,
+        since,
+        compliments: relation === current.relation ? current.compliments : null,
+      };
       options.onChange?.(current.relation, relation);
     } catch (cause) {
       errorKey.value = friendshipErrorKey(cause);

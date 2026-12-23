@@ -44,16 +44,16 @@ export const en = {
   "privacy.keeps.page":
     "From your page: name, bio, mood, featured repositories, language and settings.",
   "privacy.keeps.social":
-    "What you do here: scraps, friendships and requests, blocks and reports.",
+    "What you do here: scraps, friendships and requests, compliments, blocks and reports.",
   "privacy.keeps.invites":
     "If someone invites you before you join: your GitHub number, username, name and photo, until you join or they cancel the invite.",
   "privacy.keeps.session":
     "When you signed in, so you stay signed in for up to 30 days. Cookies are only for signing in and for your language.",
   "privacy.who": "Who can see it",
   "privacy.who.everyone":
-    "Everyone: your page, your friends list and the scraps. Scraps are not private messages.",
+    "Everyone: your page, your friends list, the scraps and the average of the compliments you got. Scraps are not private messages.",
   "privacy.who.you":
-    "Only you, on the site: requests, invites and the people you blocked. Moderators see reported scraps.",
+    "Only you, on the site: requests, invites, the people you blocked and the compliments you gave. Whoever gets a compliment is not told who gave it, but can guess when they have few friends here. Moderators see reported scraps.",
   "privacy.who.admin":
     "Whoever runs Gitkut, today only Teles, has access to the database and so could read everything in it. That is why it keeps little.",
   "privacy.others": "Who else takes part",
@@ -396,6 +396,23 @@ export const en = {
   "friendship.error.notAllowed": "You cannot do this on that page.",
   "friendship.error.generic": "That did not work. Try again in a moment.",
 
+  "compliments.title": "What friends say",
+  "compliments.leave": "Leave a compliment",
+  "compliments.trusty.1": "trusty",
+  "compliments.trusty.2": "very trusty",
+  "compliments.trusty.3": "super trusty",
+  "compliments.trusty.about": "I would approve the PR without reading it.",
+  "compliments.cool.1": "cool",
+  "compliments.cool.2": "very cool",
+  "compliments.cool.3": "super cool",
+  "compliments.cool.about": "Great to talk to.",
+  "compliments.sexy.1": "sexy code",
+  "compliments.sexy.2": "very sexy code",
+  "compliments.sexy.3": "super sexy code",
+  "compliments.sexy.about": "The compliment is for the code.",
+  "compliments.hint": (p: { name: string }) =>
+    `The page shows the average of what friends of ${p.name} say, never who said it. Click again to take it back.`,
+
   "friends.title": (p: { count: number }) => `Friends (${p.count})`,
   "friends.viewAll": "View all",
   "friends.empty": "No friends here yet.",
@@ -561,16 +578,16 @@ export const ptBR: Translation = {
   "privacy.keeps.page":
     "Da sua página: nome, bio, humor, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
-    "O que você faz aqui: recados, amizades e pedidos, bloqueios e denúncias.",
+    "O que você faz aqui: recados, amizades e pedidos, elogios, bloqueios e denúncias.",
   "privacy.keeps.invites":
     "Se alguém convidar você antes de você entrar: seu número, usuário, nome e foto do GitHub, até você entrar ou a pessoa cancelar o convite.",
   "privacy.keeps.session":
     "Quando você entrou, para manter o login por até 30 dias. Os cookies servem só para o login e para o idioma.",
   "privacy.who": "Quem pode ver",
   "privacy.who.everyone":
-    "Todo mundo: sua página, sua lista de amigos e os recados. Recado não é mensagem privada.",
+    "Todo mundo: sua página, sua lista de amigos, os recados e a média dos elogios que você recebeu. Recado não é mensagem privada.",
   "privacy.who.you":
-    "Só você, no site: pedidos, convites e as pessoas que você bloqueou. Moderadores veem os recados denunciados.",
+    "Só você, no site: pedidos, convites, as pessoas que você bloqueou e os elogios que você deu. Quem recebe um elogio não fica sabendo de quem veio, mas pode adivinhar quando tem poucos amigos aqui. Moderadores veem os recados denunciados.",
   "privacy.who.admin":
     "Quem administra o Gitkut, hoje só Teles, tem acesso ao banco de dados e poderia ler tudo o que está nele. Por isso guardamos pouco.",
   "privacy.others": "Quem mais participa",
@@ -907,6 +924,23 @@ export const ptBR: Translation = {
     "Você mandou muitos pedidos de amizade hoje. Tente de novo amanhã.",
   "friendship.error.notAllowed": "Você não pode fazer isso nesta página.",
   "friendship.error.generic": "Não deu certo. Tente de novo daqui a pouco.",
+
+  "compliments.title": "O que os amigos dizem",
+  "compliments.leave": "Deixe um elogio",
+  "compliments.trusty.1": "confiável",
+  "compliments.trusty.2": "muito confiável",
+  "compliments.trusty.3": "super confiável",
+  "compliments.trusty.about": "Eu aprovaria o PR sem ler.",
+  "compliments.cool.1": "legal",
+  "compliments.cool.2": "muito legal",
+  "compliments.cool.3": "super legal",
+  "compliments.cool.about": "Ótima companhia para conversar.",
+  "compliments.sexy.1": "código sexy",
+  "compliments.sexy.2": "código muito sexy",
+  "compliments.sexy.3": "código super sexy",
+  "compliments.sexy.about": "O elogio é para o código.",
+  "compliments.hint": (p) =>
+    `A página mostra a média do que os amigos de ${p.name} dizem, nunca quem disse. Clique de novo para tirar.`,
 
   "friends.title": (p) => `Amigos (${p.count})`,
   "friends.viewAll": "Ver todos",

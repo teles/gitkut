@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import type { GitkutCompliments } from "../types/gitkut";
 import {
   gitkutFriendPageFixture,
   gitkutFriendRequestsFixture,
@@ -50,6 +51,7 @@ export const handlers = [
       repos: gitkutReposFixture,
       featuredRepos: gitkutReposFixture.slice(4, 7),
       repoStats: { stars: 850, mainLanguage: "TypeScript" },
+      compliments: { trusty: 3, cool: 2, sexy: 1 },
     });
   }),
   http.get("*/api/profiles/:slug/readme", () => {
@@ -125,6 +127,11 @@ export const handlers = [
   }),
   http.get("*/api/profiles/:slug/friendship", () => {
     return HttpResponse.json(gitkutFriendshipFixture);
+  }),
+  http.post("*/api/profiles/:slug/compliments", async ({ request }) => {
+    const given = (await request.json()) as GitkutCompliments;
+
+    return HttpResponse.json({ given, received: given });
   }),
   http.post("*/api/profiles/:slug/friendship", () => {
     return HttpResponse.json({ relation: "sent", since: null }, { status: 201 });

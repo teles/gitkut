@@ -52,6 +52,17 @@ One person asks, the other accepts.
   one says why it is there.
 - Limit: 50 new requests a day.
 
+## Compliments
+
+What friends think of someone, after Orkut's karma: **trusty**, **cool** and **sexy code** (the compliment is
+for the code).
+
+- Only friends can leave them, from one to three icons for each. They can change it or take it back.
+- The page shows the average, rounded: trusty, very trusty or super trusty. A friend who left a quality empty
+  does not pull it down, and a quality nobody spoke of does not show.
+- Nobody is told who said what, not even the owner. With very few friends it can still be guessed.
+- They go away with the friendship: when it ends, on a block or when an account is deleted.
+
 ## Invites
 
 For someone who has a GitHub account and is not on Gitkut yet.

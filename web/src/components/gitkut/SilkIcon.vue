@@ -4,7 +4,7 @@
 // Always next to text that says the same thing, so they are decorative.
 withDefaults(
   defineProps<{
-    name: "comments" | "email" | "group" | "rainbow" | "smile";
+    name: "comments" | "email" | "group" | "heart" | "ice" | "rainbow" | "smile";
     /** Pixels. The drawings use a 16px grid. */
     size?: 16 | 20 | 24 | 32;
   }>(),

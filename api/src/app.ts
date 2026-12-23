@@ -5,6 +5,12 @@ import { HTTPException } from "hono/http-exception";
 import { deleteAccount, exportAccount } from "./account.js";
 import { loadAvatar } from "./avatar.js";
 import {
+  averageCompliments,
+  findGivenCompliments,
+  giveCompliments,
+  parseCompliments,
+} from "./compliments.js";
+import {
   buildCardBadge,
   buildScrapsBadge,
   buildSmallBadge,
@@ -621,7 +627,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return profile;
     }
 
-    const { repos, source, featuredRepos } = await loadProfileRepos(c, profile);
+    const [{ repos, source, featuredRepos }, compliments] = await Promise.all([
+      loadProfileRepos(c, profile),
+      averageCompliments(database(c), profile.userId),
+    ]);
 
     return c.json({
       profile: {
@@ -654,6 +663,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       featuredRepos: featuredRepos.map(serializeRepo),
       // Null says the numbers are unknown, which is not the same as zero.
       repoStats: source === "unavailable" ? null : summarizeRepos(repos),
+      compliments,
     });
   });
 
@@ -1271,6 +1281,11 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     const { relation, since } = blocking
       ? { relation: "blocked" as const, since: null }
       : await getRelation(database(c), viewer.userId, owner.userId);
+    // What the viewer said about the owner, which nobody else is told.
+    const compliments =
+      relation === "friends"
+        ? await findGivenCompliments(database(c), viewer.userId, owner.userId)
+        : null;
     const inCommon =
       relation === "self"
         ? { friends: [], total: 0 }
@@ -1281,7 +1296,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
             IN_COMMON_LIMIT,
           );
 
-    return c.json({ relation, since, inCommon });
+    return c.json({ relation, since, inCommon, compliments });
   });
 
   // Asks the owner of a profile to be friends, or accepts their request when
@@ -1361,6 +1376,42 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     return c.json(await removeFriendship(database(c), viewer.userId, owner.userId));
+  });
+
+  // One friend says what they think of another, all three qualities at once.
+  app.post("/api/profiles/:slug/compliments", async (c) => {
+    const viewer = await authenticate(c);
+
+    if (viewer instanceof Response) {
+      return viewer;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const given = parseCompliments(await readJsonBody(c));
+
+    if (!given) {
+      return c.json(
+        { error: "Each compliment goes from 0 to 3.", code: "invalid_compliments" },
+        400,
+      );
+    }
+
+    if (!(await giveCompliments(database(c), viewer.userId, owner.userId, given))) {
+      return c.json(
+        { error: "Only friends can leave compliments.", code: "friends_only" },
+        403,
+      );
+    }
+
+    return c.json({
+      given,
+      received: await averageCompliments(database(c), owner.userId),
+    });
   });
 
   app.get("/api/friends", async (c) => {

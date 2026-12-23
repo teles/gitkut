@@ -52,6 +52,7 @@ export function usePublicProfile() {
     rawSlug: rawSlug ?? "",
     status,
     profile: computed(() => request.data.value?.profile ?? null),
+    refresh: () => request.refresh(),
     /** The first answer has not arrived yet. */
     loading: computed(() => request.pending.value && !request.data.value),
     ready: request.then(() => {

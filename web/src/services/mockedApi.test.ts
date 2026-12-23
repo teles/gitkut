@@ -19,6 +19,7 @@ import {
   getReportedScraps,
   getRepos,
   getScraps,
+  giveCompliments,
   GitkutApiError,
   invitePerson,
   logout,
@@ -60,6 +61,10 @@ describe("the mocked API", () => {
     ["getReportedScraps", () => getReportedScraps({ apiUrl })],
     ["postScrap", () => postScrap(slug, "Oi!", apiUrl)],
     ["requestFriendship", () => requestFriendship(slug, apiUrl)],
+    [
+      "giveCompliments",
+      () => giveCompliments(slug, { trusty: 3, cool: 0, sexy: 1 }, apiUrl),
+    ],
     ["setWhoCanWrite", () => setWhoCanWrite("friends", apiUrl)],
   ])("answers %s", async (_name, call) => {
     expect(await call()).toBeTruthy();

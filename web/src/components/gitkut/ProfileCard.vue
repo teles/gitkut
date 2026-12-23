@@ -2,10 +2,12 @@
 import { CalendarDays, Link as LinkIcon, MapPin } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
-import type { GitkutUser } from "../../types/gitkut";
+import type { GitkutCompliments, GitkutUser } from "../../types/gitkut";
+import { NO_COMPLIMENTS } from "../../utils/compliments";
 import { getDisplayName, getYearFromDate } from "../../utils/gitkutDisplay";
 import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import RetroCard from "../retro/RetroCard.vue";
+import ComplimentsRow from "./ComplimentsRow.vue";
 import ShareLink from "./ShareLink.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 
@@ -14,6 +16,8 @@ const props = withDefaults(
     user: GitkutUser;
     mood?: string;
     currentlyHackingOn?: string;
+    /** What friends say about this person. */
+    compliments?: GitkutCompliments;
     profilePath?: string;
     /** The reader is looking at their own page. */
     mine?: boolean;
@@ -21,6 +25,7 @@ const props = withDefaults(
   {
     mood: "",
     currentlyHackingOn: "",
+    compliments: () => NO_COMPLIMENTS,
     profilePath: "",
     mine: false,
   },
@@ -46,7 +51,9 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
       :currently-hacking-on="currentlyHackingOn"
     />
 
-    <div class="mt-2 space-y-2 text-sm text-gitkut-muted">
+    <ComplimentsRow class="mt-4" :compliments="compliments" />
+
+    <div class="mt-4 space-y-2 text-sm text-gitkut-muted">
       <p v-if="user.location" class="flex items-center gap-2">
         <MapPin class="h-4 w-4 shrink-0" />
         <span class="min-w-0 break-words">{{ user.location }}</span>

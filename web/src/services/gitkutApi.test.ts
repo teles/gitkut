@@ -256,6 +256,7 @@ describe("friends", () => {
       relation: "received",
       since: null,
       inCommon: { total: 1, friends: [friend] },
+      compliments: null,
     });
   });
 

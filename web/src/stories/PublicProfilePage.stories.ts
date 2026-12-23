@@ -27,6 +27,7 @@ export const Default: Story = {
     profile: gitkutProfileFixture,
     repoStats: { stars: 850, mainLanguage: "TypeScript" },
     friends: gitkutFriendPageFixture,
+    compliments: { trusty: 3, cool: 2, sexy: 1 },
     loading: false,
   },
 };
@@ -75,4 +76,26 @@ export const FriendsOnlyScrapbook: Story = {
 /** The owner keeps a README in their .gitkut repository. */
 export const WithReadme: Story = {
   args: { ...Default.args, readme: gitkutReadmeFixture },
+};
+
+/** A friend, who can say what they think of the owner. */
+export const SignedInFriend: Story = {
+  args: {
+    ...SignedInVisitor.args,
+    friendship: {
+      relation: "friends",
+      since: "2026-12-02T12:00:00Z",
+      busy: false,
+      error: "",
+      add: async () => {},
+      undo: async () => {},
+      block: async () => {},
+    },
+    complimentsControl: {
+      given: { trusty: 3, cool: 1, sexy: 0 },
+      busy: false,
+      error: "",
+      give: async () => {},
+    },
+  },
 };

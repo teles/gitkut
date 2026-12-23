@@ -5,6 +5,7 @@ import { useGitkutI18n } from "../../i18n";
 import RetroButton from "../retro/RetroButton.vue";
 import AboutCard from "./AboutCard.vue";
 import BlockButton from "./BlockButton.vue";
+import ComplimentsCard from "./ComplimentsCard.vue";
 import FeaturedReposCard from "./FeaturedReposCard.vue";
 import FriendsCard from "./FriendsCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
@@ -17,7 +18,9 @@ import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import type {
+  ComplimentsControl,
   FriendshipControl,
+  GitkutCompliments,
   GitkutFriend,
   GitkutFriendPage,
   GitkutMe,
@@ -60,6 +63,10 @@ const props = withDefaults(
     /** The viewer's friendship with the owner, when they are not the owner. */
     friendship?: FriendshipControl | null;
     inCommon?: { total: number; friends: GitkutFriend[] } | null;
+    /** What friends say about the owner. */
+    compliments?: GitkutCompliments;
+    /** For the viewer to say it too, when they are friends. */
+    complimentsControl?: ComplimentsControl | null;
   }>(),
   {
     featuredRepos: () => [],
@@ -69,6 +76,8 @@ const props = withDefaults(
     friendsFailed: false,
     friendship: null,
     inCommon: null,
+    compliments: undefined,
+    complimentsControl: null,
     totalScraps: undefined,
     scrapsFailed: false,
     me: null,
@@ -120,6 +129,7 @@ const canWrite = computed(() =>
           :user="user"
           :mood="profile?.mood"
           :currently-hacking-on="profile?.currentlyHackingOn ?? ''"
+          :compliments="compliments"
           :profile-path="profilePath"
           :mine="isOwner"
         >
@@ -140,6 +150,11 @@ const canWrite = computed(() =>
             <BlockButton :control="friendship" :name="name" />
           </template>
         </ProfileCard>
+        <ComplimentsCard
+          v-if="complimentsControl && !isOwner"
+          :control="complimentsControl"
+          :name="name"
+        />
       </aside>
 
       <section class="space-y-4 lg:col-span-6">
