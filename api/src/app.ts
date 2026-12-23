@@ -9,6 +9,7 @@ import {
   findGitkutProfileBySessionId,
   findPublicGitkutProfileBySlug,
   getGitkutUserId,
+  hasGitkutUser,
   isProfileLocale,
   setProfileLocale,
   setScrapsPolicy,
@@ -313,10 +314,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     // The GitHub token is used once, to learn who signed in, and then dropped:
     // from here on the browser is recognised by a session of our own.
     let sessionId: string;
+    let firstVisit: boolean;
 
     try {
       const githubUser = await fetchGitHubUser(tokenResponse.access_token);
 
+      firstVisit = !(await hasGitkutUser(c.env.DB, githubUser.id));
       await syncGitHubUserWithD1(c.env.DB, githubUser, { login: true });
       sessionId = await createSession(c.env.DB, getGitkutUserId(githubUser.id));
     } catch (cause) {
@@ -339,7 +342,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       path: "/",
     });
 
-    return c.redirect(`${appConfig.webOrigin}/dashboard`);
+    // A new page is still empty, so the first visit starts by filling it in.
+    return c.redirect(
+      `${appConfig.webOrigin}${firstVisit ? "/profile/welcome" : "/dashboard"}`,
+    );
   });
 
   app.post("/auth/logout", async (c) => {

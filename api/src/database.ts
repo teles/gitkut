@@ -112,6 +112,19 @@ const PROFILE_COLUMNS = `
  * the first visit. `login: true` also records the sign-in time; a background
  * refresh of the same data must not.
  */
+/** Whether this GitHub account has signed in to Gitkut before. */
+export async function hasGitkutUser(
+  db: D1Database,
+  githubId: number,
+): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS found FROM users WHERE github_id = ?1")
+    .bind(githubId)
+    .first();
+
+  return row !== null;
+}
+
 export async function syncGitHubUserWithD1(
   db: D1Database | undefined,
   user: GitHubUser,

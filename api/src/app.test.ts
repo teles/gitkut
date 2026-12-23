@@ -346,7 +346,7 @@ describe("GET /auth/github/callback", () => {
     );
   }
 
-  it("starts a session of our own and sends the visitor to the dashboard", async () => {
+  it("starts a session of our own and sends a new visitor to the first steps", async () => {
     stubGitHub();
     const { app, env } = createProductionApp();
 
@@ -355,7 +355,7 @@ describe("GET /auth/github/callback", () => {
     const sessionId = sessionCookie?.split(";")[0]?.split("=")[1] ?? "";
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("https://gitkut.com/dashboard");
+    expect(response.headers.get("location")).toBe("https://gitkut.com/profile/welcome");
     expect(cookiesNamed(response, "gitkut_session")).toHaveLength(1);
     expect(sessionId).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(sessionCookie).toContain("HttpOnly");
@@ -374,6 +374,16 @@ describe("GET /auth/github/callback", () => {
 
     expect(me.status).toBe(200);
     expect(await me.json()).toEqual(serializedMe);
+  });
+
+  it("sends someone who has signed in before straight to the dashboard", async () => {
+    stubGitHub();
+    const { app, env } = createProductionApp();
+
+    await requestCallback(app, env);
+    const response = await requestCallback(app, env);
+
+    expect(response.headers.get("location")).toBe("https://gitkut.com/dashboard");
   });
 
   it("never hands the GitHub token to the browser or stores it", async () => {
@@ -424,7 +434,9 @@ describe("GET /auth/github/callback", () => {
     });
     const [sessionCookie] = cookiesNamed(response, "gitkut_session");
 
-    expect(response.headers.get("location")).toBe("http://localhost:5173/dashboard");
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:5173/profile/welcome",
+    );
     expect(sessionCookie).toContain("HttpOnly");
     expect(sessionCookie).not.toContain("Domain=");
     expect(sessionCookie).not.toContain("Secure");
