@@ -40,11 +40,9 @@ describe("profileShareMeta", () => {
 });
 
 describe("badgeMarkdown", () => {
-  it("links the image to the page on the public site", () => {
-    expect(
-      badgeMarkdown("https://api.test", "teles", "badge.svg", "Leave me a scrap"),
-    ).toBe(
-      "[![Leave me a scrap](https://api.test/api/profiles/teles/badge.svg)](https://gitkut.com/teles)",
+  it("links the image to the page on the public site, in one language", () => {
+    expect(badgeMarkdown("https://api.test", "teles", "badge.svg", "pt-BR")).toBe(
+      "[![Deixe um recado para mim no Gitkut](https://api.test/api/profiles/teles/badge.svg?lang=pt-BR)](https://gitkut.com/teles)",
     );
   });
 });

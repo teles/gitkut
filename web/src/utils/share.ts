@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translate } from "../i18n";
+import { DEFAULT_LOCALE, translate, type Locale } from "../i18n";
 import type { GitkutPublicProfile } from "../types/gitkut";
 
 export const SITE_URL = "https://gitkut.com";
@@ -36,18 +36,25 @@ export function profileCardUrl(apiUrl: string, slug: string, version: number): s
 /** The images someone can put in their GitHub README. */
 export type BadgeFile = "badge.svg" | "badge-card.svg";
 
-export function badgeUrl(apiUrl: string, slug: string, file: BadgeFile): string {
-  return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/${file}`;
+export function badgeUrl(
+  apiUrl: string,
+  slug: string,
+  file: BadgeFile,
+  locale: Locale,
+): string {
+  return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/${file}?lang=${locale}`;
 }
 
-/** The badge as Markdown, linked to the page. */
+/** The badge as Markdown, linked to the page, all in one language. */
 export function badgeMarkdown(
   apiUrl: string,
   slug: string,
   file: BadgeFile,
-  alt: string,
+  locale: Locale,
 ): string {
-  return `[![${alt}](${badgeUrl(apiUrl, slug, file)})](${SITE_URL}/${slug})`;
+  const alt = translate(locale, "readme.alt");
+
+  return `[![${alt}](${badgeUrl(apiUrl, slug, file, locale)})](${SITE_URL}/${slug})`;
 }
 
 function shorten(text: string): string {
