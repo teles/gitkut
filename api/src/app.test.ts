@@ -2701,6 +2701,10 @@ describe("the image of a shared profile", () => {
 
         return new TextEncoder().encode(`image ${cards.length}`);
       },
+      fontMetrics: () => ({
+        has: () => true,
+        width: (text, size) => text.length * size * 0.5,
+      }),
     });
 
     return app.request(
@@ -2765,9 +2769,27 @@ describe("the image of a shared profile", () => {
     expect(await image("?v=2")).toBe("image 2");
   });
 
+  it("also comes as two badges for a README", async () => {
+    await setLanguage("pt-BR", teles);
+
+    for (const [file, text] of [
+      ["badge.svg", ">deixe um recado<"],
+      ["badge-card.svg", ">Deixe um recado em gitkut.com/teles<"],
+    ]) {
+      const response = await call(`/api/profiles/teles/${file}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("image/svg+xml");
+      expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(await response.text()).toContain(text);
+    }
+  });
+
   it("does not exist for a private or unknown profile", async () => {
     await database.db.prepare("UPDATE profiles SET is_public = 0").run();
 
+    expect((await call("/api/profiles/teles/badge.svg")).status).toBe(404);
+    expect((await call("/api/profiles/teles/badge-card.svg")).status).toBe(404);
     expect((await call("/api/profiles/teles/card.png")).status).toBe(404);
     expect((await call("/api/profiles/nobody/card.png")).status).toBe(404);
     expect(cards).toEqual([]);

@@ -1,4 +1,3 @@
-import type { ProfileCard } from "./cardLayout.js";
 import type { RepoCacheStore } from "./publicRepos.js";
 
 const KEEP_FOR_SECONDS = 7 * 24 * 60 * 60;
@@ -10,15 +9,17 @@ const DESIGN_VERSION = "v1";
  * more than anything else the API does, so whatever changes the picture is in
  * the key and nothing else is.
  */
-export async function loadCardImage(
-  card: ProfileCard,
+export async function loadCardImage<Card>(
+  card: Card,
   options: {
-    render: (card: ProfileCard) => Promise<Uint8Array>;
+    render: (card: Card) => Promise<Uint8Array>;
+    /** Keeps the images of one design apart from those of another. */
+    design?: string;
     cache: RepoCacheStore | null;
     cacheOrigin: string;
   },
 ): Promise<ArrayBuffer> {
-  const key = `${options.cacheOrigin}/__cache/cards/${DESIGN_VERSION}/${await hash(
+  const key = `${options.cacheOrigin}/__cache/cards/${options.design ?? DESIGN_VERSION}/${await hash(
     JSON.stringify(card),
   )}`;
   const cached = await options.cache?.match(key).catch(() => undefined);
@@ -34,7 +35,6 @@ export async function loadCardImage(
       key,
       new Response(image, {
         headers: {
-          "Content-Type": "image/png",
           "Cache-Control": `public, max-age=${KEEP_FOR_SECONDS}`,
         },
       }),

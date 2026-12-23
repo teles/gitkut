@@ -7,7 +7,10 @@ const TIMEOUT_MS = 3000;
  * The avatar as a data URI, or null when it cannot be had quickly: the card
  * then shows initials, because the app waiting for it will not wait long.
  */
-export async function loadAvatar(avatarUrl: string): Promise<string | null> {
+export async function loadAvatar(
+  avatarUrl: string,
+  size = 400,
+): Promise<string | null> {
   try {
     const url = new URL(avatarUrl);
 
@@ -15,7 +18,7 @@ export async function loadAvatar(avatarUrl: string): Promise<string | null> {
       return null;
     }
 
-    url.searchParams.set("s", "400");
+    url.searchParams.set("s", String(size));
 
     const response = await fetch(url.toString(), {
       signal: AbortSignal.timeout(TIMEOUT_MS),

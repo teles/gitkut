@@ -2,6 +2,8 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { loadAvatar } from "./avatar.js";
+import { buildCardBadge, buildSmallBadge, type ProfileBadge } from "./badge.js";
 import { CARD_REPOS, type ProfileCard } from "./cardLayout.js";
 import { isLocalHostname, type GitkutConfig, type WorkerBindings } from "./config.js";
 import {
@@ -39,6 +41,7 @@ import {
   type GitHubRepo,
 } from "./github.js";
 import { loadCardImage } from "./cardCache.js";
+import type { FontMetrics } from "./fontMetrics.js";
 import { loadGitHubFollows } from "./githubFollows.js";
 import {
   getDefaultRepoCache,
@@ -83,6 +86,8 @@ type AppDependencies = {
   repoCache?: RepoCacheStore | null;
   /** Draws the image shown when a profile is shared, as PNG. */
   renderCard?: (card: ProfileCard) => Promise<Uint8Array>;
+  /** Measures the text of the README badges. */
+  fontMetrics?: () => FontMetrics;
 };
 
 const SESSION_COOKIE = "gitkut_session";
@@ -101,6 +106,10 @@ const STRICT_TRANSPORT_SECURITY = "max-age=31536000";
 // The API only answers with JSON and redirects, so nothing it serves may load
 // subresources or be framed.
 const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+const BADGE_HEADERS = {
+  "Content-Type": "image/svg+xml; charset=utf-8",
+  "Cache-Control": "public, max-age=3600",
+};
 // Responses that depend on the visitor's session must never be stored.
 const PRIVATE_ROUTES = [
   "/auth/*",
@@ -223,6 +232,8 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profile/language",
         "/api/profiles/:slug",
         "/api/profiles/:slug/card.png",
+        "/api/profiles/:slug/badge.svg",
+        "/api/profiles/:slug/badge-card.svg",
         "/api/profiles/:slug/scraps",
         "/api/profiles/:slug/friends",
         "/api/profiles/:slug/friendship",
@@ -558,6 +569,59 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       "Content-Type": "image/png",
       "Cache-Control": "public, max-age=3600",
     });
+  });
+
+  // For a README. GitHub keeps its own copy for as long as the header allows.
+  app.get("/api/profiles/:slug/badge.svg", async (c) => {
+    const profile = await findPublicProfile(c);
+
+    if (profile instanceof Response) {
+      return profile;
+    }
+
+    if (!dependencies.fontMetrics) {
+      return c.json({ error: "Images are not available." }, 501);
+    }
+
+    return c.body(
+      buildSmallBadge(profile.locale ?? "en", dependencies.fontMetrics()),
+      200,
+      BADGE_HEADERS,
+    );
+  });
+
+  app.get("/api/profiles/:slug/badge-card.svg", async (c) => {
+    const profile = await findPublicProfile(c);
+
+    if (profile instanceof Response) {
+      return profile;
+    }
+
+    const { fontMetrics } = dependencies;
+
+    if (!fontMetrics) {
+      return c.json({ error: "Images are not available." }, 501);
+    }
+
+    const badge: ProfileBadge = {
+      slug: profile.slug,
+      username: profile.username,
+      name: profile.displayName ?? profile.name ?? profile.username,
+      mood: profile.mood,
+      locale: profile.locale ?? "en",
+      avatarUrl: profile.avatarUrl,
+    };
+    const image = await loadCardImage(badge, {
+      render: async () =>
+        new TextEncoder().encode(
+          buildCardBadge(badge, await loadAvatar(badge.avatarUrl, 168), fontMetrics()),
+        ),
+      cache: cacheStore(),
+      cacheOrigin: new URL(c.req.url).origin,
+      design: "badge-v1",
+    });
+
+    return c.body(image, 200, BADGE_HEADERS);
   });
 
   app.get("/api/repos", async (c) => {
