@@ -9,6 +9,7 @@ import readmeScrapsMigration from "../../migrations/0007_readme_scraps.sql?raw";
 import invitesMigration from "../../migrations/0008_invites.sql?raw";
 import storeLessMigration from "../../migrations/0009_store_less.sql?raw";
 import complimentsMigration from "../../migrations/0010_compliments.sql?raw";
+import scrapRepliesMigration from "../../migrations/0011_scrap_replies.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -23,6 +24,7 @@ const MIGRATIONS = [
   invitesMigration,
   storeLessMigration,
   complimentsMigration,
+  scrapRepliesMigration,
 ];
 
 export type TestDatabase = {

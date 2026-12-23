@@ -122,6 +122,17 @@ export type GitkutScrap = {
   createdAt: string;
   /** The owner of the page shows it on the card in their GitHub README. */
   onReadme?: boolean;
+  /** What this scrap answers. */
+  replyTo?: { authorName: string; message: string } | null;
+  /** What the owner of the page answered, on the page of the author. */
+  replies?: GitkutScrapReply[];
+};
+
+export type GitkutScrapReply = {
+  id: string;
+  authorName: string;
+  message: string;
+  createdAt: string;
 };
 
 export type GitkutScrapPage = {

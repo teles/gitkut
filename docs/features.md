@@ -34,6 +34,7 @@ Scraps are public messages left on someone's page.
 - Anyone can read them. Writing needs an account.
 - The list is newest first, in pages of 10. There is no other order.
 - Plain text, up to 500 characters. Replying writes on the page of whoever sent the scrap, as on Orkut.
+- A reply quotes the scrap it answers. What the owner of a page answered also shows there, under the scrap.
 - The author and the owner of the page can delete a scrap.
 - The owner sees how many arrived since the last visit. There is no e-mail or other notification.
 - The owner chooses who can write: anyone signed in, or only friends.

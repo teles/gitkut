@@ -44,14 +44,14 @@ export const en = {
   "privacy.keeps.page":
     "From your page: name, bio, mood, featured repositories, language and settings.",
   "privacy.keeps.social":
-    "What you do here: scraps, friendships and requests, compliments, blocks and reports.",
+    "What you do here: scraps and which one each reply answers, friendships and requests, compliments, blocks and reports.",
   "privacy.keeps.invites":
     "If someone invites you before you join: your GitHub number, username, name and photo, until you join or they cancel the invite.",
   "privacy.keeps.session":
     "When you signed in, so you stay signed in for up to 30 days. Cookies are only for signing in and for your language.",
   "privacy.who": "Who can see it",
   "privacy.who.everyone":
-    "Everyone: your page, your friends list, the scraps and the average of the compliments you got. Scraps are not private messages.",
+    "Everyone: your page, your friends list, the scraps, with their replies, and the average of the compliments you got. Scraps are not private messages.",
   "privacy.who.you":
     "Only you, on the site: requests, invites, the people you blocked and the compliments you gave. Whoever gets a compliment is not told who gave it, but can guess when they have few friends here. Moderators see reported scraps.",
   "privacy.who.admin":
@@ -248,7 +248,9 @@ export const en = {
   "scraps.signInToWrite": "Sign in with GitHub to leave a scrap",
   "scraps.reply": "Reply",
   "scraps.replyHint":
-    "Your reply is posted on their scrapbook, and they can show it on their GitHub.",
+    "Your reply is posted on their scrapbook, and they can show it on their GitHub. On your own page, it also shows under their scrap.",
+  "scraps.inReplyTo": (p: { name: string }) => `In reply to ${p.name}:`,
+  "scraps.replied": (p: { name: string }) => `${p.name} replied`,
   "scraps.replySent": (p: { username: string }) =>
     `Posted on @${p.username}'s scrapbook.`,
   "scraps.seeIt": "See it there",
@@ -600,14 +602,14 @@ export const ptBR: Translation = {
   "privacy.keeps.page":
     "Da sua página: nome, bio, humor, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
-    "O que você faz aqui: recados, amizades e pedidos, elogios, bloqueios e denúncias.",
+    "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, bloqueios e denúncias.",
   "privacy.keeps.invites":
     "Se alguém convidar você antes de você entrar: seu número, usuário, nome e foto do GitHub, até você entrar ou a pessoa cancelar o convite.",
   "privacy.keeps.session":
     "Quando você entrou, para manter o login por até 30 dias. Os cookies servem só para o login e para o idioma.",
   "privacy.who": "Quem pode ver",
   "privacy.who.everyone":
-    "Todo mundo: sua página, sua lista de amigos, os recados e a média dos elogios que você recebeu. Recado não é mensagem privada.",
+    "Todo mundo: sua página, sua lista de amigos, os recados, com as respostas, e a média dos elogios que você recebeu. Recado não é mensagem privada.",
   "privacy.who.you":
     "Só você, no site: pedidos, convites, as pessoas que você bloqueou e os elogios que você deu. Quem recebe um elogio não fica sabendo de quem veio, mas pode adivinhar quando tem poucos amigos aqui. Moderadores veem os recados denunciados.",
   "privacy.who.admin":
@@ -803,7 +805,9 @@ export const ptBR: Translation = {
   "scraps.signInToWrite": "Entre com o GitHub para deixar um recado",
   "scraps.reply": "Responder",
   "scraps.replyHint":
-    "Sua resposta vai para os recados da outra pessoa, que pode mostrá-la no GitHub.",
+    "Sua resposta vai para os recados da outra pessoa, que pode mostrá-la no GitHub. Na sua própria página, ela também aparece abaixo do recado.",
+  "scraps.inReplyTo": (p) => `Em resposta a ${p.name}:`,
+  "scraps.replied": (p) => `${p.name} respondeu`,
   "scraps.replySent": (p) => `Enviado para os recados de @${p.username}.`,
   "scraps.seeIt": "Ver lá",
   "scraps.delete": "Apagar",

@@ -54,7 +54,7 @@ const REPORT_REASONS: ReportReason[] = ["spam", "abuse", "other"];
 const failure = ref<{ id: string; message: string } | null>(null);
 const repliedTo = ref<string | null>(null);
 
-function when(scrap: GitkutScrap): string {
+function when(scrap: { createdAt: string }): string {
   return inBrowser.value
     ? formatGitkutDateTime(scrap.createdAt, locale.value)
     : formatGitkutDate(scrap.createdAt, locale.value);
@@ -213,6 +213,14 @@ async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
         </p>
 
         <p
+          v-if="scrap.replyTo"
+          class="mt-2 border-l-2 border-gitkut-line pl-2 text-xs leading-5 text-gitkut-muted"
+        >
+          {{ t("scraps.inReplyTo", { name: scrap.replyTo.authorName }) }}
+          <q class="line-clamp-2 break-words italic">{{ scrap.replyTo.message }}</q>
+        </p>
+
+        <p
           class="relative mt-2 whitespace-pre-line break-words rounded-lg border border-gitkut-line bg-white p-3 text-sm leading-5 text-gitkut-ink shadow-sm"
         >
           <span
@@ -220,6 +228,28 @@ async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
           />
           {{ scrap.message }}
         </p>
+
+        <ul
+          v-if="scrap.replies?.length"
+          class="mt-2 space-y-2 border-l-2 border-gitkut-pink pl-3"
+        >
+          <li v-for="reply in scrap.replies" :key="reply.id">
+            <p
+              class="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] font-bold text-gitkut-muted"
+            >
+              {{ t("scraps.replied", { name: reply.authorName }) }}
+              <span aria-hidden="true">·</span>
+              <time class="font-sans font-normal italic" :datetime="reply.createdAt">
+                {{ when(reply) }}
+              </time>
+            </p>
+            <p
+              class="whitespace-pre-line break-words text-sm leading-5 text-gitkut-ink"
+            >
+              {{ reply.message }}
+            </p>
+          </li>
+        </ul>
 
         <div
           v-if="

@@ -81,15 +81,14 @@ export function useScrapbook(options: {
       }
 
       try {
-        await postScrap(scrap.authorSlug, message, apiUrl);
+        await postScrap(scrap.authorSlug, message, apiUrl, scrap.id);
       } catch (cause) {
         return t(scrapErrorKey(cause));
       }
 
-      // Replying to the owner of this page lands on this very list.
-      if (scrap.authorSlug === slug.value) {
-        await refresh();
-      }
+      // The reply shows under the scrap when the owner of this page wrote it,
+      // and is a scrap of its own here when it was written to them.
+      await refresh();
 
       return "";
     },

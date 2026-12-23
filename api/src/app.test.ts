@@ -1460,6 +1460,8 @@ describe("scrapbook", () => {
         authorAvatarUrl: octocat.avatar_url,
         authorSlug: "octocat",
         onReadme: false,
+        replyTo: null,
+        replies: [],
       });
     });
 

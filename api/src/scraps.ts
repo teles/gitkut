@@ -22,6 +22,17 @@ export type ScrapRecord = {
   authorSlug: string | null;
   /** The owner of the page shows it on the card in their GitHub README. */
   onReadme: boolean;
+  /** What this scrap answers, while that one still exists. */
+  replyTo: { authorName: string; message: string } | null;
+  /** What the owner of the page answered, on the page of the author. */
+  replies: ScrapReply[];
+};
+
+export type ScrapReply = {
+  id: string;
+  message: string;
+  createdAt: string;
+  authorName: string;
 };
 
 export type ScrapAuthor = {
@@ -40,6 +51,16 @@ type ScrapRow = {
   author_avatar_url: string | null;
   author_slug: string | null;
   readme_at: string | null;
+  original_message: string | null;
+  original_author_name: string | null;
+};
+
+type ReplyRow = {
+  id: string;
+  message: string;
+  created_at: string;
+  author_name: string;
+  reply_to_scrap_id: string;
 };
 
 // The author's current name and avatar come from their account. The copy
@@ -52,12 +73,20 @@ const SCRAP_COLUMNS = `
   COALESCE(authors.username, scraps.author_username) AS author_username,
   COALESCE(author_profiles.display_name, authors.name, scraps.author_name) AS author_name,
   COALESCE(authors.avatar_url, scraps.author_avatar_url) AS author_avatar_url,
-  CASE WHEN author_profiles.is_public = 1 THEN author_profiles.slug END AS author_slug
+  CASE WHEN author_profiles.is_public = 1 THEN author_profiles.slug END AS author_slug,
+  originals.message AS original_message,
+  COALESCE(original_profiles.display_name, original_authors.name, originals.author_name)
+    AS original_author_name
 `;
 
 const SCRAP_JOINS = `
   LEFT JOIN users AS authors ON authors.id = scraps.author_user_id
   LEFT JOIN profiles AS author_profiles ON author_profiles.user_id = scraps.author_user_id
+  LEFT JOIN scraps AS originals
+    ON originals.id = scraps.reply_to_scrap_id AND originals.deleted_at IS NULL
+  LEFT JOIN users AS original_authors ON original_authors.id = originals.author_user_id
+  LEFT JOIN profiles AS original_profiles
+    ON original_profiles.user_id = originals.author_user_id
 `;
 
 // Control characters other than the line break, plus the invisible characters
@@ -120,7 +149,7 @@ export async function listScraps(
   const offset = (options.page - 1) * options.pageSize;
   const viewerId = options.viewerId ?? null;
 
-  const [rows, count] = await db.batch([
+  const [rows, count, replies] = await db.batch([
     db
       .prepare(
         `
@@ -136,10 +165,48 @@ export async function listScraps(
     db
       .prepare(`SELECT COUNT(*) AS total FROM scraps WHERE ${VISIBLE_SCRAPS}`)
       .bind(profileUserId, viewerId),
+    // Only what the owner of the page answered shows on it. Someone else's
+    // answer would put words here that the owner cannot take down.
+    db
+      .prepare(
+        `
+        SELECT
+          replies.id,
+          replies.message,
+          replies.created_at,
+          replies.reply_to_scrap_id,
+          COALESCE(profiles.display_name, users.name, replies.author_name) AS author_name
+        FROM scraps AS replies
+        LEFT JOIN users ON users.id = replies.author_user_id
+        LEFT JOIN profiles ON profiles.user_id = replies.author_user_id
+        WHERE replies.author_user_id = ?1
+          AND replies.deleted_at IS NULL
+          AND replies.reply_to_scrap_id IN (
+            SELECT scraps.id
+            FROM scraps
+            WHERE ${VISIBLE_SCRAPS}
+            ORDER BY scraps.created_at DESC, scraps.id DESC
+            LIMIT ?3 OFFSET ?4
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM scrap_reports
+            WHERE scrap_reports.scrap_id = replies.id
+              AND scrap_reports.reporter_user_id = ?2
+          )
+        ORDER BY replies.created_at, replies.id
+      `,
+      )
+      .bind(profileUserId, viewerId, options.pageSize, offset),
   ]);
+  const replyRows = (replies?.results ?? []) as ReplyRow[];
 
   return {
-    scraps: ((rows?.results ?? []) as ScrapRow[]).map(mapScrapRow),
+    scraps: ((rows?.results ?? []) as ScrapRow[]).map((row) =>
+      mapScrapRow(
+        row,
+        replyRows.filter((reply) => reply.reply_to_scrap_id === row.id),
+      ),
+    ),
     total: (count?.results?.[0] as { total: number } | undefined)?.total ?? 0,
   };
 }
@@ -180,7 +247,16 @@ export async function scrapCooldownSeconds(
 
 export async function createScrap(
   db: D1Database,
-  input: { profileUserId: string; author: ScrapAuthor; message: string },
+  input: {
+    profileUserId: string;
+    author: ScrapAuthor;
+    message: string;
+    /**
+     * The scrap it answers. It has to be one the owner of this page wrote; any
+     * other is left out, and so is one deleted in the meantime.
+     */
+    replyTo?: string | null;
+  },
   now: Date = new Date(),
 ): Promise<ScrapRecord> {
   const id = crypto.randomUUID();
@@ -196,9 +272,16 @@ export async function createScrap(
         author_username,
         author_avatar_url,
         message,
-        created_at
+        created_at,
+        reply_to_scrap_id
       )
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      VALUES (
+        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+        (
+          SELECT id FROM scraps
+          WHERE id = ?9 AND author_user_id = ?2 AND deleted_at IS NULL
+        )
+      )
     `,
     )
     .bind(
@@ -210,6 +293,7 @@ export async function createScrap(
       input.author.avatarUrl,
       input.message,
       now.toISOString(),
+      input.replyTo ?? null,
     )
     .run();
 
@@ -289,7 +373,7 @@ export async function markScrapsSeen(
   return seenAt;
 }
 
-function mapScrapRow(row: ScrapRow): ScrapRecord {
+function mapScrapRow(row: ScrapRow, replies: ReplyRow[] = []): ScrapRecord {
   return {
     id: row.id,
     message: row.message,
@@ -299,5 +383,15 @@ function mapScrapRow(row: ScrapRow): ScrapRecord {
     authorAvatarUrl: row.author_avatar_url,
     authorSlug: row.author_slug,
     onReadme: row.readme_at !== null,
+    replyTo:
+      row.original_message !== null && row.original_author_name !== null
+        ? { authorName: row.original_author_name, message: row.original_message }
+        : null,
+    replies: replies.map((reply) => ({
+      id: reply.id,
+      message: reply.message,
+      createdAt: reply.created_at,
+      authorName: reply.author_name,
+    })),
   };
 }

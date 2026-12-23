@@ -953,6 +953,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         avatarUrl: author.avatarUrl,
       },
       message,
+      replyTo: typeof body.replyTo === "string" ? body.replyTo : null,
     });
 
     return c.json({ scrap }, 201);

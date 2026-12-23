@@ -219,13 +219,15 @@ export async function postScrap(
   slug: string,
   message: string,
   apiUrl?: string,
+  /** The scrap being answered. */
+  replyTo?: string,
 ): Promise<GitkutScrap> {
   const data = await requestJson<unknown>(
     `/api/profiles/${encodeURIComponent(slug)}/scraps`,
     {
       apiUrl,
       method: "POST",
-      body: { message },
+      body: { message, replyTo },
     },
   );
 
@@ -914,7 +916,23 @@ function isGitkutScrap(value: unknown): value is GitkutScrap {
     (typeof value.authorAvatarUrl === "string" || value.authorAvatarUrl === null) &&
     (typeof value.authorSlug === "string" || value.authorSlug === null) &&
     typeof value.message === "string" &&
-    typeof value.createdAt === "string"
+    typeof value.createdAt === "string" &&
+    // An API one release behind sends neither of these.
+    (value.replyTo === undefined ||
+      value.replyTo === null ||
+      (isRecord(value.replyTo) &&
+        typeof value.replyTo.authorName === "string" &&
+        typeof value.replyTo.message === "string")) &&
+    (value.replies === undefined ||
+      (Array.isArray(value.replies) &&
+        value.replies.every(
+          (reply) =>
+            isRecord(reply) &&
+            typeof reply.id === "string" &&
+            typeof reply.authorName === "string" &&
+            typeof reply.message === "string" &&
+            typeof reply.createdAt === "string",
+        )))
   );
 }
 

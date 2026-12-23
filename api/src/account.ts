@@ -45,10 +45,16 @@ export async function exportAccount(db: D1Database, userId: string) {
       FROM profiles WHERE user_id = ?1`),
     all(`SELECT repo_id, repo_name, repo_url, position
       FROM featured_repos WHERE user_id = ?1 ORDER BY position`),
-    all(`SELECT author_username AS "from", message, created_at, readme_at
+    all(`SELECT author_username AS "from", message, created_at, readme_at,
+        (SELECT message FROM scraps AS originals
+          WHERE originals.id = scraps.reply_to_scrap_id
+            AND originals.deleted_at IS NULL) AS in_reply_to
       FROM scraps WHERE profile_user_id = ?1 AND deleted_at IS NULL
       ORDER BY created_at`),
-    all(`SELECT users.username AS "to", scraps.message, scraps.created_at
+    all(`SELECT users.username AS "to", scraps.message, scraps.created_at,
+        (SELECT message FROM scraps AS originals
+          WHERE originals.id = scraps.reply_to_scrap_id
+            AND originals.deleted_at IS NULL) AS in_reply_to
       FROM scraps INNER JOIN users ON users.id = scraps.profile_user_id
       WHERE scraps.author_user_id = ?1 AND scraps.deleted_at IS NULL
       ORDER BY scraps.created_at`),

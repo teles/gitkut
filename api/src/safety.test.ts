@@ -530,3 +530,100 @@ describe("GET /api/account/export", () => {
     expect(text).not.toContain("id_hash");
   });
 });
+
+describe("replies to scraps", () => {
+  type Listed = {
+    id: string;
+    message: string;
+    replyTo: { authorName: string; message: string } | null;
+    replies: { message: string }[];
+  };
+
+  async function list(who: Person | null, page: Person): Promise<Listed[]> {
+    const response = await call(who, "GET", `/api/profiles/${page}/scraps`);
+
+    return ((await response.json()) as { scraps: Listed[] }).scraps;
+  }
+
+  async function reply(who: Person, to: Person, scrapId: string, message: string) {
+    const response = await call(who, "POST", `/api/profiles/${to}/scraps`, {
+      message,
+      replyTo: scrapId,
+    });
+
+    expect(response.status).toBe(201);
+
+    return ((await response.json()) as { scrap: Listed }).scrap;
+  }
+
+  it("shows on both pages which scrap was answered", async () => {
+    const original = await write("mona", "teles", "Tudo bem?");
+    await write("mona", "teles", "Outro assunto");
+    const answer = await reply("teles", "mona", original, "Tudo!");
+
+    expect(answer.replyTo).toEqual({ authorName: "mona", message: "Tudo bem?" });
+    expect(await list(null, "mona")).toMatchObject([
+      { message: "Tudo!", replyTo: { message: "Tudo bem?" }, replies: [] },
+    ]);
+
+    const mine = await list(null, "teles");
+
+    expect(mine).toHaveLength(2);
+    expect(mine.find(({ id }) => id === original)?.replies).toMatchObject([
+      { message: "Tudo!" },
+    ]);
+    expect(mine.find(({ id }) => id !== original)?.replies).toEqual([]);
+  });
+
+  it("shows on a page only what its owner answered", async () => {
+    const original = await write("mona", "teles");
+    await reply("hubot", "mona", original, "Eu também acho");
+
+    expect((await list(null, "teles"))[0]?.replies).toEqual([]);
+    expect((await list(null, "mona"))[0]?.replyTo?.message).toBe("Oi!");
+  });
+
+  it("answers nothing when the scrap is not by the owner of the page", async () => {
+    const original = await write("hubot", "teles");
+
+    expect((await reply("teles", "mona", original, "Oi")).replyTo).toBeNull();
+    expect((await reply("teles", "mona", "nope", "Oi")).replyTo).toBeNull();
+  });
+
+  it("stops quoting a deleted scrap and stops showing a deleted reply", async () => {
+    const first = await write("mona", "teles", "Um");
+    const second = await write("mona", "teles", "Dois");
+    await reply("teles", "mona", first, "Resposta um");
+    const { id } = await reply("teles", "mona", second, "Resposta dois");
+
+    await call("mona", "DELETE", `/api/scraps/${first}`);
+    await call("mona", "DELETE", `/api/scraps/${id}`);
+
+    expect(await list(null, "mona")).toMatchObject([
+      { message: "Resposta um", replyTo: null },
+    ]);
+    expect(await list(null, "teles")).toMatchObject([{ message: "Dois", replies: [] }]);
+  });
+
+  it("hides a reply from whoever reported it", async () => {
+    const original = await write("mona", "teles");
+    const { id } = await reply("teles", "mona", original, "Que chato");
+
+    await call("hubot", "POST", `/api/scraps/${id}/report`, { reason: "abuse" });
+
+    expect((await list("hubot", "teles"))[0]?.replies).toEqual([]);
+    expect((await list(null, "teles"))[0]?.replies).toHaveLength(1);
+  });
+
+  it("outlives the account that wrote the original", async () => {
+    const original = await write("mona", "teles");
+    const { id } = await reply("teles", "mona", original, "Oi, mona");
+    const answer = await reply("mona", "teles", id, "Tchau");
+
+    expect(answer.replyTo?.message).toBe("Oi, mona");
+    expect(
+      (await call("mona", "DELETE", "/api/account", { confirm: "mona" })).status,
+    ).toBe(200);
+    expect(await list(null, "teles")).toEqual([]);
+  });
+});
