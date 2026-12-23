@@ -5,6 +5,7 @@ import {
   gitkutFriendRequestsFixture,
   gitkutFriendSuggestionsFixture,
   gitkutInvitesFixture,
+  gitkutSentRequestsFixture,
 } from "../mocks/fixtures/friends";
 import { gitkutMeFixture } from "../mocks/fixtures/user";
 
@@ -20,10 +21,12 @@ export const Default: Story = {
   args: {
     me: { ...gitkutMeFixture, friendRequests: 2 },
     requests: gitkutFriendRequestsFixture,
+    sent: gitkutSentRequestsFixture,
     suggestions: gitkutFriendSuggestionsFixture,
     friends: gitkutFriendPageFixture,
     accept: async () => ({ relation: "friends" }),
     ignore: async () => ({ relation: "none" }),
+    cancel: async () => ({ relation: "none" }),
     add: async () => ({ relation: "sent" }),
     invites: gitkutInvitesFixture,
     invite: async (username) => ({ username }),
@@ -41,6 +44,7 @@ export const NewHere: Story = {
     ...Default.args,
     me: { ...gitkutMeFixture, friendRequests: 0 },
     requests: [],
+    sent: { requests: [], total: 0 },
     invites: [],
     suggestions: {
       suggestions: [],
@@ -61,5 +65,13 @@ export const GitHubUnavailable: Story = {
       followingNotOnGitkut: 0,
       unavailable: true,
     },
+  },
+};
+
+/** Everyone from their GitHub who is here was already asked. */
+export const EveryoneAsked: Story = {
+  args: {
+    ...NewHere.args,
+    sent: gitkutSentRequestsFixture,
   },
 };

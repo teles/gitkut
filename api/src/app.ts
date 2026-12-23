@@ -44,6 +44,7 @@ import {
   getRelation,
   listFriends,
   listIncomingRequests,
+  listSentRequests,
   removeFriendship,
   requestFriendship,
 } from "./friendships.js";
@@ -319,6 +320,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/scrapbook/settings",
         "/api/friends",
         "/api/friends/requests",
+        "/api/friends/requests/sent",
         "/api/friends/suggestions",
         "/api/invites",
         "/api/invites/:username",
@@ -1369,6 +1371,16 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     return c.json({ requests: await listIncomingRequests(database(c), user.userId) });
+  });
+
+  app.get("/api/friends/requests/sent", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json(await listSentRequests(database(c), user.userId));
   });
 
   // People to add, found through GitHub: who the user follows there and who

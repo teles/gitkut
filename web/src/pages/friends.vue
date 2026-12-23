@@ -7,6 +7,7 @@ import {
   getFriendRequests,
   getFriendSuggestions,
   getInvites,
+  getSentRequests,
   invitePerson,
   removeFriendship,
   requestFriendship,
@@ -50,6 +51,13 @@ const requestsRequest = useAsyncData<GitkutFriendRequest[] | null>(
         )
       : Promise.resolve([]),
 );
+const sentRequest = useAsyncData("sent-requests", () =>
+  me.value
+    ? getSentRequests({ apiUrl: session.apiUrl, headers: requestHeaders }).catch(
+        () => null,
+      )
+    : Promise.resolve(null),
+);
 // Suggestions read who the person follows on GitHub, which can take a moment:
 // the browser asks for them once the page is on screen.
 const suggestionsRequest = useAsyncData(
@@ -64,7 +72,7 @@ const invitesRequest = useAsyncData("invites", () =>
     : Promise.resolve([]),
 );
 
-await Promise.all([friendList.ready, requestsRequest, invitesRequest]);
+await Promise.all([friendList.ready, requestsRequest, sentRequest, invitesRequest]);
 
 async function invite(username: string) {
   try {
@@ -124,6 +132,10 @@ function action(
         await friendList.refresh();
       }
 
+      if (relation === "sent") {
+        await sentRequest.refresh();
+      }
+
       return { relation };
     } catch (cause) {
       return { error: t(friendshipErrorKey(cause)) };
@@ -134,6 +146,18 @@ function action(
 const accept = action(requestFriendship);
 const ignore = action(removeFriendship);
 const add = action(requestFriendship);
+const removeRequest = action(removeFriendship);
+
+const cancel: PersonAction = async (friend) => {
+  const result = await removeRequest(friend);
+
+  if (!result.error) {
+    // Whoever is not asked any more can be suggested again.
+    await Promise.all([sentRequest.refresh(), suggestionsRequest.refresh()]);
+  }
+
+  return result;
+};
 
 useHead(() => ({ title: `${t("nav.friends")} | Gitkut` }));
 </script>
@@ -151,6 +175,8 @@ useHead(() => ({ title: `${t("nav.friends")} | Gitkut` }));
     :accept="accept"
     :ignore="ignore"
     :add="add"
+    :sent="sentRequest.data.value ?? null"
+    :cancel="cancel"
     :invites="invitesRequest.data.value ?? null"
     :invite="invite"
     :cancel-invite="undoInvite"

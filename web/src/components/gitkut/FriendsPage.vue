@@ -10,6 +10,7 @@ import type {
   GitkutFriendSuggestions,
   GitkutInvite,
   GitkutMe,
+  GitkutSentRequests,
   SuggestionReason,
 } from "../../types/gitkut";
 import { myFriendsPath } from "../../utils/friends";
@@ -37,6 +38,8 @@ const props = withDefaults(
     me: GitkutMe;
     /** Requests waiting for an answer, or null when they could not be loaded. */
     requests: GitkutFriendRequest[] | null;
+    /** Requests this person sent, still open. Null when they could not be loaded. */
+    sent: GitkutSentRequests | null;
     /** Null while they load, or when they could not be loaded. */
     suggestions: GitkutFriendSuggestions | null;
     /** The suggestions could not be loaded. */
@@ -44,6 +47,8 @@ const props = withDefaults(
     friends: GitkutFriendPage | null;
     accept: PersonAction;
     ignore: PersonAction;
+    /** Takes back a request this person sent. */
+    cancel: PersonAction;
     add: PersonAction;
     /** People invited who are not here yet. */
     invites: GitkutInvite[] | null;
@@ -195,6 +200,55 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
           </p>
         </RetroCard>
 
+        <RetroCard
+          v-if="!sent || sent.total > 0"
+          id="sent"
+          class="scroll-mt-24"
+          :title="t('friendsPage.sent', { count: sent?.total ?? 0 })"
+        >
+          <template #icon>
+            <Clock class="h-5 w-5 text-gitkut-primary" />
+          </template>
+
+          <p v-if="!sent" class="text-sm text-gitkut-muted" role="alert">
+            {{ t("friendsPage.sent.error") }}
+          </p>
+          <template v-else>
+            <p class="mb-3 text-sm text-gitkut-muted">
+              {{ t("friendsPage.sent.hint") }}
+            </p>
+            <ul class="grid grid-cols-1 gap-2 md:grid-cols-2">
+              <li v-for="person in sent.requests" :key="person.username">
+                <FriendRow
+                  :friend="person"
+                  :note="
+                    t('friendsPage.sent.since', {
+                      date: formatGitkutDate(person.createdAt, locale),
+                    })
+                  "
+                >
+                  <RetroButton
+                    v-if="person.slug"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="busy[person.username]"
+                    @click="run(person, cancel)"
+                  >
+                    {{ t("friendship.cancel") }}
+                  </RetroButton>
+                  <p
+                    v-if="errors[person.username]"
+                    class="w-full text-xs text-gitkut-primaryDark"
+                    role="alert"
+                  >
+                    {{ errors[person.username] }}
+                  </p>
+                </FriendRow>
+              </li>
+            </ul>
+          </template>
+        </RetroCard>
+
         <div id="invite" class="scroll-mt-24">
           <InviteCard
             :slug="me.slug"
@@ -275,7 +329,11 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
             v-else
             class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"
           >
-            {{ t("friendsPage.suggestions.empty") }}
+            {{
+              sent?.total
+                ? t("friendsPage.suggestions.allAsked")
+                : t("friendsPage.suggestions.empty")
+            }}
           </p>
         </RetroCard>
 

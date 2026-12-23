@@ -5,6 +5,7 @@ import {
   gitkutFriendshipFixture,
   gitkutFriendSuggestionsFixture,
   gitkutInvitesFixture,
+  gitkutSentRequestsFixture,
 } from "./fixtures/friends";
 import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutBlockedFixture, gitkutReportedScrapsFixture } from "./fixtures/safety";
@@ -136,6 +137,9 @@ export const handlers = [
   }),
   http.get("*/api/friends/requests", () => {
     return HttpResponse.json({ requests: gitkutFriendRequestsFixture });
+  }),
+  http.get("*/api/friends/requests/sent", () => {
+    return HttpResponse.json(gitkutSentRequestsFixture);
   }),
   http.get("*/api/friends/suggestions", () => {
     return HttpResponse.json(gitkutFriendSuggestionsFixture);

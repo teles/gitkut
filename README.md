@@ -411,7 +411,7 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `GET /api/profiles/:slug/friendship`: diz onde o usuario autenticado esta com o dono do perfil (`none`, `sent`, `received`, `friends`) e os amigos em comum.
 - `POST /api/profiles/:slug/friendship`: pede amizade, ou aceita quando a outra pessoa ja tinha pedido.
 - `DELETE /api/profiles/:slug/friendship`: cancela um pedido enviado, ignora um recebido ou desfaz a amizade.
-- `GET /api/friends`, `GET /api/friends/requests`, `GET /api/friends/suggestions`: os amigos, os pedidos recebidos e as sugestoes do GitHub do usuario autenticado.
+- `GET /api/friends`, `GET /api/friends/requests`, `GET /api/friends/requests/sent`, `GET /api/friends/suggestions`: os amigos, os pedidos recebidos, os pedidos enviados (um pedido ignorado continua aparecendo como enviado) e as sugestoes do GitHub do usuario autenticado.
 
 Os dados do GitHub (usuario e repositorios) sao uma copia renovada a cada 10
 minutos. `GET /api/me?refresh=1` e `GET /api/repos?refresh=1`, usados pelo botao

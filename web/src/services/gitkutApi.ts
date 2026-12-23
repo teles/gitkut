@@ -18,6 +18,7 @@ import type {
   GitkutReportedScrap,
   GitkutRepoStats,
   GitkutScrap,
+  GitkutSentRequests,
   GitkutScrapPage,
   GitkutUser,
   ReadmeNode,
@@ -497,6 +498,30 @@ export async function getFriendRequests(
   }
 
   return data.requests as GitkutFriendRequest[];
+}
+
+export async function getSentRequests(
+  options: SessionRequest = {},
+): Promise<GitkutSentRequests> {
+  const data = await requestJson<unknown>("/api/friends/requests/sent", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    typeof data.total !== "number" ||
+    !Array.isArray(data.requests) ||
+    !data.requests.every(
+      (request) =>
+        isGitkutFriend(request) &&
+        typeof (request as Record<string, unknown>).createdAt === "string",
+    )
+  ) {
+    throw new GitkutApiError("Invalid response while loading the sent requests.");
+  }
+
+  return data as GitkutSentRequests;
 }
 
 export async function getFriendSuggestions(

@@ -414,6 +414,13 @@ export const en = {
   "friendsPage.requests.inCommon": (p: { count: number }) =>
     p.count === 1 ? "1 friend in common" : `${p.count} friends in common`,
   "friendsPage.requests.asked": (p: { date: string }) => `Asked on ${p.date}`,
+  "friendsPage.sent": (p: { count: number }) => `Requests you sent (${p.count})`,
+  "friendsPage.sent.hint":
+    "They see your request when they open Gitkut, which sends no email.",
+  "friendsPage.sent.since": (p: { date: string }) => `Sent on ${p.date}`,
+  "friendsPage.sent.error": "The requests you sent could not be loaded right now.",
+  "friendsPage.suggestions.allAsked":
+    "Nobody new: you are already in touch with everyone from your GitHub who is here.",
   "friendsPage.suggestions": "From your GitHub",
   "friendsPage.suggestions.hint":
     "People on Gitkut whom you follow on GitHub, or who follow you. Nothing else picks them.",
@@ -917,6 +924,13 @@ export const ptBR: Translation = {
   "friendsPage.requests.inCommon": (p) =>
     p.count === 1 ? "1 amigo em comum" : `${p.count} amigos em comum`,
   "friendsPage.requests.asked": (p) => `Pediu em ${p.date}`,
+  "friendsPage.sent": (p) => `Pedidos enviados (${p.count})`,
+  "friendsPage.sent.hint":
+    "A pessoa vê o pedido quando abre o Gitkut, que não manda e-mail.",
+  "friendsPage.sent.since": (p) => `Enviado em ${p.date}`,
+  "friendsPage.sent.error": "Não deu para carregar os pedidos que você enviou.",
+  "friendsPage.suggestions.allAsked":
+    "Ninguém novo: você já está em contato com todo mundo do seu GitHub que está aqui.",
   "friendsPage.suggestions": "Do seu GitHub",
   "friendsPage.suggestions.hint":
     "Gente no Gitkut que você segue no GitHub ou que segue você. Nada além disso escolhe quem aparece.",

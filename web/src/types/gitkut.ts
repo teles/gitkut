@@ -181,6 +181,12 @@ export type GitkutFriendRequest = GitkutFriend & {
   friendsInCommon: number;
 };
 
+/** Friend requests the person sent and nobody has said yes to. */
+export type GitkutSentRequests = {
+  requests: (GitkutFriend & { createdAt: string })[];
+  total: number;
+};
+
 /** Why someone is suggested: the only source is who follows whom on GitHub. */
 export type SuggestionReason = "mutual" | "following" | "follower";
 

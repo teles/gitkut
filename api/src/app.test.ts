@@ -2222,6 +2222,78 @@ describe("friendships", () => {
       });
     });
 
+    describe("the requests someone sent", () => {
+      async function sent(session: string) {
+        const response = await call("GET", "/api/friends/requests/sent", { session });
+
+        return (await response.json()) as {
+          requests: { username: string; createdAt: string }[];
+          total: number;
+        };
+      }
+
+      it("lists them newest first, only for the one who sent them", async () => {
+        await ask(teles, "octocat");
+        vi.setSystemTime(NOW + MINUTE);
+        await ask(teles, "hubot");
+
+        const response = await call("GET", "/api/friends/requests/sent", {
+          session: teles,
+        });
+
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect(await response.json()).toEqual({
+          requests: [
+            {
+              username: "hubot",
+              name: "Hubot",
+              avatarUrl: hubot.avatar_url,
+              slug: "hubot",
+              createdAt: new Date(NOW + MINUTE).toISOString(),
+            },
+            {
+              username: "octocat",
+              name: "The Octocat",
+              avatarUrl: octocat.avatar_url,
+              slug: "octocat",
+              createdAt: new Date(NOW).toISOString(),
+            },
+          ],
+          total: 2,
+        });
+        expect(await sent(octo)).toEqual({ requests: [], total: 0 });
+      });
+
+      it("looks exactly the same after the other person ignores it", async () => {
+        await ask(teles, "octocat");
+        const before = await sent(teles);
+
+        await undo(octo, "teles");
+
+        expect(before.total).toBe(1);
+        expect(await sent(teles)).toEqual(before);
+      });
+
+      it("drops one that was cancelled or accepted", async () => {
+        await ask(teles, "octocat");
+        await ask(teles, "hubot");
+
+        await undo(teles, "octocat");
+        expect((await sent(teles)).requests.map((one) => one.username)).toEqual([
+          "hubot",
+        ]);
+
+        await ask(hub, "teles");
+        expect(await sent(teles)).toEqual({ requests: [], total: 0 });
+      });
+
+      it("requires a session", async () => {
+        const response = await call("GET", "/api/friends/requests/sent");
+
+        expect(response.status).toBe(401);
+      });
+    });
+
     it("removes everything about an account that is deleted", async () => {
       await befriend(teles, "teles", octo, "octocat");
       await ask(hub, "teles");

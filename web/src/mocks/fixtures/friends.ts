@@ -5,6 +5,7 @@ import type {
   GitkutFriendship,
   GitkutFriendSuggestions,
   GitkutInvite,
+  GitkutSentRequests,
 } from "../../types/gitkut";
 
 function friend(username: string, name: string, id: number): GitkutFriend {
@@ -76,3 +77,11 @@ export const gitkutInvitesFixture: GitkutInvite[] = [
     createdAt: "2026-12-20T12:00:00Z",
   },
 ];
+
+export const gitkutSentRequestsFixture: GitkutSentRequests = {
+  requests: [
+    { ...friend("rafa", "Rafa Melo", 2003), createdAt: "2026-12-23T18:00:00Z" },
+    { ...friend("tina", "Tina Reis", 2004), createdAt: "2026-12-20T10:00:00Z" },
+  ],
+  total: 2,
+};

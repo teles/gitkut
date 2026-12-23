@@ -4,6 +4,7 @@ export const FRIENDS_MAX_PAGE_SIZE = 48;
 export const FRIEND_REQUESTS_PER_DAY = 50;
 /** The open requests shown to someone at once. */
 const INCOMING_REQUESTS_LIMIT = 50;
+const SENT_REQUESTS_LIMIT = 100;
 // D1 accepts at most 100 bound values in one statement.
 const MAX_BOUND_VALUES = 90;
 
@@ -32,6 +33,8 @@ export type FriendRequestRecord = FriendCard & {
   createdAt: string;
   friendsInCommon: number;
 };
+
+export type SentRequestRecord = FriendCard & { createdAt: string };
 
 export type SuggestionReason = "mutual" | "following" | "follower";
 
@@ -403,6 +406,52 @@ export async function listIncomingRequests(
       friendsInCommon: await countFriendsInCommon(db, userId, row.requester_id),
     })),
   );
+}
+
+/**
+ * The requests the user sent that have no yes yet, newest first. An ignored
+ * one is listed like any other: whoever sent it must not be able to tell.
+ */
+export async function listSentRequests(
+  db: D1Database,
+  userId: string,
+): Promise<{ requests: SentRequestRecord[]; total: number }> {
+  const [rows, count] = await db.batch([
+    db
+      .prepare(
+        `
+        SELECT
+          ${cardColumns("users", "profiles")},
+          friendships.created_at AS created_at
+        FROM friendships
+        INNER JOIN users ON users.id =
+          CASE WHEN friendships.user_low = ?1
+            THEN friendships.user_high ELSE friendships.user_low END
+        INNER JOIN profiles ON profiles.user_id = users.id
+        WHERE friendships.requester_user_id = ?1
+          AND friendships.status != 'accepted'
+        ORDER BY friendships.created_at DESC, users.username
+        LIMIT ?2
+      `,
+      )
+      .bind(userId, SENT_REQUESTS_LIMIT),
+    db
+      .prepare(
+        `
+        SELECT COUNT(*) AS total
+        FROM friendships
+        WHERE requester_user_id = ?1 AND status != 'accepted'
+      `,
+      )
+      .bind(userId),
+  ]);
+
+  return {
+    requests: ((rows?.results ?? []) as (CardRow & { created_at: string })[]).map(
+      (row) => ({ ...mapCard(row), createdAt: row.created_at }),
+    ),
+    total: (count?.results?.[0] as { total: number } | undefined)?.total ?? 0,
+  };
 }
 
 export async function countIncomingRequests(
