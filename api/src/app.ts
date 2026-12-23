@@ -2,8 +2,16 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { deleteAccount } from "./account.js";
 import { loadAvatar } from "./avatar.js";
 import { buildCardBadge, buildSmallBadge, type ProfileBadge } from "./badge.js";
+import {
+  blockUser,
+  findBlocks,
+  findUserIdByUsername,
+  listBlocked,
+  unblockUser,
+} from "./blocks.js";
 import { CARD_REPOS, type ProfileCard } from "./cardLayout.js";
 import { isLocalHostname, type GitkutConfig, type WorkerBindings } from "./config.js";
 import {
@@ -58,6 +66,12 @@ import {
   saveProfile,
   summarizeRepos,
 } from "./profileEditing.js";
+import {
+  isReportReason,
+  listReportedScraps,
+  reportScrap,
+  resolveReports,
+} from "./reports.js";
 import {
   countNewScraps,
   createScrap,
@@ -122,6 +136,12 @@ const PRIVATE_ROUTES = [
   "/api/friends",
   "/api/friends/*",
   "/api/profiles/:slug/friendship",
+  // Public, but what a signed-in person blocked or reported is left out.
+  "/api/profiles/:slug/scraps",
+  "/api/account",
+  "/api/blocks",
+  "/api/blocks/*",
+  "/api/moderation/*",
 ];
 // How many suggestions and friends-in-common one answer carries.
 const SUGGESTIONS_LIMIT = 24;
@@ -204,9 +224,36 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       const origin = c.req.header("origin");
 
       if (!origin || !config.corsAllowedOrigins.includes(origin)) {
+        logSecurityEvent("origin_refused", { path: c.req.path });
+
         return c.json(
           { error: "Requests that change data must come from the Gitkut web app." },
           403,
+        );
+      }
+    }
+
+    await next();
+  });
+
+  // The limits on scraps, requests and reports are per account. This one is per
+  // address and comes before any account is known.
+  app.use("*", async (c, next) => {
+    const limiter = c.env?.WRITE_LIMITER;
+    const address = c.req.header("cf-connecting-ip");
+    const limited =
+      !SAFE_METHODS.has(c.req.method) || c.req.path.startsWith("/auth/github");
+
+    if (limiter && address && limited) {
+      const { success } = await limiter.limit({ key: address });
+
+      if (!success) {
+        logSecurityEvent("address_rate_limited", { path: c.req.path });
+        c.header("Retry-After", "60");
+
+        return c.json(
+          { error: "Too many requests. Try again in a minute.", code: "rate_limited" },
+          429,
         );
       }
     }
@@ -239,6 +286,9 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profiles/:slug/friendship",
         "/api/repos",
         "/api/scraps/:id",
+        "/api/scraps/:id/report",
+        "/api/blocks",
+        "/api/account",
         "/api/scrapbook/seen",
         "/api/scrapbook/settings",
         "/api/friends",
@@ -405,6 +455,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       friendRequests,
       whoCanWrite: profile.scrapsPolicy,
       locale: profile.locale,
+      moderator: isModerator(profile),
     });
   });
 
@@ -653,6 +704,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     const { scraps, total } = await listScraps(database(c), owner.userId, {
       page,
       pageSize,
+      viewerId: (await findViewer(c))?.userId,
     });
 
     return c.json({ scraps, page, pageSize, total });
@@ -669,6 +721,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     if (owner instanceof Response) {
       return owner;
+    }
+
+    const refusal = await refuseWhenBlocked(c, author, owner);
+
+    if (refusal) {
+      return refusal;
     }
 
     // The owner can keep their scrapbook for friends only. They can always
@@ -744,6 +802,158 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return deleted
       ? c.json({ ok: true })
       : c.json({ error: "Scrap was not found." }, 404);
+  });
+
+  // Sends a scrap to the moderators and stops showing it to whoever reported it.
+  app.post("/api/scraps/:id/report", async (c) => {
+    const reporter = await authenticate(c);
+
+    if (reporter instanceof Response) {
+      return reporter;
+    }
+
+    const { reason } = await readJsonBody(c);
+
+    if (!isReportReason(reason)) {
+      return c.json(
+        { error: 'reason must be "spam", "abuse" or "other".', code: "invalid_reason" },
+        400,
+      );
+    }
+
+    const outcome = await reportScrap(database(c), {
+      scrapId: c.req.param("id"),
+      reporterId: reporter.userId,
+      reason,
+    });
+
+    switch (outcome) {
+      case "not_found":
+        return c.json({ error: "Scrap was not found." }, 404);
+      case "own_scrap":
+        return c.json(
+          { error: "You can delete your own scrap instead.", code: "own_scrap" },
+          400,
+        );
+      case "rate_limited":
+        c.header("Retry-After", "3600");
+
+        return c.json(
+          {
+            error: "You have sent many reports today. Try again later.",
+            code: "rate_limited",
+          },
+          429,
+        );
+      case "reported":
+        logSecurityEvent("scrap_reported", { reason });
+
+        return c.json({ ok: true }, 201);
+    }
+  });
+
+  app.get("/api/blocks", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json({ blocked: await listBlocked(database(c), user.userId) });
+  });
+
+  // Blocks and unblocks by username, not by page: it has to work for someone
+  // whose page is private too.
+  app.on(["POST", "DELETE"], "/api/blocks/:username", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const otherId = await findUserIdByUsername(database(c), c.req.param("username"));
+
+    if (!otherId) {
+      return c.json({ error: "This person is not on Gitkut." }, 404);
+    }
+
+    if (otherId === user.userId) {
+      return c.json({ error: "You cannot block yourself.", code: "self" }, 400);
+    }
+
+    const blocking = c.req.method === "POST";
+
+    await (blocking ? blockUser : unblockUser)(database(c), user.userId, otherId);
+
+    return c.json({ blocked: blocking });
+  });
+
+  // Deletes the account for good. The username has to come along, so nothing
+  // but a deliberate request gets here.
+  app.delete("/api/account", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const { confirm } = await readJsonBody(c);
+
+    if (
+      typeof confirm !== "string" ||
+      confirm.trim().toLowerCase() !== user.username.toLowerCase()
+    ) {
+      return c.json(
+        {
+          error: "confirm must be your username.",
+          code: "not_confirmed",
+        },
+        400,
+      );
+    }
+
+    await deleteAccount(database(c), user.userId);
+    expireSessionCookies(c, config);
+    logSecurityEvent("account_deleted");
+
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/moderation/reports", async (c) => {
+    const moderator = await authenticateModerator(c);
+
+    if (moderator instanceof Response) {
+      return moderator;
+    }
+
+    return c.json({ reports: await listReportedScraps(database(c)) });
+  });
+
+  app.post("/api/moderation/scraps/:id", async (c) => {
+    const moderator = await authenticateModerator(c);
+
+    if (moderator instanceof Response) {
+      return moderator;
+    }
+
+    const { action } = await readJsonBody(c);
+
+    if (action !== "remove" && action !== "keep") {
+      return c.json(
+        { error: 'action must be "remove" or "keep".', code: "invalid_action" },
+        400,
+      );
+    }
+
+    const resolved = await resolveReports(database(c), c.req.param("id"), action);
+
+    if (!resolved) {
+      return c.json({ error: "There is no open report about this scrap." }, 404);
+    }
+
+    logSecurityEvent("report_resolved", { action });
+
+    return c.json({ ok: true });
   });
 
   // Called when the owner opens their scrapbook: from here on, only scraps
@@ -846,11 +1056,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return owner;
     }
 
-    const { relation, since } = await getRelation(
-      database(c),
-      viewer.userId,
-      owner.userId,
-    );
+    const { blocking } = await findBlocks(database(c), viewer.userId, owner.userId);
+    const { relation, since } = blocking
+      ? { relation: "blocked" as const, since: null }
+      : await getRelation(database(c), viewer.userId, owner.userId);
     const inCommon =
       relation === "self"
         ? { friends: [], total: 0 }
@@ -884,6 +1093,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         { error: "You cannot be friends with yourself.", code: "self" },
         400,
       );
+    }
+
+    const refusal = await refuseWhenBlocked(c, viewer, owner);
+
+    if (refusal) {
+      return refusal;
     }
 
     // Only a brand new request counts toward the daily limit.
@@ -1022,6 +1237,54 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return profile ?? c.json({ error: "Public profile was not found." }, 404);
   }
 
+  /** The signed-in person, or null, for answers that anyone may read. */
+  async function findViewer(c: Context<AppEnv>): Promise<GitkutProfileRecord | null> {
+    const sessionId = getCookie(c, SESSION_COOKIE);
+
+    return sessionId ? findGitkutProfileBySessionId(c.env.DB, sessionId) : null;
+  }
+
+  function isModerator(profile: GitkutProfileRecord): boolean {
+    return config.moderatorGitHubIds.includes(profile.githubId);
+  }
+
+  // To anyone else these routes look like they do not exist.
+  async function authenticateModerator(
+    c: Context<AppEnv>,
+  ): Promise<GitkutProfileRecord | Response> {
+    const user = await authenticate(c);
+
+    if (user instanceof Response || isModerator(user)) {
+      return user;
+    }
+
+    logSecurityEvent("moderation_refused");
+
+    return c.json({ error: "Not found." }, 404);
+  }
+
+  // Between two people where one blocked the other, nothing new can start. The
+  // one who was blocked is refused without being told why.
+  async function refuseWhenBlocked(
+    c: Context<AppEnv>,
+    actor: GitkutProfileRecord,
+    owner: GitkutProfileRecord,
+  ): Promise<Response | null> {
+    const { blocking, blockedBy } = await findBlocks(
+      database(c),
+      actor.userId,
+      owner.userId,
+    );
+
+    if (blocking) {
+      return c.json({ error: "You blocked this person.", code: "blocked" }, 403);
+    }
+
+    return blockedBy
+      ? c.json({ error: "You cannot do this here.", code: "not_allowed" }, 403)
+      : null;
+  }
+
   // Resolves the session cookie to the profile of the signed-in user, or to
   // the 401 to send back. A cookie that matches no live session is expired on
   // the way out, so the browser stops presenting it.
@@ -1034,9 +1297,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return c.json({ error: "D1 database is not configured." }, 500);
     }
 
-    const profile = sessionId
-      ? await findGitkutProfileBySessionId(c.env.DB, sessionId)
-      : null;
+    const profile = await findViewer(c);
 
     if (profile) {
       return profile;
@@ -1125,6 +1386,11 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   }
 
   return app;
+}
+
+/** For the Worker's logs. Never pass who did it or what they wrote. */
+function logSecurityEvent(event: string, details: Record<string, string> = {}) {
+  console.warn(JSON.stringify({ event, ...details }));
 }
 
 function database(c: Context<AppEnv>): D1Database {

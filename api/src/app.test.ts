@@ -87,6 +87,7 @@ const serializedMe = {
   friendRequests: 0,
   whoCanWrite: "anyone",
   locale: null,
+  moderator: false,
 };
 
 const octocat: GitHubUser = {
@@ -1435,7 +1436,7 @@ describe("scrapbook", () => {
       const body = (await response.json()) as { scrap: ScrapBody };
 
       expect(response.status).toBe(201);
-      expect(response.headers.get("cache-control")).toBeNull();
+      expect(response.headers.get("cache-control")).toBe("no-store");
       expect(body.scrap).toMatchObject({
         message: "Valeu pelo review!",
         authorUsername: "octocat",

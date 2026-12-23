@@ -1,0 +1,413 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { createApp } from "./app";
+import { configFromRecord, type WorkerBindings } from "./config";
+import { getGitkutUserId, syncGitHubUserWithD1 } from "./database";
+import { REPORTS_PER_DAY } from "./reports";
+import { createSession } from "./sessions";
+import { createTestDatabase, type TestDatabase } from "./testing/d1";
+
+const IDS = { teles: 1, mona: 2, hubot: 3 };
+
+type Person = keyof typeof IDS;
+
+let database: TestDatabase;
+let sessions: Record<Person, string>;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+});
+
+afterAll(async () => {
+  await database.dispose();
+});
+
+async function signIn(person: Person): Promise<string> {
+  await syncGitHubUserWithD1(
+    database.db,
+    {
+      id: IDS[person],
+      login: person,
+      name: person,
+      avatar_url: `https://avatars.githubusercontent.com/u/${IDS[person]}`,
+      html_url: `https://github.com/${person}`,
+      bio: null,
+      company: null,
+      blog: null,
+      location: null,
+      followers: 0,
+      following: 0,
+      public_repos: 0,
+      created_at: "2011-05-04T19:38:47Z",
+    },
+    { login: true },
+  );
+
+  return createSession(database.db, getGitkutUserId(IDS[person]));
+}
+
+beforeEach(async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  await database.reset();
+  sessions = {
+    teles: await signIn("teles"),
+    mona: await signIn("mona"),
+    hubot: await signIn("hubot"),
+  };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function call(
+  who: Person | null,
+  method: string,
+  path: string,
+  body?: unknown,
+  options: { env?: Partial<WorkerBindings>; headers?: Record<string, string> } = {},
+) {
+  const env: WorkerBindings = {
+    DB: database.db,
+    FRONTEND_URL: "https://gitkut.com",
+    MODERATOR_GITHUB_IDS: String(IDS.teles),
+    ...options.env,
+  };
+
+  return createApp(configFromRecord(env), { repoCache: null }).request(
+    `https://api.gitkut.com${path}`,
+    {
+      method,
+      headers: {
+        Origin: "https://gitkut.com",
+        ...(who ? { Cookie: `gitkut_session=${sessions[who]}` } : {}),
+        ...options.headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    env,
+  );
+}
+
+async function write(who: Person, page: Person, message = "Oi!"): Promise<string> {
+  const response = await call(who, "POST", `/api/profiles/${page}/scraps`, { message });
+  const { scrap } = (await response.json()) as { scrap: { id: string } };
+
+  return scrap.id;
+}
+
+async function read(who: Person | null, page: Person): Promise<string[]> {
+  const response = await call(who, "GET", `/api/profiles/${page}/scraps`);
+  const list = (await response.json()) as {
+    scraps: { message: string }[];
+    total: number;
+  };
+
+  expect(list.total).toBe(list.scraps.length);
+
+  return list.scraps.map((scrap) => scrap.message);
+}
+
+async function relation(who: Person, other: Person): Promise<unknown> {
+  const response = await call(who, "GET", `/api/profiles/${other}/friendship`);
+
+  return ((await response.json()) as { relation: unknown }).relation;
+}
+
+const report = (who: Person, scrapId: string, reason: unknown = "abuse") =>
+  call(who, "POST", `/api/scraps/${scrapId}/report`, { reason });
+
+const reports = async () =>
+  (
+    (await (await call("teles", "GET", "/api/moderation/reports")).json()) as {
+      reports: Record<string, unknown>[];
+    }
+  ).reports;
+
+const count = async (sql: string) =>
+  (await database.db.prepare(sql).first<{ total: number }>())?.total;
+
+describe("blocking", () => {
+  const block = () => call("teles", "POST", "/api/blocks/mona");
+
+  it("stops new scraps and requests, both ways", async () => {
+    await block();
+
+    for (const path of ["scraps", "friendship"]) {
+      const body = path === "scraps" ? { message: "Oi" } : undefined;
+      const refused = await call("mona", "POST", `/api/profiles/teles/${path}`, body);
+      const own = await call("teles", "POST", `/api/profiles/mona/${path}`, body);
+
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: "not_allowed" });
+      expect(own.status).toBe(403);
+      expect(await own.json()).toMatchObject({ code: "blocked" });
+    }
+  });
+
+  it("ends the friendship and is not told to the other person", async () => {
+    await call("mona", "POST", "/api/profiles/teles/friendship");
+    await call("teles", "POST", "/api/profiles/mona/friendship");
+    expect(await relation("mona", "teles")).toBe("friends");
+
+    await block();
+
+    expect(await relation("teles", "mona")).toBe("blocked");
+    expect(await relation("mona", "teles")).toBe("none");
+  });
+
+  it("hides their scraps from everyone but them, until unblocked", async () => {
+    await write("mona", "teles", "from mona");
+    await write("hubot", "teles", "from hubot");
+    await block();
+
+    expect(await read(null, "teles")).toEqual(["from hubot"]);
+    expect(await read("teles", "teles")).toEqual(["from hubot"]);
+    expect(await read("mona", "teles")).toHaveLength(2);
+    expect(await (await call("teles", "GET", "/api/me")).json()).toMatchObject({
+      newScraps: 1,
+    });
+
+    await call("teles", "DELETE", "/api/blocks/mona");
+
+    expect(await read(null, "teles")).toHaveLength(2);
+    expect((await call("mona", "POST", "/api/profiles/teles/friendship")).status).toBe(
+      201,
+    );
+  });
+
+  it("hides their scraps on other pages from the person who blocked", async () => {
+    await write("mona", "hubot");
+    await block();
+
+    expect(await read("teles", "hubot")).toEqual([]);
+    expect(await read(null, "hubot")).toHaveLength(1);
+  });
+
+  it("lists only the viewer's own blocks", async () => {
+    await call("teles", "POST", "/api/blocks/MONA");
+    await block();
+
+    const list = async (who: Person) =>
+      (
+        (await (await call(who, "GET", "/api/blocks")).json()) as {
+          blocked: { username: string }[];
+        }
+      ).blocked.map((person) => person.username);
+
+    expect(await list("teles")).toEqual(["mona"]);
+    expect(await list("mona")).toEqual([]);
+  });
+
+  it("refuses oneself, strangers and signed-out visitors", async () => {
+    expect((await call("teles", "POST", "/api/blocks/teles")).status).toBe(400);
+    expect((await call("teles", "POST", "/api/blocks/nobody")).status).toBe(404);
+    expect((await call(null, "POST", "/api/blocks/mona")).status).toBe(401);
+  });
+});
+
+describe("reporting", () => {
+  it("hides the scrap from the person who reported it only", async () => {
+    const id = await write("mona", "hubot");
+
+    expect((await report("teles", id)).status).toBe(201);
+    expect((await report("teles", id)).status).toBe(201);
+    expect(await read("teles", "hubot")).toEqual([]);
+    expect(await read(null, "hubot")).toHaveLength(1);
+    expect(await reports()).toMatchObject([{ scrapId: id, reports: 1 }]);
+  });
+
+  it("removes it for everyone when the owner of the page reports it", async () => {
+    const id = await write("mona", "hubot", "something nasty");
+
+    await report("hubot", id);
+
+    expect(await read(null, "hubot")).toEqual([]);
+    expect(await reports()).toMatchObject([
+      { message: "something nasty", deleted: true, authorUsername: "mona" },
+    ]);
+  });
+
+  it("does not say who reported", async () => {
+    await report("hubot", await write("mona", "teles"), "spam");
+
+    expect(JSON.stringify(await reports())).not.toContain("hubot");
+  });
+
+  it("refuses bad reasons, own scraps and scraps that do not exist", async () => {
+    const id = await write("mona", "hubot");
+
+    expect((await report("teles", id, "because")).status).toBe(400);
+    expect((await report("mona", id)).status).toBe(400);
+    expect((await report("teles", "nope")).status).toBe(404);
+  });
+
+  it("has a daily limit", async () => {
+    const id = await write("mona", "hubot");
+
+    await database.db.batch(
+      Array.from({ length: REPORTS_PER_DAY }, (_, index) => [
+        database.db
+          .prepare(
+            "INSERT INTO scraps (id, profile_user_id, author_name, message) VALUES (?1, 'github:3', 'x', 'x')",
+          )
+          .bind(`old-${index}`),
+        database.db
+          .prepare(
+            "INSERT INTO scrap_reports (id, scrap_id, reporter_user_id, reason, message, created_at) VALUES (?1, ?1, 'github:1', 'spam', 'x', ?2)",
+          )
+          .bind(`old-${index}`, new Date().toISOString()),
+      ]).flat(),
+    );
+
+    expect((await report("teles", id)).status).toBe(429);
+  });
+});
+
+describe("moderation", () => {
+  it("looks like it does not exist to anyone else", async () => {
+    const id = await write("mona", "hubot");
+
+    await report("teles", id);
+
+    expect((await call("mona", "GET", "/api/moderation/reports")).status).toBe(404);
+    expect(
+      (await call("mona", "POST", `/api/moderation/scraps/${id}`, { action: "keep" }))
+        .status,
+    ).toBe(404);
+    expect((await call(null, "GET", "/api/moderation/reports")).status).toBe(401);
+    expect(await reports()).toHaveLength(1);
+  });
+
+  it("has no moderators unless they are named", async () => {
+    for (const ids of [undefined, "", "teles", "0"]) {
+      const response = await call(
+        "teles",
+        "GET",
+        "/api/moderation/reports",
+        undefined,
+        { env: { MODERATOR_GITHUB_IDS: ids } },
+      );
+
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it.each([
+    ["remove", 0],
+    ["keep", 1],
+  ])("can %s a reported scrap", async (action, left) => {
+    const id = await write("mona", "hubot");
+
+    await report("teles", id);
+
+    const answer = () =>
+      call("teles", "POST", `/api/moderation/scraps/${id}`, { action });
+
+    expect((await answer()).status).toBe(200);
+    expect(await read(null, "hubot")).toHaveLength(left);
+    expect(await reports()).toEqual([]);
+    expect((await answer()).status).toBe(404);
+  });
+
+  it("cannot remove a scrap nobody reported", async () => {
+    const id = await write("mona", "hubot");
+
+    await call("teles", "POST", `/api/moderation/scraps/${id}`, { action: "remove" });
+
+    // The answer is a 404, and it has to be true.
+    expect(await read(null, "hubot")).toHaveLength(1);
+  });
+});
+
+describe("deleting a scrap", () => {
+  it("erases its text", async () => {
+    const id = await write("mona", "teles", "regret");
+
+    await call("mona", "DELETE", `/api/scraps/${id}`);
+
+    expect(
+      await count("SELECT COUNT(*) AS total FROM scraps WHERE message = 'regret'"),
+    ).toBe(0);
+  });
+});
+
+describe("deleting an account", () => {
+  const remove = (confirm: unknown, who: Person | null = "mona") =>
+    call(who, "DELETE", "/api/account", { confirm });
+
+  it("needs the person's own username", async () => {
+    expect((await remove("teles")).status).toBe(400);
+    expect((await remove(undefined)).status).toBe(400);
+    expect((await remove("mona", null)).status).toBe(401);
+    expect((await call("mona", "GET", "/api/me")).status).toBe(200);
+  });
+
+  it("takes everything about them along, and nothing about anyone else", async () => {
+    await write("mona", "teles", "by mona");
+    await write("teles", "mona", "on mona's page");
+    await write("hubot", "teles", "unrelated");
+    await call("mona", "POST", "/api/profiles/teles/friendship");
+    await call("mona", "POST", "/api/blocks/hubot");
+    await report("mona", await write("hubot", "teles", "reported by mona"));
+    await report("hubot", await write("mona", "teles", "reported mona"));
+
+    const response = await remove(" Mona ");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.getSetCookie().join()).toContain("gitkut_session=;");
+    expect((await call("mona", "GET", "/api/me")).status).toBe(401);
+    expect((await call(null, "GET", "/api/profiles/mona")).status).toBe(404);
+    expect(await read(null, "teles")).toEqual(
+      expect.arrayContaining(["unrelated", "reported by mona"]),
+    );
+    expect(await read(null, "teles")).toHaveLength(2);
+
+    // No table may keep the id, whatever its columns are called.
+    const { results: tables } = await database.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'",
+      )
+      .all<{ name: string }>();
+
+    expect(tables.length).toBeGreaterThan(8);
+
+    for (const { name } of tables) {
+      const { results } = await database.db.prepare(`SELECT * FROM ${name}`).all();
+
+      expect(JSON.stringify(results), name).not.toMatch(/github:2"|"mona"/);
+    }
+  });
+
+  it("is not a way around a block", async () => {
+    await call("teles", "POST", "/api/blocks/mona");
+    await remove("mona");
+    sessions.mona = await signIn("mona");
+
+    expect(
+      (await call("mona", "POST", "/api/profiles/teles/scraps", { message: "Oi" }))
+        .status,
+    ).toBe(403);
+  });
+});
+
+describe("the limit per address", () => {
+  const limited = { WRITE_LIMITER: { limit: async () => ({ success: false }) } };
+  const headers = { "cf-connecting-ip": "203.0.113.1" };
+  const attempt = (method: string, path: string) =>
+    call("teles", method, path, undefined, { env: limited, headers });
+
+  it("holds writes and sign-ins, not reads", async () => {
+    expect((await attempt("POST", "/api/blocks/mona")).status).toBe(429);
+    expect((await attempt("GET", "/auth/github/callback")).status).toBe(429);
+    expect((await attempt("GET", "/api/me")).status).toBe(200);
+  });
+});

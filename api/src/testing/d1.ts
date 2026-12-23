@@ -4,6 +4,7 @@ import sessionsMigration from "../../migrations/0002_sessions.sql?raw";
 import scrapbookMigration from "../../migrations/0003_scrapbook.sql?raw";
 import friendshipsMigration from "../../migrations/0004_friendships.sql?raw";
 import profileLocaleMigration from "../../migrations/0005_profile_locale.sql?raw";
+import safetyMigration from "../../migrations/0006_safety.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -13,6 +14,7 @@ const MIGRATIONS = [
   scrapbookMigration,
   friendshipsMigration,
   profileLocaleMigration,
+  safetyMigration,
 ];
 
 export type TestDatabase = {
@@ -38,6 +40,8 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     db,
     async reset() {
       await db.batch([
+        db.prepare("DELETE FROM scrap_reports"),
+        db.prepare("DELETE FROM blocks"),
         db.prepare("DELETE FROM sessions"),
         db.prepare("DELETE FROM friend_request_log"),
         db.prepare("DELETE FROM friendships"),

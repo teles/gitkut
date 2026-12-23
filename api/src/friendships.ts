@@ -16,8 +16,9 @@ const DAY = 24 * 60 * 60 * 1000;
  *   looks open to the one who sent it).
  * - received: the other person asked and the viewer has not answered.
  * - friends: both agreed.
+ * - blocked: the viewer blocked the other person. Being blocked looks like none.
  */
-export type Relation = "self" | "none" | "sent" | "received" | "friends";
+export type Relation = "self" | "none" | "sent" | "received" | "friends" | "blocked";
 
 export type FriendCard = {
   username: string;
@@ -463,6 +464,11 @@ export async function findSuggestions(
               SELECT 1 FROM friendships
               WHERE (user_low = ?1 AND user_high = users.id)
                  OR (user_high = ?1 AND user_low = users.id)
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM blocks
+              WHERE (blocker_user_id = ?1 AND blocked_user_id = users.id)
+                 OR (blocker_user_id = users.id AND blocked_user_id = ?1)
             )
         `,
         )

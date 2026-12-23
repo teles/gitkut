@@ -7,6 +7,13 @@ export type GitkutConfig = {
   cookieSecure: boolean;
   cookieSameSite: "Lax" | "None";
   cookieDomain: string | undefined;
+  /** GitHub ids of the people who review reported scraps. */
+  moderatorGitHubIds: number[];
+};
+
+/** The rate limiting binding of Cloudflare Workers. */
+export type RateLimiter = {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
 };
 
 export type WorkerBindings = {
@@ -18,6 +25,9 @@ export type WorkerBindings = {
   CORS_ALLOWED_ORIGINS?: string;
   COOKIE_SECURE?: string;
   COOKIE_SAME_SITE?: string;
+  MODERATOR_GITHUB_IDS?: string;
+  /** Requests that change data or sign in, per IP address. */
+  WRITE_LIMITER?: RateLimiter;
 };
 
 const DEFAULT_REDIRECT_URI = "http://localhost:8787/auth/github/callback";
@@ -46,6 +56,7 @@ export function configFromRecord(env: WorkerBindings): GitkutConfig {
         : env.COOKIE_SECURE === "true",
     cookieSameSite: env.COOKIE_SAME_SITE === "None" ? "None" : "Lax",
     cookieDomain: getCookieDomain(webOrigin),
+    moderatorGitHubIds: parseGitHubIds(env.MODERATOR_GITHUB_IDS),
   };
 }
 
@@ -79,6 +90,15 @@ function getCookieDomain(webOrigin: string): string | undefined {
 
 function shouldUseSecureCookies(webOrigin: string): boolean {
   return !isLocalOrigin(webOrigin);
+}
+
+// Anything that is not a plain id is dropped, so a typo never lets someone in.
+function parseGitHubIds(value: string | undefined): number[] {
+  return (value ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[1-9]\d{0,14}$/.test(id))
+    .map(Number);
 }
 
 function parseOriginList(value: string | undefined): string[] {

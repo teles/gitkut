@@ -85,13 +85,36 @@ export function normalizeScrapMessage(value: unknown): string | null {
   return length > 0 && length <= SCRAP_MAX_LENGTH ? message : null;
 }
 
+// Which scraps of a page (?1) a viewer (?2, null when signed out) gets to see.
+// Left out: the ones by people the owner or the viewer blocked, and the ones
+// the viewer reported. Someone who was blocked still sees their own, so nothing
+// tells them about it.
+const VISIBLE_SCRAPS = `
+  scraps.profile_user_id = ?1
+  AND scraps.deleted_at IS NULL
+  AND (
+    scraps.author_user_id IS ?2
+    OR NOT EXISTS (
+      SELECT 1 FROM blocks
+      WHERE blocks.blocked_user_id = scraps.author_user_id
+        AND blocks.blocker_user_id IN (?1, ?2)
+    )
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM scrap_reports
+    WHERE scrap_reports.scrap_id = scraps.id
+      AND scrap_reports.reporter_user_id = ?2
+  )
+`;
+
 /** The scraps left on one person's page, newest first. */
 export async function listScraps(
   db: D1Database,
   profileUserId: string,
-  options: { page: number; pageSize: number },
+  options: { page: number; pageSize: number; viewerId?: string | null },
 ): Promise<{ scraps: ScrapRecord[]; total: number }> {
   const offset = (options.page - 1) * options.pageSize;
+  const viewerId = options.viewerId ?? null;
 
   const [rows, count] = await db.batch([
     db
@@ -100,18 +123,15 @@ export async function listScraps(
         SELECT ${SCRAP_COLUMNS}
         FROM scraps
         ${SCRAP_JOINS}
-        WHERE scraps.profile_user_id = ?1
-          AND scraps.deleted_at IS NULL
+        WHERE ${VISIBLE_SCRAPS}
         ORDER BY scraps.created_at DESC, scraps.id DESC
-        LIMIT ?2 OFFSET ?3
+        LIMIT ?3 OFFSET ?4
       `,
       )
-      .bind(profileUserId, options.pageSize, offset),
+      .bind(profileUserId, viewerId, options.pageSize, offset),
     db
-      .prepare(
-        "SELECT COUNT(*) AS total FROM scraps WHERE profile_user_id = ?1 AND deleted_at IS NULL",
-      )
-      .bind(profileUserId),
+      .prepare(`SELECT COUNT(*) AS total FROM scraps WHERE ${VISIBLE_SCRAPS}`)
+      .bind(profileUserId, viewerId),
   ]);
 
   return {
@@ -205,6 +225,7 @@ export async function createScrap(
  * Removes a scrap on behalf of the person who wrote it or of the owner of the
  * page it sits on. Returns false when there is no such scrap for them: one
  * that does not exist and one they may not touch look the same from outside.
+ * The text is erased; the empty row stays for the writing limits.
  */
 export async function deleteScrap(
   db: D1Database,
@@ -215,7 +236,7 @@ export async function deleteScrap(
     .prepare(
       `
       UPDATE scraps
-      SET deleted_at = ?3
+      SET deleted_at = ?3, message = ''
       WHERE id = ?1
         AND deleted_at IS NULL
         AND (profile_user_id = ?2 OR author_user_id = ?2)
@@ -238,13 +259,12 @@ export async function countNewScraps(
       `
       SELECT COUNT(*) AS total
       FROM scraps
-      WHERE profile_user_id = ?1
-        AND deleted_at IS NULL
+      WHERE ${VISIBLE_SCRAPS}
         AND (author_user_id IS NULL OR author_user_id != ?1)
-        AND (?2 IS NULL OR created_at > ?2)
+        AND (?3 IS NULL OR created_at > ?3)
     `,
     )
-    .bind(userId, seenAt)
+    .bind(userId, userId, seenAt)
     .first<{ total: number }>();
 
   return row?.total ?? 0;
