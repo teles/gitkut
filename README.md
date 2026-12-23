@@ -172,6 +172,9 @@ cd web
 NUXT_PUBLIC_USE_MSW=true pnpm dev
 ```
 
+Os testes do web usam os mesmos mocks (`web/src/mocks/handlers.ts`), e uma requisicao
+sem mock faz o teste falhar.
+
 Sem `NUXT_PUBLIC_USE_MSW=true`, o frontend continua usando a API real em
 `NUXT_PUBLIC_API_URL`.
 
@@ -384,7 +387,7 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `GET /api/profile`: retorna o perfil Gitkut salvo no D1 para o usuario autenticado, com os repositorios em destaque.
 - `POST /api/profile`: salva nome, bio, humor, "mexendo agora em" e repositorios em destaque, tudo de uma vez.
 - `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 os repos em destaque, os 12 mais recentes do GitHub e os totais de todos os repos.
-- `GET /api/profiles/:slug/badge.svg` e `badge-card.svg`: selo e cartao em SVG para o README do GitHub, no idioma do dono do perfil.
+- `GET /api/profiles/:slug/badge.svg` e `badge-card.svg`: selo e cartao em SVG para o README do GitHub, no idioma do dono do perfil ou no de `?lang=en` e `?lang=pt-BR`.
 - `GET /api/profiles/:slug/card.png`: a imagem que aparece quando o perfil e compartilhado.
 - `POST /api/profile/language`: guarda o idioma do usuario autenticado (`en` ou `pt-BR`), usado nessa imagem.
 - `GET /api/repos`: retorna os repositorios publicos (ate 300) do usuario autenticado, pelo mesmo cache do perfil publico.
