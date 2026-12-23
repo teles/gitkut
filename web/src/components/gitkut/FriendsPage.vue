@@ -15,7 +15,7 @@ import { myFriendsPath } from "../../utils/friends";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
-import CopyLinkButton from "./CopyLinkButton.vue";
+import ShareLink from "./ShareLink.vue";
 import FriendRow from "./FriendRow.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapPagination from "./ScrapPagination.vue";
@@ -325,7 +325,7 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
             }}
           </p>
           <div class="mt-3">
-            <CopyLinkButton :path="`/${me.slug}`" block />
+            <ShareLink :path="`/${me.slug}`" mine />
           </div>
         </RetroCard>
       </aside>

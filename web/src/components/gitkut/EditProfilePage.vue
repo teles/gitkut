@@ -20,6 +20,7 @@ import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import FeaturedReposEditor from "./FeaturedReposEditor.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
+import MoodField from "./MoodField.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 import TextField from "./TextField.vue";
 import GitkutFooter from "./GitkutFooter.vue";
@@ -46,15 +47,6 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useGitkutI18n();
-
-const MOODS = [
-  "editProfile.mood.1",
-  "editProfile.mood.2",
-  "editProfile.mood.3",
-  "editProfile.mood.4",
-  "editProfile.mood.5",
-  "editProfile.mood.6",
-] as const;
 
 const saved = draftFromProfile(props.profile);
 const draft = reactive<GitkutProfileDraft>(draftFromProfile(props.profile));
@@ -139,37 +131,7 @@ function save() {
               <Smile class="h-5 w-5 text-gitkut-primary" />
             </template>
             <div class="space-y-4">
-              <div>
-                <TextField
-                  v-model="draft.mood"
-                  :label="t('editProfile.mood')"
-                  :hint="t('editProfile.mood.hint')"
-                  :max="PROFILE_LIMITS.mood"
-                  :disabled="saving"
-                />
-                <div
-                  class="mt-2 flex flex-wrap gap-2"
-                  role="group"
-                  :aria-label="t('editProfile.mood.suggestions')"
-                >
-                  <button
-                    v-for="mood in MOODS"
-                    :key="mood"
-                    class="gitkut-focus rounded-full border px-3 py-1 text-xs font-bold"
-                    :class="
-                      draft.mood === t(mood)
-                        ? 'border-gitkut-primaryDark bg-gitkut-primary text-white'
-                        : 'border-gitkut-line bg-gitkut-bluePill text-gitkut-ink hover:border-gitkut-pink'
-                    "
-                    type="button"
-                    :aria-pressed="draft.mood === t(mood)"
-                    :disabled="saving"
-                    @click="draft.mood = t(mood)"
-                  >
-                    {{ t(mood) }}
-                  </button>
-                </div>
-              </div>
+              <MoodField v-model="draft.mood" :disabled="saving" />
               <TextField
                 v-model="draft.currentlyHackingOn"
                 :label="t('editProfile.hackingOn')"

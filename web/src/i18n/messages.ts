@@ -57,6 +57,20 @@ export const en = {
 
   "share.description": (p: { name: string }) =>
     `See ${p.name}'s page on Gitkut and leave a scrap.`,
+  "share.button": "Share",
+  "share.mine": "This is my page on Gitkut. Leave me a scrap!",
+  "welcome.eyebrow": "First steps",
+  "welcome.title": (p: { name: string }) => `Welcome to Gitkut, ${p.name}`,
+  "welcome.intro": "Your page already exists. Two quick things make it yours.",
+  "welcome.mood": "How are you today?",
+  "welcome.skip": "Skip for now",
+  "welcome.save": "Save and continue",
+  "welcome.later": "You can change all of this later in Edit profile.",
+  "welcome.ready": "Your page is ready",
+  "welcome.ready.hint":
+    "This is how your link looks when you paste it in a chat. Send it to someone and ask for the first scrap.",
+  "welcome.openPage": "Open my page",
+  "welcome.findFriends": "Find people I know",
   "share.imageAlt": (p: { name: string }) => `${p.name}'s Gitkut card`,
 
   "profile.avatarAlt": (p: { name: string }) => `${p.name}'s avatar`,
@@ -382,6 +396,21 @@ export const ptBR: Translation = {
   "landing.goHome": "Ir para o meu início",
 
   "share.description": (p) => `Veja a página de ${p.name} no Gitkut e deixe um recado.`,
+  "share.button": "Compartilhar",
+  "share.mine": "Esta é a minha página no Gitkut. Me deixa um recado!",
+  "welcome.eyebrow": "Primeiros passos",
+  "welcome.title": (p) => `Boas-vindas ao Gitkut, ${p.name}`,
+  "welcome.intro":
+    "Sua página já existe. Duas coisas rápidas deixam ela com a sua cara.",
+  "welcome.mood": "Como você está hoje?",
+  "welcome.skip": "Pular por agora",
+  "welcome.save": "Salvar e continuar",
+  "welcome.later": "Dá para mudar tudo isso depois em Editar perfil.",
+  "welcome.ready": "Sua página está pronta",
+  "welcome.ready.hint":
+    "É assim que o seu link aparece quando você cola numa conversa. Mande para alguém e peça o primeiro recado.",
+  "welcome.openPage": "Abrir minha página",
+  "welcome.findFriends": "Encontrar quem eu conheço",
   "share.imageAlt": (p) => `Cartão de ${p.name} no Gitkut`,
 
   "profile.avatarAlt": (p) => `Foto de ${p.name}`,

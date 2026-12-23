@@ -22,6 +22,16 @@ export function draftFromProfile(profile: GitkutEditableProfile): GitkutProfileD
   };
 }
 
+// What the database gives a new profile. Nobody chose it.
+const INITIAL_MOOD = "Hacking";
+
+/** The draft of someone filling in their page for the first time. */
+export function firstDraft(profile: GitkutEditableProfile): GitkutProfileDraft {
+  const draft = draftFromProfile(profile);
+
+  return draft.mood === INITIAL_MOOD ? { ...draft, mood: "" } : draft;
+}
+
 export function isDraftValid(draft: GitkutProfileDraft): boolean {
   return (
     countCharacters(draft.displayName) <= PROFILE_LIMITS.displayName &&

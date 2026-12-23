@@ -5,7 +5,7 @@ import { useGitkutI18n } from "../../i18n";
 import type { GitkutUser } from "../../types/gitkut";
 import { getDisplayName, getYearFromDate } from "../../utils/gitkutDisplay";
 import RetroCard from "../retro/RetroCard.vue";
-import CopyLinkButton from "./CopyLinkButton.vue";
+import ShareLink from "./ShareLink.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 
 const props = withDefaults(
@@ -14,11 +14,14 @@ const props = withDefaults(
     mood?: string;
     currentlyHackingOn?: string;
     profilePath?: string;
+    /** The reader is looking at their own page. */
+    mine?: boolean;
   }>(),
   {
     mood: "",
     currentlyHackingOn: "",
     profilePath: "",
+    mine: false,
   },
 );
 
@@ -65,7 +68,7 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
     <div class="mt-6 space-y-3">
       <!-- What the reader can do here: edit their page, or be friends. -->
       <slot name="actions" />
-      <CopyLinkButton :path="path" block />
+      <ShareLink :path="path" :mine="mine" />
     </div>
   </RetroCard>
 </template>

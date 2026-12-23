@@ -22,10 +22,15 @@ export function profileShareMeta(shared: GitkutPublicProfile, apiUrl: string) {
     title,
     description,
     url: `${SITE_URL}/${profile.slug}`,
-    image: `${apiUrl}/api/profiles/${encodeURIComponent(profile.slug)}/card.png?v=${version}`,
+    image: profileCardUrl(apiUrl, profile.slug, version),
     imageAlt: translate(locale, "share.imageAlt", { name }),
     ogLocale: locale === "pt-BR" ? "pt_BR" : "en_US",
   };
+}
+
+/** The image of a shared page. A new version makes apps and browsers ask again. */
+export function profileCardUrl(apiUrl: string, slug: string, version: number): string {
+  return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/card.png?v=${version}`;
 }
 
 function shorten(text: string): string {

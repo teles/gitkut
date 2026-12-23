@@ -26,11 +26,8 @@ export function buildSecurityHeaders(apiUrl: string): Record<string, string> {
  * preview can reach a local API without production trusting localhost.
  */
 export function buildContentSecurityPolicy(apiUrl: string): string {
-  const connectSources = [
-    "'self'",
-    toOrigin(apiUrl) ?? PRODUCTION_API_ORIGIN,
-    "https://cloudflareinsights.com",
-  ];
+  const apiOrigin = toOrigin(apiUrl) ?? PRODUCTION_API_ORIGIN;
+  const connectSources = ["'self'", apiOrigin, "https://cloudflareinsights.com"];
 
   return [
     "default-src 'self'",
@@ -41,7 +38,8 @@ export function buildContentSecurityPolicy(apiUrl: string): string {
     "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com",
+    // The API draws the card of a shared page.
+    `img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com ${apiOrigin}`,
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
     "manifest-src 'self'",

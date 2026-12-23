@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { gitkutEditableProfileFixture } from "../mocks/fixtures/profile";
 import {
   draftsDiffer,
+  firstDraft,
   isDraftValid,
   moveItem,
   profileErrorKey,
@@ -14,6 +16,18 @@ const draft = {
   currentlyHackingOn: "",
   featuredRepoIds: [1, 2],
 };
+
+describe("firstDraft", () => {
+  const profile = { ...gitkutEditableProfileFixture };
+
+  it("leaves the mood blank when nobody chose it", () => {
+    expect(firstDraft({ ...profile, mood: "Hacking" }).mood).toBe("");
+  });
+
+  it("keeps a mood the person wrote", () => {
+    expect(firstDraft({ ...profile, mood: "Zen" }).mood).toBe("Zen");
+  });
+});
 
 describe("isDraftValid", () => {
   it("accepts empty texts and counts an emoji as one character", () => {

@@ -113,6 +113,7 @@ const canWrite = computed(() =>
           :mood="profile?.mood"
           :currently-hacking-on="profile?.currentlyHackingOn ?? ''"
           :profile-path="profilePath"
+          :mine="isOwner"
         >
           <template #actions>
             <RetroButton v-if="isOwner" :href="EDIT_PROFILE_PATH" block>
