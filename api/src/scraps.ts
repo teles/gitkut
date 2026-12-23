@@ -20,6 +20,8 @@ export type ScrapRecord = {
   authorAvatarUrl: string | null;
   /** The author's public page, when they have one. */
   authorSlug: string | null;
+  /** The owner of the page shows it on the card in their GitHub README. */
+  onReadme: boolean;
 };
 
 export type ScrapAuthor = {
@@ -37,6 +39,7 @@ type ScrapRow = {
   author_name: string;
   author_avatar_url: string | null;
   author_slug: string | null;
+  readme_at: string | null;
 };
 
 // The author's current name and avatar come from their account. The copy
@@ -45,6 +48,7 @@ const SCRAP_COLUMNS = `
   scraps.id,
   scraps.message,
   scraps.created_at,
+  scraps.readme_at,
   COALESCE(authors.username, scraps.author_username) AS author_username,
   COALESCE(author_profiles.display_name, authors.name, scraps.author_name) AS author_name,
   COALESCE(authors.avatar_url, scraps.author_avatar_url) AS author_avatar_url,
@@ -294,5 +298,6 @@ function mapScrapRow(row: ScrapRow): ScrapRecord {
     authorName: row.author_name,
     authorAvatarUrl: row.author_avatar_url,
     authorSlug: row.author_slug,
+    onReadme: row.readme_at !== null,
   };
 }

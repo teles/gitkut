@@ -4,7 +4,12 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { deleteAccount } from "./account.js";
 import { loadAvatar } from "./avatar.js";
-import { buildCardBadge, buildSmallBadge, type ProfileBadge } from "./badge.js";
+import {
+  buildCardBadge,
+  buildScrapsBadge,
+  buildSmallBadge,
+  type ProfileBadge,
+} from "./badge.js";
 import {
   blockUser,
   findBlocks,
@@ -66,6 +71,7 @@ import {
   saveProfile,
   summarizeRepos,
 } from "./profileEditing.js";
+import { listReadmeScraps, README_SCRAPS, setReadmeScrap } from "./readmeScraps.js";
 import {
   isReportReason,
   listReportedScraps,
@@ -281,12 +287,14 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profiles/:slug/card.png",
         "/api/profiles/:slug/badge.svg",
         "/api/profiles/:slug/badge-card.svg",
+        "/api/profiles/:slug/badge-scraps.svg",
         "/api/profiles/:slug/scraps",
         "/api/profiles/:slug/friends",
         "/api/profiles/:slug/friendship",
         "/api/repos",
         "/api/scraps/:id",
         "/api/scraps/:id/report",
+        "/api/scraps/:id/readme",
         "/api/blocks",
         "/api/account",
         "/api/scrapbook/seen",
@@ -675,6 +683,51 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return c.body(image, 200, BADGE_HEADERS);
   });
 
+  // The scraps the owner chose to show. GitHub is asked to check again sooner
+  // than for the other badges, so a scrap that was deleted does not linger.
+  app.get("/api/profiles/:slug/badge-scraps.svg", async (c) => {
+    const profile = await findPublicProfile(c);
+
+    if (profile instanceof Response) {
+      return profile;
+    }
+
+    const { fontMetrics } = dependencies;
+
+    if (!fontMetrics) {
+      return c.json({ error: "Images are not available." }, 501);
+    }
+
+    const badge = {
+      slug: profile.slug,
+      locale: badgeLocale(c, profile),
+      scraps: await listReadmeScraps(database(c), profile.userId),
+    };
+    const image = await loadCardImage(badge, {
+      render: async () => {
+        const avatars = await Promise.all(
+          badge.scraps.map(({ avatarUrl }) =>
+            avatarUrl
+              ? loadAvatar(avatarUrl, badge.scraps.length > 1 ? 64 : 144)
+              : null,
+          ),
+        );
+
+        return new TextEncoder().encode(
+          buildScrapsBadge(badge, avatars, fontMetrics()),
+        );
+      },
+      cache: cacheStore(),
+      cacheOrigin: new URL(c.req.url).origin,
+      design: "scraps-v1",
+    });
+
+    return c.body(image, 200, {
+      ...BADGE_HEADERS,
+      "Cache-Control": "public, max-age=600",
+    });
+  });
+
   app.get("/api/repos", async (c) => {
     const session = await authenticate(c);
 
@@ -850,6 +903,38 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
         return c.json({ ok: true }, 201);
     }
+  });
+
+  // The owner of a page chooses which scraps their README card shows.
+  app.on(["POST", "DELETE"], "/api/scraps/:id/readme", async (c) => {
+    const owner = await authenticate(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const shown = c.req.method === "POST";
+    const outcome = await setReadmeScrap(database(c), {
+      scrapId: c.req.param("id"),
+      ownerId: owner.userId,
+      shown,
+    });
+
+    if (outcome === "not_found") {
+      return c.json({ error: "Scrap was not found." }, 404);
+    }
+
+    if (outcome === "full") {
+      return c.json(
+        {
+          error: `The card holds ${README_SCRAPS} scraps. Take one off first.`,
+          code: "readme_full",
+        },
+        409,
+      );
+    }
+
+    return c.json({ onReadme: shown });
   });
 
   app.get("/api/blocks", async (c) => {

@@ -1154,6 +1154,7 @@ describe("scrapbook", () => {
     authorName: string;
     authorAvatarUrl: string | null;
     authorSlug: string | null;
+    onReadme: boolean;
   };
   type ScrapListBody = {
     scraps: ScrapBody[];
@@ -1304,6 +1305,7 @@ describe("scrapbook", () => {
         authorName: "The Octocat",
         authorAvatarUrl: octocat.avatar_url,
         authorSlug: "octocat",
+        onReadme: false,
       });
     });
 
@@ -1413,6 +1415,7 @@ describe("scrapbook", () => {
         authorName: "The Octocat",
         authorUsername: "octocat",
         authorSlug: null,
+        onReadme: false,
       });
     });
 
@@ -1441,6 +1444,7 @@ describe("scrapbook", () => {
         message: "Valeu pelo review!",
         authorUsername: "octocat",
         authorSlug: "octocat",
+        onReadme: false,
         createdAt: new Date(NOW).toISOString(),
       });
       expect((await listScraps()).scraps[0]?.id).toBe(body.scrap.id);

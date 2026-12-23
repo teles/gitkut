@@ -82,7 +82,13 @@ function call(
     ...options.env,
   };
 
-  return createApp(configFromRecord(env), { repoCache: null }).request(
+  return createApp(configFromRecord(env), {
+    repoCache: null,
+    fontMetrics: () => ({
+      has: () => true,
+      width: (text, size) => text.length * size * 0.5,
+    }),
+  }).request(
     `https://api.gitkut.com${path}`,
     {
       method,
@@ -211,6 +217,93 @@ describe("blocking", () => {
     expect((await call("teles", "POST", "/api/blocks/teles")).status).toBe(400);
     expect((await call("teles", "POST", "/api/blocks/nobody")).status).toBe(404);
     expect((await call(null, "POST", "/api/blocks/mona")).status).toBe(401);
+  });
+});
+
+describe("the scraps on a README", () => {
+  beforeEach(() => {
+    // The avatars of the card come from GitHub.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const show = (who: Person | null, id: string, method = "POST") =>
+    call(who, method, `/api/scraps/${id}/readme`);
+  const card = async () =>
+    (await call(null, "GET", "/api/profiles/teles/badge-scraps.svg?lang=en")).text();
+
+  it("show nothing until the owner of the page chooses", async () => {
+    const id = await write("mona", "teles", "Best reviews ever");
+
+    expect(await card()).toContain("Leave the first one");
+    expect((await show("mona", id)).status).toBe(404);
+    expect((await show("hubot", id)).status).toBe(404);
+    expect((await show(null, id)).status).toBe(401);
+    expect(await card()).not.toContain("Best reviews");
+
+    expect((await show("teles", id)).status).toBe(200);
+    expect(await card()).toContain("“Best reviews ever”");
+
+    expect((await show("teles", id, "DELETE")).status).toBe(200);
+    expect(await card()).not.toContain("Best reviews");
+  });
+
+  it("cannot be the owner's own", async () => {
+    expect((await show("teles", await write("teles", "teles"))).status).toBe(404);
+  });
+
+  it("are three at most", async () => {
+    const ids: string[] = [];
+
+    for (const text of ["one", "two", "three", "four"]) {
+      ids.push(await write(text === "four" ? "hubot" : "mona", "teles", text));
+    }
+
+    for (const id of ids.slice(0, 3)) {
+      expect((await show("teles", id)).status).toBe(200);
+    }
+
+    const full = await show("teles", ids[3] ?? "");
+
+    expect(full.status).toBe(409);
+    expect(await full.json()).toMatchObject({ code: "readme_full" });
+    // Choosing one again is not a fourth.
+    expect((await show("teles", ids[0] ?? "")).status).toBe(200);
+
+    // A deleted one leaves its place free.
+    await call("mona", "DELETE", `/api/scraps/${ids[0]}`);
+    expect((await show("teles", ids[3] ?? "")).status).toBe(200);
+  });
+
+  it.each<[string, (id: string) => unknown]>([
+    ["the author deletes it", (id) => call("mona", "DELETE", `/api/scraps/${id}`)],
+    [
+      "the author deletes their account",
+      () => call("mona", "DELETE", "/api/account", { confirm: "mona" }),
+    ],
+    ["the owner blocks the author", () => call("teles", "POST", "/api/blocks/mona")],
+    ["the owner reports it", (id) => report("teles", id)],
+  ])("go away when %s", async (_when, act) => {
+    const id = await write("mona", "teles", "Best reviews ever");
+
+    await show("teles", id);
+    await act(id);
+
+    expect(await card()).not.toContain("Best reviews");
+  });
+
+  it("do not come back by themselves after unblocking", async () => {
+    await show("teles", await write("mona", "teles", "Best reviews ever"));
+    await call("teles", "POST", "/api/blocks/mona");
+    await call("teles", "DELETE", "/api/blocks/mona");
+
+    expect(await card()).not.toContain("Best reviews");
   });
 });
 

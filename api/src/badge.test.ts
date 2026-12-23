@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildCardBadge, buildSmallBadge, type ProfileBadge } from "./badge";
+import {
+  buildCardBadge,
+  buildScrapsBadge,
+  buildSmallBadge,
+  type ProfileBadge,
+} from "./badge";
 import { readFontMetrics } from "./fontMetrics";
 
 const font = new Uint8Array(
@@ -60,5 +65,57 @@ describe("buildCardBadge", () => {
 
     expect(svg).toMatch(/>W+…</);
     expect(svg).not.toContain(">Deixe um recado em");
+  });
+});
+
+describe("buildScrapsBadge", () => {
+  const scrap = (message: string, name = "Mona") => ({
+    message,
+    name,
+    username: name.toLowerCase(),
+    avatarUrl: null,
+  });
+  const draw = (...messages: string[]) =>
+    buildScrapsBadge(
+      { slug: "teles", locale: "pt-BR", scraps: messages.map((text) => scrap(text)) },
+      [],
+      metrics,
+    );
+  const lines = (svg: string) =>
+    [...svg.matchAll(/<text [^>]*>([^<]*)</g)].map((match) => match[1]);
+
+  it("invites when there is nothing to show", () => {
+    expect(draw()).toContain(">Nenhum recado por aqui ainda. Deixe o primeiro!<");
+  });
+
+  it("shows one scrap as a quote and more as bubbles", () => {
+    expect(lines(draw("Oi!"))).toContain("“Oi!”");
+    expect(lines(draw("Oi!", "Tchau!"))).toEqual(
+      expect.arrayContaining(["Oi!", "Tchau!", "Mona", "@mona"]),
+    );
+  });
+
+  it("keeps every line inside the card, however long the text", () => {
+    for (const text of ["palavra ".repeat(80), "W".repeat(500), "漢".repeat(500)]) {
+      for (const svg of [draw(text), draw(text, text, text)]) {
+        const height = Number(/height="(\d+)"/.exec(svg)?.[1]);
+
+        expect(height).toBeLessThan(420);
+        expect(svg).toContain("…<");
+
+        for (const [, x, width] of svg.matchAll(
+          /<text x="([\d.]+)"[^>]*textLength="([\d.]+)"/g,
+        )) {
+          expect(Number(x) + Number(width)).toBeLessThanOrEqual(440 - 15);
+        }
+      }
+    }
+  });
+
+  it("never lets a scrap become markup", () => {
+    const svg = draw('</text><script>alert("1")</script>', "a\nb");
+
+    expect(svg).not.toContain("<script");
+    expect(svg).toContain(">a b<");
   });
 });

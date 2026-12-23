@@ -5,6 +5,7 @@ import scrapbookMigration from "../../migrations/0003_scrapbook.sql?raw";
 import friendshipsMigration from "../../migrations/0004_friendships.sql?raw";
 import profileLocaleMigration from "../../migrations/0005_profile_locale.sql?raw";
 import safetyMigration from "../../migrations/0006_safety.sql?raw";
+import readmeScrapsMigration from "../../migrations/0007_readme_scraps.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -15,6 +16,7 @@ const MIGRATIONS = [
   friendshipsMigration,
   profileLocaleMigration,
   safetyMigration,
+  readmeScrapsMigration,
 ];
 
 export type TestDatabase = {

@@ -29,7 +29,10 @@ export async function findBlocks(
   };
 }
 
-/** Blocks someone and ends whatever friendship or request the two had. */
+/**
+ * Blocks someone, ends whatever friendship or request the two had and takes
+ * their scraps off the README card.
+ */
 export async function blockUser(
   db: D1Database,
   blockerId: string,
@@ -52,6 +55,11 @@ export async function blockUser(
     db
       .prepare("DELETE FROM friendships WHERE user_low = ?1 AND user_high = ?2")
       .bind(low, high),
+    db
+      .prepare(
+        "UPDATE scraps SET readme_at = NULL WHERE profile_user_id = ?1 AND author_user_id = ?2",
+      )
+      .bind(blockerId, blockedId),
   ]);
 }
 

@@ -389,6 +389,8 @@ Amizade e como no Orkut: alguem pede, a outra pessoa aceita.
 - `GET /api/profiles/:slug`: retorna um perfil publico salvo no D1 os repos em destaque, os 12 mais recentes do GitHub e os totais de todos os repos.
 - `GET /api/profiles/:slug/badge.svg` e `badge-card.svg`: selo e cartao em SVG para o README do GitHub, no idioma do dono do perfil ou no de `?lang=en` e `?lang=pt-BR`.
 - `POST /api/scraps/:id/report`: denuncia um recado (`reason`: `spam`, `abuse` ou `other`).
+- `POST` e `DELETE /api/scraps/:id/readme`: poe ou tira um recado do cartao do README (ate 3).
+- `GET /api/profiles/:slug/badge-scraps.svg`: o cartao com esses recados.
 - `GET /api/blocks`, `POST` e `DELETE /api/blocks/:username`: pessoas bloqueadas.
 - `DELETE /api/account`: exclui a conta; `confirm` precisa ser o nome de usuario.
 - `GET /api/moderation/reports` e `POST /api/moderation/scraps/:id` (`action`: `remove` ou
