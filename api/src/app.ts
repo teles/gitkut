@@ -584,7 +584,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     return c.body(
-      buildSmallBadge(profile.locale ?? "en", dependencies.fontMetrics()),
+      buildSmallBadge(badgeLocale(c, profile), dependencies.fontMetrics()),
       200,
       BADGE_HEADERS,
     );
@@ -608,7 +608,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       username: profile.username,
       name: profile.displayName ?? profile.name ?? profile.username,
       mood: profile.mood,
-      locale: profile.locale ?? "en",
+      locale: badgeLocale(c, profile),
       avatarUrl: profile.avatarUrl,
     };
     const image = await loadCardImage(badge, {
@@ -1079,6 +1079,13 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
       return profile;
     }
+  }
+
+  // A README has its own language, so its badges can differ from the profile.
+  function badgeLocale(c: Context<AppEnv>, profile: GitkutProfileRecord) {
+    const asked = c.req.query("lang");
+
+    return isProfileLocale(asked) ? asked : (profile.locale ?? "en");
   }
 
   async function loadProfileRepos(c: Context<AppEnv>, profile: GitkutProfileRecord) {

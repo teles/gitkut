@@ -2785,6 +2785,19 @@ describe("the image of a shared profile", () => {
     }
   });
 
+  it("draws a badge in the language its address asks for", async () => {
+    const cache = createMemoryCache();
+    const badge = async (path: string) =>
+      (await call(`/api/profiles/teles/${path}`, { cache })).text();
+
+    await setLanguage("pt-BR", teles);
+
+    expect(await badge("badge.svg?lang=en")).toContain(">leave me a scrap<");
+    expect(await badge("badge-card.svg?lang=en")).toContain(">Leave me a scrap at");
+    expect(await badge("badge-card.svg?lang=pt-BR")).toContain(">Deixe um recado em");
+    expect(await badge("badge.svg?lang=fr")).toContain(">deixe um recado<");
+  });
+
   it("does not exist for a private or unknown profile", async () => {
     await database.db.prepare("UPDATE profiles SET is_public = 0").run();
 
