@@ -23,8 +23,6 @@ const githubUser: GitHubUser = {
   avatar_url: "https://avatars.githubusercontent.com/u/762639?v=4",
   html_url: "https://github.com/teles",
   bio: "Software Engineer",
-  company: null,
-  blog: null,
   location: null,
   followers: 205,
   following: 100,
@@ -44,7 +42,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await database.reset();
-  await syncGitHubUserWithD1(database.db, githubUser, { login: true });
+  await syncGitHubUserWithD1(database.db, githubUser);
 });
 
 function sessionRows() {
@@ -181,44 +179,37 @@ describe("sessions", () => {
 });
 
 describe("syncGitHubUserWithD1", () => {
-  function userRow() {
-    return database.db
-      .prepare(
-        "SELECT followers, updated_at, last_login_at FROM users WHERE github_id = ?1",
-      )
+  it("updates what Gitkut shows and stores nothing else GitHub sent", async () => {
+    await syncGitHubUserWithD1(database.db, {
+      ...githubUser,
+      followers: 300,
+      company: "@acme",
+      email: "someone@example.com",
+      two_factor_authentication: true,
+    } as GitHubUser);
+    const row = await database.db
+      .prepare("SELECT * FROM users WHERE github_id = ?1")
       .bind(githubUser.id)
-      .first<{ followers: number; updated_at: string; last_login_at: string }>();
-  }
-
-  it("updates the GitHub fields without counting a refresh as a sign-in", async () => {
-    await database.db
-      .prepare(
-        "UPDATE users SET updated_at = ?1, last_login_at = ?1 WHERE github_id = ?2",
-      )
-      .bind("2026-12-01T00:00:00.000Z", githubUser.id)
-      .run();
-
-    await syncGitHubUserWithD1(
-      database.db,
-      { ...githubUser, followers: 300 },
-      { login: false },
-    );
-    const row = await userRow();
+      .first<Record<string, unknown>>();
 
     expect(row?.followers).toBe(300);
-    expect(row?.last_login_at).toBe("2026-12-01T00:00:00.000Z");
-    expect(row?.updated_at).not.toBe("2026-12-01T00:00:00.000Z");
-  });
-
-  it("records the sign-in time on a login", async () => {
-    await database.db
-      .prepare("UPDATE users SET last_login_at = ?1 WHERE github_id = ?2")
-      .bind("2026-12-01T00:00:00.000Z", githubUser.id)
-      .run();
-
-    await syncGitHubUserWithD1(database.db, githubUser, { login: true });
-
-    expect((await userRow())?.last_login_at).not.toBe("2026-12-01T00:00:00.000Z");
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      "avatar_url",
+      "bio",
+      "created_at",
+      "followers",
+      "following",
+      "github_created_at",
+      "github_id",
+      "github_url",
+      "id",
+      "location",
+      "name",
+      "public_repos",
+      "updated_at",
+      "username",
+    ]);
+    expect(JSON.stringify(row)).not.toMatch(/acme|example\.com/);
   });
 
   it("keeps the Gitkut profile the user already has", async () => {
@@ -227,11 +218,7 @@ describe("syncGitHubUserWithD1", () => {
       .bind("github:762639")
       .run();
 
-    await syncGitHubUserWithD1(
-      database.db,
-      { ...githubUser, name: "New Name" },
-      { login: true },
-    );
+    await syncGitHubUserWithD1(database.db, { ...githubUser, name: "New Name" });
     const profile = await database.db
       .prepare("SELECT mood, display_name FROM profiles WHERE user_id = ?1")
       .bind("github:762639")

@@ -10,8 +10,6 @@ export type GitkutProfileRecord = {
   avatarUrl: string;
   githubUrl: string;
   githubBio: string | null;
-  company: string | null;
-  blog: string | null;
   location: string | null;
   publicRepos: number;
   followers: number;
@@ -26,7 +24,6 @@ export type GitkutProfileRecord = {
   isPublic: boolean;
   createdAt: string;
   updatedAt: string;
-  lastLoginAt: string | null;
   /** When the GitHub fields of this user were last copied from GitHub. */
   githubSyncedAt: string;
   /** When the user last opened their scrapbook; null if they never did. */
@@ -53,8 +50,6 @@ type GitkutProfileRow = {
   avatar_url: string;
   github_url: string;
   github_bio: string | null;
-  company: string | null;
-  blog: string | null;
   location: string | null;
   public_repos: number;
   followers: number;
@@ -69,7 +64,6 @@ type GitkutProfileRow = {
   is_public: number;
   profile_created_at: string;
   profile_updated_at: string;
-  last_login_at: string | null;
   github_synced_at: string;
   scraps_seen_at: string | null;
   scraps_policy: string;
@@ -84,15 +78,12 @@ const PROFILE_COLUMNS = `
   users.avatar_url,
   users.github_url,
   users.bio AS github_bio,
-  users.company,
-  users.blog,
   users.location,
   users.public_repos,
   users.followers,
   users.following,
   users.github_created_at,
   users.updated_at AS github_synced_at,
-  users.last_login_at,
   profiles.slug,
   profiles.display_name,
   profiles.gitkut_bio,
@@ -107,11 +98,6 @@ const PROFILE_COLUMNS = `
   profiles.updated_at AS profile_updated_at
 `;
 
-/**
- * Copies the GitHub fields of a user into D1 and creates the Gitkut profile on
- * the first visit. `login: true` also records the sign-in time; a background
- * refresh of the same data must not.
- */
 /** Whether this GitHub account has signed in to Gitkut before. */
 export async function hasGitkutUser(
   db: D1Database,
@@ -125,17 +111,19 @@ export async function hasGitkutUser(
   return row !== null;
 }
 
+/**
+ * Copies the GitHub fields Gitkut shows into D1 and creates the Gitkut profile
+ * on the first visit.
+ */
 export async function syncGitHubUserWithD1(
   db: D1Database | undefined,
   user: GitHubUser,
-  options: { login: boolean },
 ): Promise<void> {
   if (!db) {
     return;
   }
 
   const now = new Date().toISOString();
-  const lastLoginAt = options.login ? now : null;
   const userId = getGitkutUserId(user.id);
   const slug = profileSlugFromGitHubUsername(user.login);
 
@@ -151,33 +139,27 @@ export async function syncGitHubUserWithD1(
           avatar_url,
           github_url,
           bio,
-          company,
-          blog,
           location,
           public_repos,
           followers,
           following,
           github_created_at,
           created_at,
-          updated_at,
-          last_login_at
+          updated_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15, ?16)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
         ON CONFLICT(github_id) DO UPDATE SET
           username = excluded.username,
           name = excluded.name,
           avatar_url = excluded.avatar_url,
           github_url = excluded.github_url,
           bio = excluded.bio,
-          company = excluded.company,
-          blog = excluded.blog,
           location = excluded.location,
           public_repos = excluded.public_repos,
           followers = excluded.followers,
           following = excluded.following,
           github_created_at = excluded.github_created_at,
-          updated_at = excluded.updated_at,
-          last_login_at = COALESCE(excluded.last_login_at, users.last_login_at)
+          updated_at = excluded.updated_at
       `,
       )
       .bind(
@@ -188,15 +170,12 @@ export async function syncGitHubUserWithD1(
         user.avatar_url,
         user.html_url,
         user.bio,
-        user.company,
-        user.blog,
         user.location,
         user.public_repos,
         user.followers,
         user.following,
         user.created_at,
         now,
-        lastLoginAt,
       ),
     db
       .prepare(
@@ -310,8 +289,6 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     avatarUrl: row.avatar_url,
     githubUrl: row.github_url,
     githubBio: row.github_bio,
-    company: row.company,
-    blog: row.blog,
     location: row.location,
     publicRepos: row.public_repos,
     followers: row.followers,
@@ -326,7 +303,6 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     isPublic: row.is_public === 1,
     createdAt: row.profile_created_at,
     updatedAt: row.profile_updated_at,
-    lastLoginAt: row.last_login_at,
     githubSyncedAt: row.github_synced_at,
     scrapsSeenAt: row.scraps_seen_at,
     scrapsPolicy: row.scraps_policy === "friends" ? "friends" : "anyone",

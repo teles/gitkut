@@ -6,6 +6,8 @@ import friendshipsMigration from "../../migrations/0004_friendships.sql?raw";
 import profileLocaleMigration from "../../migrations/0005_profile_locale.sql?raw";
 import safetyMigration from "../../migrations/0006_safety.sql?raw";
 import readmeScrapsMigration from "../../migrations/0007_readme_scraps.sql?raw";
+import invitesMigration from "../../migrations/0008_invites.sql?raw";
+import storeLessMigration from "../../migrations/0009_store_less.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -17,6 +19,8 @@ const MIGRATIONS = [
   profileLocaleMigration,
   safetyMigration,
   readmeScrapsMigration,
+  invitesMigration,
+  storeLessMigration,
 ];
 
 export type TestDatabase = {

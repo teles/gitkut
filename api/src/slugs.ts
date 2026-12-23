@@ -16,6 +16,8 @@ const RESERVED_PROFILE_SLUGS = new Set([
   "friends",
   "help",
   "home",
+  "invite",
+  "invites",
   "login",
   "logout",
   "new",

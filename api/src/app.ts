@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
-import { deleteAccount } from "./account.js";
+import { deleteAccount, exportAccount } from "./account.js";
 import { loadAvatar } from "./avatar.js";
 import {
   buildCardBadge,
@@ -49,9 +49,12 @@ import {
 } from "./friendships.js";
 import {
   exchangeCodeForToken,
+  fetchGitHubAccount,
   fetchGitHubUser,
   fetchGitHubUserById,
+  type GitHubAccount,
   type GitHubRepo,
+  revokeGitHubToken,
 } from "./github.js";
 import { loadCardImage } from "./cardCache.js";
 import type { FontMetrics } from "./fontMetrics.js";
@@ -71,6 +74,14 @@ import {
   saveProfile,
   summarizeRepos,
 } from "./profileEditing.js";
+import {
+  cancelInvite,
+  createInvite,
+  listInvites,
+  OPEN_INVITES_LIMIT,
+  settleInvites,
+} from "./invites.js";
+import { loadReadme } from "./readme.js";
 import { listReadmeScraps, README_SCRAPS, setReadmeScrap } from "./readmeScraps.js";
 import {
   isReportReason,
@@ -115,6 +126,9 @@ const SESSION_COOKIE = "gitkut_session";
 // The API no longer reads it; it only expires the cookie when one shows up.
 const LEGACY_TOKEN_COOKIE = "gitkut_github_token";
 const STATE_COOKIE = "gitkut_oauth_state";
+// Whose invite someone is signing in through.
+const INVITE_COOKIE = "gitkut_invite";
+const GITHUB_USERNAME = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // A signed-in user can ask for a fresh read from GitHub, at most this often.
@@ -141,6 +155,8 @@ const PRIVATE_ROUTES = [
   "/api/scrapbook/*",
   "/api/friends",
   "/api/friends/*",
+  "/api/invites",
+  "/api/invites/*",
   "/api/profiles/:slug/friendship",
   // Public, but what a signed-in person blocked or reported is left out.
   "/api/profiles/:slug/scraps",
@@ -284,6 +300,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/profile",
         "/api/profile/language",
         "/api/profiles/:slug",
+        "/api/profiles/:slug/readme",
         "/api/profiles/:slug/card.png",
         "/api/profiles/:slug/badge.svg",
         "/api/profiles/:slug/badge-card.svg",
@@ -297,11 +314,14 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/scraps/:id/readme",
         "/api/blocks",
         "/api/account",
+        "/api/account/export",
         "/api/scrapbook/seen",
         "/api/scrapbook/settings",
         "/api/friends",
         "/api/friends/requests",
         "/api/friends/suggestions",
+        "/api/invites",
+        "/api/invites/:username",
       ],
     });
   });
@@ -317,7 +337,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     const loginUrl = new URL("https://github.com/login/oauth/authorize");
     loginUrl.searchParams.set("client_id", appConfig.githubClientId);
     loginUrl.searchParams.set("redirect_uri", appConfig.githubRedirectUri);
-    loginUrl.searchParams.set("scope", "read:user");
+    // No scope on purpose: without one, GitHub only gives public information.
     loginUrl.searchParams.set("state", state);
 
     setCookie(c, STATE_COOKIE, state, {
@@ -327,6 +347,20 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       path: "/",
       maxAge: 10 * 60,
     });
+
+    const invitedBy = normalizeProfileSlug(c.req.query("invite") ?? "");
+
+    if (invitedBy && !isReservedProfileSlug(invitedBy)) {
+      setCookie(c, INVITE_COOKIE, invitedBy, {
+        httpOnly: true,
+        sameSite: appConfig.cookieSameSite,
+        secure: appConfig.cookieSecure,
+        path: "/",
+        maxAge: 10 * 60,
+      });
+    } else {
+      deleteCookie(c, INVITE_COOKIE, { path: "/" });
+    }
 
     return c.redirect(loginUrl.toString());
   });
@@ -380,21 +414,37 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
-    // The GitHub token is used once, to learn who signed in, and then dropped:
+    // The GitHub token is used once, to learn who signed in, and then revoked:
     // from here on the browser is recognised by a session of our own.
     let sessionId: string;
     let firstVisit: boolean;
+    let newFriend: string | null = null;
+    const invitedBy = normalizeProfileSlug(getCookie(c, INVITE_COOKIE) ?? "") || null;
 
     try {
       const githubUser = await fetchGitHubUser(tokenResponse.access_token);
 
       firstVisit = !(await hasGitkutUser(c.env.DB, githubUser.id));
-      await syncGitHubUserWithD1(c.env.DB, githubUser, { login: true });
+      await syncGitHubUserWithD1(c.env.DB, githubUser);
+
+      if (firstVisit) {
+        newFriend = await settleInvites(c.env.DB, githubUser.id, invitedBy);
+      }
+
       sessionId = await createSession(c.env.DB, getGitkutUserId(githubUser.id));
     } catch (cause) {
       console.error("Failed to start a Gitkut session.", cause);
 
       return c.redirect(`${appConfig.webOrigin}/?login=error`);
+    } finally {
+      await revokeGitHubToken(
+        tokenResponse.access_token,
+        {
+          clientId: appConfig.githubClientId,
+          clientSecret: appConfig.githubClientSecret,
+        },
+        { grant: Boolean(tokenResponse.scope) },
+      );
     }
 
     setCookie(c, SESSION_COOKIE, sessionId, {
@@ -410,11 +460,17 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     deleteCookie(c, STATE_COOKIE, {
       path: "/",
     });
+    deleteCookie(c, INVITE_COOKIE, { path: "/" });
 
     // A new page is still empty, so the first visit starts by filling it in.
-    return c.redirect(
-      `${appConfig.webOrigin}${firstVisit ? "/profile/welcome" : "/dashboard"}`,
-    );
+    // Someone who already had one goes back to the invite, to answer it there.
+    const next = firstVisit
+      ? `/profile/welcome${newFriend ? `?friend=${newFriend}` : ""}`
+      : invitedBy
+        ? `/invite/${invitedBy}`
+        : "/dashboard";
+
+    return c.redirect(`${appConfig.webOrigin}${next}`);
   });
 
   app.post("/auth/logout", async (c) => {
@@ -596,6 +652,36 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
   // The image apps show for a shared link. The address carries ?v= so an edited
   // profile gets a new one; the version is not part of what is cached here.
+  // The README of the owner's public .gitkut repository, as a list of allowed
+  // elements. Only the owner can ask for a fresh read of GitHub.
+  app.get("/api/profiles/:slug/readme", async (c) => {
+    const profile = await findPublicProfile(c);
+
+    if (profile instanceof Response) {
+      return profile;
+    }
+
+    const asksFresh = c.req.query("refresh") === "1";
+    const viewer = asksFresh ? await findViewer(c) : null;
+
+    if (asksFresh) {
+      c.header("Cache-Control", "no-store");
+    }
+
+    const readme = await loadReadme({
+      username: profile.username,
+      cacheOrigin: new URL(c.req.url).origin,
+      credentials: {
+        clientId: config.githubClientId,
+        clientSecret: config.githubClientSecret,
+      },
+      cache: cacheStore(),
+      freshForMs: viewer?.userId === profile.userId ? freshnessWindow(c) : undefined,
+    });
+
+    return c.json({ readme });
+  });
+
   app.get("/api/profiles/:slug/card.png", async (c) => {
     const profile = await findPublicProfile(c);
 
@@ -973,6 +1059,23 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     return c.json({ blocked: blocking });
   });
 
+  // A file with everything Gitkut keeps about whoever asks.
+  app.get("/api/account/export", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const data = await exportAccount(database(c), user.userId);
+
+    return c.body(JSON.stringify(data, null, 2), 200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="gitkut-${user.slug}.json"`,
+      "Cache-Control": "private, no-store",
+    });
+  });
+
   // Deletes the account for good. The username has to come along, so nothing
   // but a deliberate request gets here.
   app.delete("/api/account", async (c) => {
@@ -1302,6 +1405,123 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     });
   });
 
+  app.get("/api/invites", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json({ invites: await listInvites(database(c), user.userId) });
+  });
+
+  // Invites a GitHub account that is not on Gitkut. Nothing is sent to that
+  // person: whoever invites them passes the link on.
+  app.post("/api/invites", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const body = await readJsonBody(c);
+    const username = typeof body.username === "string" ? body.username.trim() : "";
+
+    if (!GITHUB_USERNAME.test(username)) {
+      return c.json(
+        { error: "That is not a GitHub username.", code: "invalid_username" },
+        400,
+      );
+    }
+
+    if (username.toLowerCase() === user.username.toLowerCase()) {
+      return c.json({ error: "You cannot invite yourself.", code: "self" }, 400);
+    }
+
+    const cooldown = await friendRequestCooldownSeconds(database(c), user.userId);
+
+    if (cooldown > 0) {
+      c.header("Retry-After", String(cooldown));
+
+      return c.json(
+        {
+          error: "You have invited many people today. Try again later.",
+          code: "rate_limited",
+        },
+        429,
+      );
+    }
+
+    let account: GitHubAccount | null;
+
+    try {
+      account = await fetchGitHubAccount(username, {
+        clientId: config.githubClientId,
+        clientSecret: config.githubClientSecret,
+      });
+    } catch (cause) {
+      console.error("Failed to look up an invited account.", cause);
+
+      return c.json(
+        { error: "GitHub did not answer.", code: "github_unavailable" },
+        502,
+      );
+    }
+
+    // Organizations and bots cannot sign in.
+    if (!account || account.type !== "User") {
+      return c.json(
+        { error: "No such person on GitHub.", code: "account_not_found" },
+        404,
+      );
+    }
+
+    const existing = await findGitkutProfileByGitHubId(database(c), account.id);
+
+    if (existing) {
+      return c.json({ status: "already_here", slug: existing.slug });
+    }
+
+    const { blocking } = await findBlocks(
+      database(c),
+      user.userId,
+      getGitkutUserId(account.id),
+    );
+
+    if (blocking) {
+      return c.json({ error: "You blocked this person.", code: "blocked" }, 403);
+    }
+
+    const outcome = await createInvite(database(c), user.userId, account);
+
+    if (outcome === "full") {
+      return c.json(
+        {
+          error: `You have ${OPEN_INVITES_LIMIT} open invites. Cancel one first.`,
+          code: "invites_full",
+        },
+        409,
+      );
+    }
+
+    return c.json(
+      { status: "invited", username: account.login },
+      outcome === "created" ? 201 : 200,
+    );
+  });
+
+  app.delete("/api/invites/:username", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    await cancelInvite(database(c), user.userId, c.req.param("username"));
+
+    return c.json({ ok: true });
+  });
+
   // Resolves the :slug of a route to a profile anyone may see, or to the
   // response that says there is none.
   async function findPublicProfile(
@@ -1414,7 +1634,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         clientSecret: config.githubClientSecret,
       });
 
-      await syncGitHubUserWithD1(c.env.DB, githubUser, { login: false });
+      await syncGitHubUserWithD1(c.env.DB, githubUser);
 
       return (await findGitkutProfileByGitHubId(c.env.DB, profile.githubId)) ?? profile;
     } catch (cause) {

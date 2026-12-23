@@ -5,8 +5,6 @@ export type GitHubUser = {
   avatar_url: string;
   html_url: string;
   bio: string | null;
-  company: string | null;
-  blog: string | null;
   location: string | null;
   followers: number;
   following: number;
@@ -100,6 +98,39 @@ export async function fetchGitHubUser(token: string): Promise<GitHubUser> {
   return response.json() as Promise<GitHubUser>;
 }
 
+/**
+ * Makes GitHub forget the token of a sign-in, which nobody needs any more. With
+ * `grant`, it forgets that the person ever authorised Gitkut, and with that the
+ * wider permission older versions asked for: GitHub would keep handing it out.
+ * A failure is not worth stopping a sign-in.
+ */
+export async function revokeGitHubToken(
+  token: string,
+  credentials: GitHubAppCredentials,
+  options: { grant: boolean },
+): Promise<void> {
+  try {
+    const response = await fetch(
+      `https://api.github.com/applications/${credentials.clientId}/${options.grant ? "grant" : "token"}`,
+      {
+        method: "DELETE",
+        headers: {
+          ...publicApiHeaders(credentials),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ access_token: token }),
+        signal: AbortSignal.timeout(3000),
+      },
+    );
+
+    if (!response.ok) {
+      console.error(`GitHub did not revoke a sign-in token: ${response.status}`);
+    }
+  } catch {
+    console.error("GitHub could not be reached to revoke a sign-in token.");
+  }
+}
+
 // Anonymous GitHub calls share 60 requests/hour per egress IP, and a Worker
 // shares its egress IPs with every other Cloudflare customer, so that quota is
 // usually already spent. Authenticating as the OAuth app gives the app its own
@@ -133,6 +164,66 @@ export async function fetchGitHubUserById(
   }
 
   return response.json() as Promise<GitHubUser>;
+}
+
+/** What the public API tells about any account, a person's or not. */
+export type GitHubAccount = {
+  id: number;
+  login: string;
+  name: string | null;
+  avatar_url: string;
+  type: string;
+};
+
+/** Looks an account up by its username. Null when there is none. */
+export async function fetchGitHubAccount(
+  username: string,
+  credentials?: GitHubAppCredentials,
+): Promise<GitHubAccount | null> {
+  const response = await fetch(
+    `https://api.github.com/users/${encodeURIComponent(username)}`,
+    { headers: publicApiHeaders(credentials) },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new GitHubRequestError("GitHub account request", response);
+  }
+
+  return response.json() as Promise<GitHubAccount>;
+}
+
+/**
+ * The README of a public repository, as the HTML GitHub shows. Null when the
+ * repository or the README does not exist.
+ */
+export async function fetchReadmeHtml(
+  username: string,
+  repo: string,
+  credentials?: GitHubAppCredentials,
+): Promise<string | null> {
+  const response = await fetch(
+    `https://api.github.com/repos/${encodeURIComponent(username)}/${repo}/readme`,
+    {
+      headers: {
+        ...publicApiHeaders(credentials),
+        Accept: "application/vnd.github.html+json",
+      },
+    },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new GitHubRequestError("GitHub README request", response);
+  }
+
+  return response.text();
 }
 
 // Three pages cover 300 repositories. The few accounts with more are read up to

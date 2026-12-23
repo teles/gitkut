@@ -29,8 +29,6 @@ const githubUser: GitHubUser = {
   avatar_url: "https://avatars.githubusercontent.com/u/762639?v=4",
   html_url: "https://github.com/teles",
   bio: "Software Engineer",
-  company: null,
-  blog: null,
   location: null,
   followers: 205,
   following: 100,
@@ -205,6 +203,10 @@ function stubGitHub(
       return (replies.token ?? (() => Response.json({ access_token: GITHUB_TOKEN })))();
     }
 
+    if (url.startsWith("https://api.github.com/applications/")) {
+      return new Response(null, { status: 204 });
+    }
+
     if (url === "https://api.github.com/user") {
       return (replies.user ?? (() => Response.json(githubUser)))();
     }
@@ -239,7 +241,7 @@ function requestedUrls(fetchMock: ReturnType<typeof stubGitHub>): string[] {
 
 /** Puts the user in the database and starts a session, as a sign-in does. */
 async function signIn(user: GitHubUser = githubUser): Promise<string> {
-  await syncGitHubUserWithD1(database.db, user, { login: true });
+  await syncGitHubUserWithD1(database.db, user);
 
   return createSession(database.db, getGitkutUserId(user.id));
 }
@@ -265,7 +267,7 @@ function expiredCookies(response: Response, name: string): string[] {
 
 describe("GET /api/profiles/:slug", () => {
   beforeEach(async () => {
-    await syncGitHubUserWithD1(database.db, githubUser, { login: true });
+    await syncGitHubUserWithD1(database.db, githubUser);
   });
 
   it("returns the public profile with its recent repos", async () => {
@@ -443,6 +445,52 @@ describe("GET /auth/github/callback", () => {
     expect(sessionCookie).not.toContain("Secure");
   });
 
+  it.each([
+    ["the token", "", "token"],
+    ["the whole grant when it still carries an old permission", "read:user", "grant"],
+  ])("makes GitHub forget %s", async (_what, scope, path) => {
+    const fetchMock = stubGitHub({
+      token: () => Response.json({ access_token: GITHUB_TOKEN, scope }),
+    });
+    const { app, env } = createProductionApp();
+
+    await requestCallback(app, env);
+
+    const [url, init] = fetchMock.mock.calls.at(-1) ?? [];
+    expect(url).toBe(`https://api.github.com/applications/client-id/${path}`);
+    expect(init).toMatchObject({
+      method: "DELETE",
+      body: JSON.stringify({ access_token: GITHUB_TOKEN }),
+    });
+  });
+
+  it("asks GitHub for no permission at all", async () => {
+    const { app, env } = createProductionApp();
+    const response = await app.request("https://api.gitkut.com/auth/github", {}, env);
+    const url = new URL(response.headers.get("location") ?? "");
+
+    expect(url.origin).toBe("https://github.com");
+    expect(url.searchParams.has("scope")).toBe(false);
+  });
+
+  it("gives people a file with their data, and nobody else", async () => {
+    const sessionId = await signIn();
+    const { app, env } = createProductionApp();
+    const ask = (headers: Record<string, string>) =>
+      app.request("https://api.gitkut.com/api/account/export", { headers }, env);
+
+    const response = await ask({ cookie: `gitkut_session=${sessionId}` });
+
+    expect(response.headers.get("content-disposition")).toContain("gitkut-teles.json");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(await response.json()).toMatchObject({
+      github: { username: "teles" },
+      page: { slug: "teles" },
+      sessions: [{}],
+    });
+    expect((await ask({})).status).toBe(401);
+  });
+
   it("expires the old token cookie of a browser that still has one", async () => {
     stubGitHub();
     const { app, env } = createProductionApp();
@@ -564,26 +612,6 @@ describe("signed-in requests", () => {
     await request();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not count a background refresh as a sign-in", async () => {
-    const sessionId = await signIn();
-    stubGitHub();
-    const { app, env } = createProductionApp();
-
-    vi.setSystemTime(NOW + 11 * MINUTE);
-    await app.request(
-      "https://api.gitkut.com/api/me",
-      { headers: { cookie: `gitkut_session=${sessionId}` } },
-      env,
-    );
-    const row = await database.db
-      .prepare("SELECT updated_at, last_login_at FROM users WHERE github_id = ?1")
-      .bind(githubUser.id)
-      .first<{ updated_at: string; last_login_at: string }>();
-
-    expect(row?.last_login_at).toBe(new Date(NOW).toISOString());
-    expect(row?.updated_at).toBe(new Date(NOW + 11 * MINUTE).toISOString());
   });
 
   it("keeps answering from the stored copy while GitHub is failing", async () => {
@@ -1034,7 +1062,7 @@ describe("response hardening", () => {
   });
 
   it("leaves public responses cacheable", async () => {
-    await syncGitHubUserWithD1(database.db, githubUser, { login: true });
+    await syncGitHubUserWithD1(database.db, githubUser);
     stubGitHub();
     const { app, env } = createProductionApp();
 
@@ -1385,11 +1413,7 @@ describe("scrapbook", () => {
 
     it("shows the author's current name instead of the one stored with the scrap", async () => {
       await writeScrap("hello");
-      await syncGitHubUserWithD1(
-        database.db,
-        { ...octocat, login: "octocat-renamed" },
-        { login: false },
-      );
+      await syncGitHubUserWithD1(database.db, { ...octocat, login: "octocat-renamed" });
       await database.db
         .prepare("UPDATE profiles SET display_name = ?1 WHERE user_id = ?2")
         .bind("Mona", getGitkutUserId(octocat.id))
@@ -2570,7 +2594,7 @@ describe("editing a profile", () => {
 
   it("keeps the edit when GitHub data is synced again", async () => {
     await save();
-    await syncGitHubUserWithD1(database.db, githubUser, { login: true });
+    await syncGitHubUserWithD1(database.db, githubUser);
 
     expect((await publicProfile()).profile.displayName).toBe("José Teles");
   });

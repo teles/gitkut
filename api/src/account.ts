@@ -11,3 +11,77 @@ export async function deleteAccount(db: D1Database, userId: string): Promise<voi
     db.prepare("DELETE FROM users WHERE id = ?1").bind(userId),
   ]);
 }
+
+/**
+ * Everything Gitkut keeps about a person, for them to take along. What others
+ * did about them and they are not told, such as blocks, reports and ignored
+ * requests, is left out.
+ */
+export async function exportAccount(db: D1Database, userId: string) {
+  const all = async (sql: string) =>
+    (await db.prepare(sql).bind(userId).all<Record<string, unknown>>()).results;
+
+  const [
+    [github],
+    [page],
+    featuredRepos,
+    scrapsReceived,
+    scrapsWritten,
+    friendships,
+    invites,
+    blocked,
+    reportsMade,
+    sessions,
+  ] = await Promise.all([
+    all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
+        public_repos, followers, following, github_created_at, created_at, updated_at
+      FROM users WHERE id = ?1`),
+    all(`SELECT slug, display_name, gitkut_bio, mood, currently_hacking_on, theme,
+        is_public, scraps_policy, scraps_seen_at, locale, created_at, updated_at
+      FROM profiles WHERE user_id = ?1`),
+    all(`SELECT repo_id, repo_name, repo_url, position
+      FROM featured_repos WHERE user_id = ?1 ORDER BY position`),
+    all(`SELECT author_username AS "from", message, created_at, readme_at
+      FROM scraps WHERE profile_user_id = ?1 AND deleted_at IS NULL
+      ORDER BY created_at`),
+    all(`SELECT users.username AS "to", scraps.message, scraps.created_at
+      FROM scraps INNER JOIN users ON users.id = scraps.profile_user_id
+      WHERE scraps.author_user_id = ?1 AND scraps.deleted_at IS NULL
+      ORDER BY scraps.created_at`),
+    all(`SELECT users.username,
+        CASE
+          WHEN friendships.status = 'accepted' THEN 'friends'
+          WHEN friendships.requester_user_id = ?1 THEN 'request_sent'
+          WHEN friendships.status = 'ignored' THEN 'request_ignored'
+          ELSE 'request_received'
+        END AS status,
+        friendships.created_at, friendships.accepted_at
+      FROM friendships INNER JOIN users ON users.id =
+        CASE WHEN friendships.user_low = ?1
+          THEN friendships.user_high ELSE friendships.user_low END
+      WHERE ?1 IN (friendships.user_low, friendships.user_high)
+      ORDER BY users.username`),
+    all(`SELECT invitee_username AS username, created_at
+      FROM invites WHERE inviter_user_id = ?1 ORDER BY created_at`),
+    all(`SELECT users.username, blocks.created_at
+      FROM blocks LEFT JOIN users ON users.id = blocks.blocked_user_id
+      WHERE blocks.blocker_user_id = ?1 ORDER BY blocks.created_at`),
+    all(`SELECT reason, message, created_at
+      FROM scrap_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
+    all(`SELECT created_at, expires_at
+      FROM sessions WHERE user_id = ?1 ORDER BY created_at`),
+  ]);
+
+  return {
+    github,
+    page,
+    featuredRepos,
+    scrapsReceived,
+    scrapsWritten,
+    friendships,
+    invites,
+    blocked,
+    reportsMade,
+    sessions,
+  };
+}

@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@resvg/resvg-wasm": "2.6.2",
-    "hono": "^4.13.27"
+    "hono": "^4.13.27",
+    "parse5": "^8.1.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

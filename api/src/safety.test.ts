@@ -31,25 +31,19 @@ afterAll(async () => {
 });
 
 async function signIn(person: Person): Promise<string> {
-  await syncGitHubUserWithD1(
-    database.db,
-    {
-      id: IDS[person],
-      login: person,
-      name: person,
-      avatar_url: `https://avatars.githubusercontent.com/u/${IDS[person]}`,
-      html_url: `https://github.com/${person}`,
-      bio: null,
-      company: null,
-      blog: null,
-      location: null,
-      followers: 0,
-      following: 0,
-      public_repos: 0,
-      created_at: "2011-05-04T19:38:47Z",
-    },
-    { login: true },
-  );
+  await syncGitHubUserWithD1(database.db, {
+    id: IDS[person],
+    login: person,
+    name: person,
+    avatar_url: `https://avatars.githubusercontent.com/u/${IDS[person]}`,
+    html_url: `https://github.com/${person}`,
+    bio: null,
+    location: null,
+    followers: 0,
+    following: 0,
+    public_repos: 0,
+    created_at: "2011-05-04T19:38:47Z",
+  });
 
   return createSession(database.db, getGitkutUserId(IDS[person]));
 }
@@ -502,5 +496,37 @@ describe("the limit per address", () => {
     expect((await attempt("POST", "/api/blocks/mona")).status).toBe(429);
     expect((await attempt("GET", "/auth/github/callback")).status).toBe(429);
     expect((await attempt("GET", "/api/me")).status).toBe(200);
+  });
+});
+
+describe("GET /api/account/export", () => {
+  it("has what the person did and not what others did in silence", async () => {
+    await write("mona", "teles", "Escrito por mona");
+    await write("teles", "mona", "Recebido por mona");
+    await write("teles", "hubot", "Assunto de outras pessoas");
+    await call("mona", "POST", "/api/profiles/teles/friendship");
+    await database.db.prepare("UPDATE friendships SET status = 'ignored'").run();
+    await call("mona", "POST", "/api/blocks/hubot");
+    await call("teles", "POST", "/api/blocks/mona");
+    await database.db
+      .prepare(
+        "INSERT OR IGNORE INTO friendships VALUES ('github:1', 'github:2', 'github:2', 'ignored', '2026-01-01', NULL)",
+      )
+      .run();
+
+    const response = await call("mona", "GET", "/api/account/export");
+    const text = await response.text();
+    const data = JSON.parse(text) as Record<string, unknown>;
+
+    expect(data).toMatchObject({
+      github: { username: "mona" },
+      scrapsWritten: [{ to: "teles", message: "Escrito por mona" }],
+      scrapsReceived: [{ from: "teles", message: "Recebido por mona" }],
+      friendships: [{ username: "teles", status: "request_sent" }],
+      blocked: [{ username: "hubot" }],
+    });
+    expect(text).not.toContain("Assunto de outras pessoas");
+    expect(text).not.toContain("ignored");
+    expect(text).not.toContain("id_hash");
   });
 });
