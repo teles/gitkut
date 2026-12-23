@@ -37,6 +37,8 @@ const request = useAsyncData("edit-profile", async () => {
 await request;
 
 const { data } = request;
+// Made on the server and reused by the browser, so both ask for one image.
+const version = useState("edit-profile-version", () => Date.now());
 const saving = ref(false);
 const saveError = ref("");
 let dirty = false;
@@ -81,6 +83,8 @@ useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
     :me="me"
     :profile="data.profile"
     :repos="data.repos"
+    :api-url="session.apiUrl"
+    :version="version"
     :saving="saving"
     :error="saveError"
     :loading="signingOut"

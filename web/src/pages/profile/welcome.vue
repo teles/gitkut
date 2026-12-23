@@ -42,14 +42,13 @@ const { data } = request;
 const step = ref<"edit" | "share">("edit");
 const saving = ref(false);
 const saveError = ref("");
-const cardUrl = ref("");
+const version = ref(0);
+const cardUrl = computed(() =>
+  profileCardUrl(session.apiUrl, data.value?.profile.slug ?? "", version.value),
+);
 
 function showCard() {
-  cardUrl.value = profileCardUrl(
-    session.apiUrl,
-    data.value?.profile.slug ?? "",
-    Date.now(),
-  );
+  version.value = Date.now();
   step.value = "share";
   window.scrollTo({ top: 0 });
 }
@@ -85,6 +84,8 @@ useHead(() => ({
     :repos="data.repos"
     :step="step"
     :card-url="cardUrl"
+    :api-url="session.apiUrl"
+    :version="version"
     :saving="saving"
     :error="saveError"
     :loading="signingOut"

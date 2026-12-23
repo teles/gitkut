@@ -22,6 +22,7 @@ import FeaturedReposEditor from "./FeaturedReposEditor.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import MoodField from "./MoodField.vue";
 import ProfileSummary from "./ProfileSummary.vue";
+import ReadmeBadges from "./ReadmeBadges.vue";
 import TextField from "./TextField.vue";
 import GitkutFooter from "./GitkutFooter.vue";
 
@@ -30,6 +31,9 @@ const props = withDefaults(
     me: GitkutMe;
     profile: GitkutEditableProfile;
     repos: GitkutRepo[];
+    apiUrl: string;
+    /** Changes when the profile does, for the preview of the badges. */
+    version: number;
     saving?: boolean;
     /** An already translated message about the last attempt to save. */
     error?: string;
@@ -216,7 +220,7 @@ function save() {
           </div>
         </form>
 
-        <aside class="lg:col-span-4">
+        <aside class="lg:col-span-4 lg:row-span-2">
           <div class="lg:sticky lg:top-24">
             <RetroCard
               :title="t('editProfile.preview')"
@@ -236,6 +240,10 @@ function save() {
             </RetroCard>
           </div>
         </aside>
+
+        <div id="readme" class="scroll-mt-24 lg:col-span-8">
+          <ReadmeBadges :api-url="apiUrl" :slug="profile.slug" :version="version" />
+        </div>
       </div>
     </main>
     <GitkutFooter />

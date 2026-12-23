@@ -19,6 +19,8 @@ export const FirstVisit: Story = {
     repos: gitkutReposFixture,
     step: "edit",
     cardUrl: "/og.png",
+    apiUrl: "https://api.gitkut.com",
+    version: 1,
   },
 };
 

@@ -33,6 +33,23 @@ export function profileCardUrl(apiUrl: string, slug: string, version: number): s
   return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/card.png?v=${version}`;
 }
 
+/** The images someone can put in their GitHub README. */
+export type BadgeFile = "badge.svg" | "badge-card.svg";
+
+export function badgeUrl(apiUrl: string, slug: string, file: BadgeFile): string {
+  return `${apiUrl}/api/profiles/${encodeURIComponent(slug)}/${file}`;
+}
+
+/** The badge as Markdown, linked to the page. */
+export function badgeMarkdown(
+  apiUrl: string,
+  slug: string,
+  file: BadgeFile,
+  alt: string,
+): string {
+  return `[![${alt}](${badgeUrl(apiUrl, slug, file)})](${SITE_URL}/${slug})`;
+}
+
 function shorten(text: string): string {
   const characters = [...text.replace(/\s+/g, " ").trim()];
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
 import { gitkutUserFixture } from "../mocks/fixtures/user";
-import { profileShareMeta } from "./share";
+import { badgeMarkdown, profileShareMeta } from "./share";
 
 const shared = {
   profile: gitkutProfileFixture,
@@ -36,5 +36,15 @@ describe("profileShareMeta", () => {
 
     expect(description.startsWith("Oi aaa")).toBe(true);
     expect([...description]).toHaveLength(160);
+  });
+});
+
+describe("badgeMarkdown", () => {
+  it("links the image to the page on the public site", () => {
+    expect(
+      badgeMarkdown("https://api.test", "teles", "badge.svg", "Leave me a scrap"),
+    ).toBe(
+      "[![Leave me a scrap](https://api.test/api/profiles/teles/badge.svg)](https://gitkut.com/teles)",
+    );
   });
 });

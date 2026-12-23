@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutUser } from "../../types/gitkut";
 import { getDisplayName, getYearFromDate } from "../../utils/gitkutDisplay";
+import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import RetroCard from "../retro/RetroCard.vue";
 import ShareLink from "./ShareLink.vue";
 import ProfileSummary from "./ProfileSummary.vue";
@@ -69,6 +70,13 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
       <!-- What the reader can do here: edit their page, or be friends. -->
       <slot name="actions" />
       <ShareLink :path="path" :mine="mine" />
+      <a
+        v-if="mine"
+        class="block text-center text-xs font-bold text-gitkut-primary hover:underline"
+        :href="`${EDIT_PROFILE_PATH}#readme`"
+      >
+        {{ t("readme.link") }}
+      </a>
     </div>
   </RetroCard>
 </template>

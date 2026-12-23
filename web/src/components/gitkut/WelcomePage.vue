@@ -15,6 +15,7 @@ import FeaturedReposEditor from "./FeaturedReposEditor.vue";
 import GitkutFooter from "./GitkutFooter.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import MoodField from "./MoodField.vue";
+import ReadmeBadges from "./ReadmeBadges.vue";
 import ShareLink from "./ShareLink.vue";
 import SilkIcon from "./SilkIcon.vue";
 
@@ -27,6 +28,9 @@ const props = withDefaults(
     step: "edit" | "share";
     /** The image apps show for this page. */
     cardUrl: string;
+    apiUrl: string;
+    /** Changes after a save, so the images are asked for again. */
+    version: number;
     saving?: boolean;
     /** An already translated message about the last attempt to save. */
     error?: string;
@@ -128,6 +132,8 @@ function save() {
           </p>
           <ShareLink :path="pagePath" mine prominent />
         </RetroCard>
+
+        <ReadmeBadges :api-url="apiUrl" :slug="profile.slug" :version="version" />
 
         <div class="flex flex-wrap justify-between gap-3 text-sm font-bold">
           <a class="text-gitkut-primary hover:underline" :href="pagePath">

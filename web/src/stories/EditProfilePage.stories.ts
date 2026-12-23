@@ -17,6 +17,8 @@ export const Default: Story = {
     me: gitkutMeFixture,
     profile: gitkutEditableProfileFixture,
     repos: gitkutReposFixture,
+    apiUrl: "https://api.gitkut.com",
+    version: 1,
   },
 };
 
