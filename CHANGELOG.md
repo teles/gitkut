@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.15.0
+
+Released on 2026-12-23.
+
+### Features
+
+- list the friend requests someone sent ([dcab6c2](https://github.com/teles/gitkut/commit/dcab6c2aafd2059d7410ef366ce24da420bf54ef))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.14.0...v0.15.0)
+
 ## v0.14.0
 
 Released on 2026-12-23.
