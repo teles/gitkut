@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.13.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: choose the scraps to show on a GitHub README ([554dce4](https://github.com/teles/gitkut/commit/554dce4a823cd652a289950b6bd20dfb00d6b958))
+- **web**: say what Gitkut is for: made for fun, not for addiction ([d187ace](https://github.com/teles/gitkut/commit/d187acea3dc230615be3de392074064403f8007a))
+- **api**: draw the scraps someone chose as a README card ([f118467](https://github.com/teles/gitkut/commit/f118467e5ba006802b3559f68df414895c8cfccc))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.12.0...v0.13.0)
+
 ## v0.12.0
 
 Released on 2026-12-23.
