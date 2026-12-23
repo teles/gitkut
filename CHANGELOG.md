@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.16.0
+
+Released on 2026-12-23.
+
+### Features
+
+- give invite links their own image and language ([8a35bb6](https://github.com/teles/gitkut/commit/8a35bb63bc211193808580f6cf302b11690ffaf1))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.15.0...v0.16.0)
+
 ## v0.15.0
 
 Released on 2026-12-23.
