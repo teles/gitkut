@@ -1,0 +1,28 @@
+# Security
+
+To report a vulnerability, use **Report a vulnerability** in the Security tab of this
+repository. Please do not open a public issue.
+
+## OWASP Top 10 (2025)
+
+| Item                 | In Gitkut                                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A01 Access control   | Every action is checked on the API against the session. Requests that change data must come from the Gitkut site. Moderation routes answer 404 to everyone else.                        |
+| A02 Misconfiguration | Security headers on the site and the API, no framing, HTTPS only. Production does not trust localhost. Errors are generic.                                                              |
+| A03 Supply chain     | Locked installs, a week of waiting for new versions, no install scripts, actions pinned by commit, `pnpm audit` and CodeQL on every push and every week.                                |
+| A04 Cryptography     | Session ids are 256 random bits and only their SHA-256 hash is stored. The GitHub token is used once, at sign-in, and never stored. There are no passwords.                             |
+| A05 Injection        | SQL values are always bound. Vue escapes all text and no raw HTML is used. Text drawn in images is escaped. Invisible and control characters are removed from scraps.                   |
+| A06 Insecure design  | Daily limits per account on scraps, friend requests and reports, and a limit per address on sign-ins and writes. Blocking, reporting and deleting an account are available to everyone. |
+| A07 Authentication   | Sign-in is GitHub's, protected by a random state. The session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, lasts 30 days and is revoked on sign-out.                              |
+| A08 Integrity        | Nothing is deployed to the API before the checks of the API and the site pass. Only the release job can write to the repository.                                                        |
+| A09 Logging          | The API logs refused origins, limits reached, reports, moderation and deleted accounts, without saying who or what was written.                                                         |
+| A10 Error handling   | When in doubt, refuse: a bad body, session or setting never becomes access.                                                                                                             |
+
+## Known limits
+
+- The content policy of the site still allows inline scripts, which Nuxt needs to start the page.
+- Fonts come from Google Fonts, so Google sees the address of whoever opens the site.
+- Cloudflare Pages deploys the site on its own when `main` changes, without waiting for the checks.
+- A moderator can remove a scrap, but there is no way yet to suspend an account.
+- When a GitHub username changes hands, its new owner cannot sign in while the old account
+  still holds that name on Gitkut.
