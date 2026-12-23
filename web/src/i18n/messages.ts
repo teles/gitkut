@@ -22,7 +22,7 @@ export const en = {
   "nav.signInWithGitHub": "Sign in with GitHub",
   "nav.language": "Language",
 
-  "footer.tagline": "Built for the early-web dreamers.",
+  slogan: "Made for fun, not for addiction.",
   "footer.icons": "Icons:",
 
   "landing.title": "Your GitHub, but 2004.",
@@ -419,7 +419,7 @@ export const ptBR: Translation = {
   "nav.signInWithGitHub": "Entrar com o GitHub",
   "nav.language": "Idioma",
 
-  "footer.tagline": "Feito para quem sonhava com a web de antigamente.",
+  slogan: "Feito para divertir, não para viciar.",
   "footer.icons": "Ícones:",
 
   "landing.title": "Seu GitHub, mas em 2004.",

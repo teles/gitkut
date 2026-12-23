@@ -40,7 +40,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     ogTitle: () => `Gitkut - ${translate(locale.value, "landing.title")}`,
     ogDescription: description,
     ogUrl: SITE_URL,
-    ogImage: `${SITE_URL}/og.png`,
+    // A new version makes apps fetch the image again when it changes.
+    ogImage: `${SITE_URL}/og.png?v=2`,
     ogImageType: "image/png",
     ogImageWidth: 1200,
     ogImageHeight: 630,

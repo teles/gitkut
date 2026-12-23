@@ -49,6 +49,9 @@ const promises = [
           <h1 class="text-5xl font-bold italic leading-none tracking-tight md:text-6xl">
             {{ t("landing.title") }}
           </h1>
+          <p class="text-2xl font-bold leading-8 text-gitkut-primary">
+            {{ t("slogan") }}
+          </p>
           <p class="max-w-lg text-lg leading-8 text-gitkut-muted">
             {{ t("landing.lead") }}
           </p>
@@ -115,7 +118,12 @@ const promises = [
       </section>
 
       <section class="gitkut-card-frame p-6">
-        <h2 class="text-2xl font-bold">{{ t("landing.noTricks.title") }}</h2>
+        <p
+          class="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-gitkut-muted"
+        >
+          {{ t("landing.noTricks.title") }}
+        </p>
+        <h2 class="mt-1 text-2xl font-bold">{{ t("slogan") }}</h2>
         <ul class="mt-3 space-y-2">
           <li v-for="promise in promises" :key="promise" class="flex items-start gap-2">
             <Check class="mt-1 h-4 w-4 shrink-0 text-gitkut-primary" />

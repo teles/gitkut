@@ -9,7 +9,7 @@ const { t } = useGitkutI18n();
     <div
       class="mx-auto flex max-w-gitkut flex-col items-center justify-between gap-2 px-6 py-6 text-center text-sm text-gitkut-muted md:flex-row"
     >
-      <span>&copy; 2026 Gitkut &mdash; {{ t("footer.tagline") }}</span>
+      <span>&copy; 2026 Gitkut &mdash; {{ t("slogan") }}</span>
       <!-- The license of the icons asks for this credit. -->
       <span class="text-xs">
         {{ t("footer.icons") }}
