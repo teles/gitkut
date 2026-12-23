@@ -1,0 +1,71 @@
+# Architecture
+
+A pnpm workspace with two packages:
+
+```text
+gitkut/
+├─ api/   Cloudflare Worker: Hono, TypeScript, D1
+│  ├─ migrations/   database, in order
+│  └─ src/          app.ts has the routes; each subject has its own file
+└─ web/   Nuxt, rendered on the server by Cloudflare Pages
+   ├─ server/       security headers of rendered pages
+   └─ src/
+      ├─ pages/       routes: load data and handle actions
+      ├─ components/  screens and parts, without network calls
+      ├─ services/    the only code that talks to the API
+      ├─ i18n/        all texts, in both languages
+      └─ mocks/       MSW handlers, shared by the tests and the browser
+```
+
+## Pages
+
+| Address | Page |
+| --- | --- |
+| `/` | Home |
+| `/dashboard` | Start page of whoever is signed in |
+| `/profile/edit` · `/profile/welcome` · `/profile/account` | Editing, first steps, account and data |
+| `/friends` | Requests, invites, suggestions and friends |
+| `/invite/<slug>` | An invite |
+| `/privacy` | What is stored and why |
+| `/<slug>` · `/<slug>/scrapbook` · `/<slug>/friends` | Public profile, scraps and friends |
+| `/admin/reports` | Reported scraps, for moderators |
+
+Words the product uses, such as `friends` or `privacy`, cannot be a profile address. The list is in
+`api/src/slugs.ts`.
+
+## Database
+
+One D1 database, `gitkut-db`, available to the Worker as `DB`.
+
+| Table | What it holds |
+| --- | --- |
+| `users` | The GitHub account: number, username, name, photo and public counts |
+| `profiles` | What the person wrote, their language and who may write scraps |
+| `featured_repos` | Chosen repositories, in order |
+| `sessions` | One row per signed-in browser, with only the hash of its id |
+| `scraps` | Messages, and whether they are on the README card |
+| `friendships` | One row per pair: who asked, and pending, ignored or accepted |
+| `friend_request_log` | Requests of the last day, for the limit |
+| `blocks` | Who blocked whom |
+| `scrap_reports` | Reports and their outcome |
+| `invites` | Open invites to GitHub accounts not on Gitkut |
+
+The first migration also created tables for communities, badges and daily views. Nothing uses them yet.
+
+## GitHub data
+
+Users and public repositories are copies, renewed when they are more than 10 minutes old, with the
+credentials of the OAuth App and never with someone's token. The Refresh button lowers that to one
+minute. Lists of who follows whom are kept for an hour.
+
+## Images
+
+`cardLayout.ts` writes a card as SVG, and `cardImage.ts` turns it into PNG with resvg (WebAssembly).
+Drawing is the most expensive thing the API does, so each image is cached under a key made of what it
+says. README cards stay as SVG.
+
+## Languages
+
+The server picks the language: first the `gitkut_lang` cookie, set by the "EN | PT" selector, then the
+browser's `Accept-Language`, then English. English is the reference in `messages.ts`, and TypeScript
+refuses a translation that misses a text or a parameter.

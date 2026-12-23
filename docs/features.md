@@ -1,0 +1,96 @@
+# Features
+
+How each part of Gitkut behaves, and its limits. The routes behind them are in the
+[API reference](../api/README.md).
+
+## Profile
+
+Each person has a public page at `gitkut.com/<username>`. In **Edit profile** they choose:
+
+- Name (up to 60 characters) and bio (up to 500). Left empty, the ones from GitHub are shown.
+- Mood (up to 40) and "Hacking on" (up to 60). Left empty, they don't appear.
+- Up to 6 public repositories, in any order. With none chosen, the page shows the 4 updated most
+  recently.
+
+Only real data is shown. Stars and main language add up all public repositories (up to 300), and
+disappear when GitHub does not answer.
+
+### A README on the page
+
+The README of a public repository named `.gitkut` shows on its owner's profile. Changes take up to 10
+minutes, or appear right away when the owner opens "Edit profile". Only a list of allowed elements is
+kept, and very long READMEs are cut.
+
+### First steps
+
+The first sign-in leads to `/profile/welcome`: choose a mood and repositories, or skip, and see the card
+of your own link with buttons to share and copy it. "Share" opens the menu of the device, and only
+appears in browsers that have one.
+
+## Scraps
+
+Scraps are public messages left on someone's page.
+
+- Anyone can read them. Writing needs an account.
+- The list is newest first, in pages of 10. There is no other order.
+- Plain text, up to 500 characters. Replying writes on the page of whoever sent the scrap, as on Orkut.
+- The author and the owner of the page can delete a scrap.
+- The owner sees how many arrived since the last visit. There is no e-mail or other notification.
+- The owner chooses who can write: anyone signed in, or only friends.
+- Limits: 5 a minute and 100 a day for each person.
+
+## Friends
+
+One person asks, the other accepts.
+
+- Ignoring a request and ending a friendship are silent. Whoever asked still sees the request as sent.
+  Asking back accepts it.
+- Each person's list of friends is public, from A to Z. A profile shows the first 9 and, to visitors, the
+  friends in common.
+- `/friends` has the requests received and sent, invites, suggestions and your friends.
+- Suggestions come only from GitHub: people on Gitkut whom you follow there, or who follow you. Each
+  one says why it is there.
+- Limit: 50 new requests a day.
+
+## Invites
+
+For someone who has a GitHub account and is not on Gitkut yet.
+
+- You type their GitHub username and send them your link, `gitkut.com/invite/<you>`. Gitkut sends
+  nothing to anyone.
+- When an invited person joins, you are friends right away.
+- Up to 100 open invites. Cancelling one makes room.
+
+## Shared links
+
+A profile or invite pasted in a chat shows its own image, drawn by the API (PNG, 1200 × 630). It uses the
+language of the owner: the one of their browser on the first signed-in visit, then the last one chosen
+in the "EN | PT" selector. Emojis are left out, and a name in an alphabet the font does not have becomes
+the username.
+
+## Cards for a GitHub README
+
+| Image | What it shows |
+| --- | --- |
+| `badge.svg` | A small badge that asks for a scrap |
+| `badge-card.svg` | The profile card |
+| `badge-scraps.svg` | Up to 3 scraps chosen by the owner |
+
+They live at `https://api.gitkut.com/api/profiles/<username>/`. `?lang=en` or `?lang=pt-BR` fixes the
+language. The scraps card is a quote with one scrap, a conversation with two or three, and an invitation
+to write with none. A scrap leaves the card when it is deleted or moderated, or when its author is
+blocked or deletes their account. GitHub keeps its own copy of images, so changes can take a while.
+
+## Safety
+
+- **Block:** the two people can no longer interact.
+- **Report:** a scrap can be reported as spam, abuse or other, up to 30 a day. A moderator removes or
+  keeps it.
+- **Download your data:** one file with everything stored about you, except what others did in silence,
+  such as blocking you.
+- **Delete your account:** asks for your username to confirm.
+
+## Icons
+
+Social moments (scraps, friends, mood) use Silk icons, in `web/public/icons/silk`, with the license next
+to them and credit in the footer. Buttons and controls use Lucide.
