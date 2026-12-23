@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.7.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: add the edit page, link previews and a new landing page ([d365fe2](https://github.com/teles/gitkut/commit/d365fe21a3eed7910a7cf0707e167d9fc9220101))
+- **api**: add profile editing and the image of a shared profile ([6221f5b](https://github.com/teles/gitkut/commit/6221f5b11e722c7fd03db710e05400c66a4d9121))
+
+### Other Changes
+
+- docs: describe profile editing and shared links ([0e76157](https://github.com/teles/gitkut/commit/0e761577f7a64c612f65599ed7084cbfb1251f3d))
+- Merge pull request #1 from teles/ci/zero-release-v1.3.0 ([01fbf78](https://github.com/teles/gitkut/commit/01fbf7869bfe439c2ddd332aff34d329e2c5ed66))
+- ci(release): update zero-release to v1.3.0 ([5e7f68b](https://github.com/teles/gitkut/commit/5e7f68b4b08a9b4deff88780c5325457e04dec88))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.6.0...v0.7.0)
+
 ## v0.6.0
 
 Released on 2026-12-19.
