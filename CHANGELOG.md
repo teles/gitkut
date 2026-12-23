@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.16.1
+
+Released on 2026-12-23.
+
+### Performance
+
+- renew GitHub data after the response and run the API near D1 ([b084a49](https://github.com/teles/gitkut/commit/b084a494b0a25fa8e4729b6fc859579d3e25771a))
+
+### Other Changes
+
+- docs: license Gitkut under MIT ([8688ff4](https://github.com/teles/gitkut/commit/8688ff48c6ce7656fdd33a8f1468200778aad4d0))
+- docs: rewrite the README with screenshots and a demo video ([6fdfe78](https://github.com/teles/gitkut/commit/6fdfe78ed75737aca30f5dda340e4d625f6644f5))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.16.0...v0.16.1)
+
 ## v0.16.0
 
 Released on 2026-12-23.
