@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { http } from "msw";
+import { describe, expect, it } from "vitest";
+import { server } from "../mocks/server";
 import {
   deleteScrap,
   getEditableProfile,
@@ -40,20 +42,21 @@ const scrap = {
   createdAt: "2026-12-18T12:00:00.000Z",
 };
 
-function stubFetch(response: Response) {
-  // A body can be read only once, so every call gets its own copy.
-  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
-    response.clone(),
+/** Answers one path of the API, and keeps the requests that reached it. */
+function mockApi(path: string, response: Response): Request[] {
+  const requests: Request[] = [];
+
+  server.use(
+    http.all(`https://api.test${path}`, ({ request }) => {
+      requests.push(request.clone());
+
+      // A body can be read only once, so every call gets its own copy.
+      return response.clone();
+    }),
   );
 
-  vi.stubGlobal("fetch", fetchMock);
-
-  return fetchMock;
+  return requests;
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe("toGitkutMe", () => {
   it("reads the scrapbook fields", () => {
@@ -95,51 +98,54 @@ describe("toGitkutMe", () => {
 
 describe("getMe", () => {
   it("answers null when nobody is signed in", async () => {
-    stubFetch(Response.json({ error: "Unauthorized" }, { status: 401 }));
+    mockApi("/api/me", Response.json({ error: "Unauthorized" }, { status: 401 }));
 
     expect(await getMe({ apiUrl: "https://api.test" })).toBeNull();
   });
 
   it("asks GitHub again only when told to", async () => {
-    const fetchMock = stubFetch(Response.json(user));
+    const requests = mockApi("/api/me", Response.json(user));
 
     await getMe({ apiUrl: "https://api.test" });
     await getMe({ apiUrl: "https://api.test", refresh: true });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.test/api/me");
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://api.test/api/me?refresh=1");
+    expect(requests[0]?.url).toBe("https://api.test/api/me");
+    expect(requests[1]?.url).toBe("https://api.test/api/me?refresh=1");
   });
 });
 
 describe("scraps", () => {
   it("asks for a page of someone's scraps", async () => {
-    const fetchMock = stubFetch(
+    const requests = mockApi(
+      "/api/profiles/:slug/scraps",
       Response.json({ scraps: [scrap], page: 2, pageSize: 10, total: 11 }),
     );
 
     const page = await getScraps("teles", { apiUrl: "https://api.test", page: 2 });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://api.test/api/profiles/teles/scraps?page=2",
-    );
+    expect(requests[0]?.url).toBe("https://api.test/api/profiles/teles/scraps?page=2");
     expect(page.scraps).toHaveLength(1);
     expect(page.total).toBe(11);
   });
 
   it("keeps an odd slug inside its own path segment", async () => {
-    const fetchMock = stubFetch(
+    const requests = mockApi(
+      "/api/profiles/:slug/scraps",
       Response.json({ scraps: [], page: 1, pageSize: 10, total: 0 }),
     );
 
     await getScraps("../me?x=1", { apiUrl: "https://api.test" });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    expect(requests[0]?.url).toBe(
       "https://api.test/api/profiles/..%2Fme%3Fx%3D1/scraps",
     );
   });
 
   it("refuses a list that is not shaped like one", async () => {
-    stubFetch(Response.json({ scraps: [{ id: 1 }], page: 1, pageSize: 10, total: 1 }));
+    mockApi(
+      "/api/profiles/:slug/scraps",
+      Response.json({ scraps: [{ id: 1 }], page: 1, pageSize: 10, total: 1 }),
+    );
 
     await expect(getScraps("teles", { apiUrl: "https://api.test" })).rejects.toThrow(
       GitkutApiError,
@@ -147,23 +153,24 @@ describe("scraps", () => {
   });
 
   it("posts the message as JSON, with the session cookie", async () => {
-    const fetchMock = stubFetch(Response.json({ scrap }, { status: 201 }));
+    const requests = mockApi(
+      "/api/profiles/:slug/scraps",
+      Response.json({ scrap }, { status: 201 }),
+    );
 
     const posted = await postScrap("teles", "Oi!", "https://api.test");
-    const init = fetchMock.mock.calls[0]?.[1];
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://api.test/api/profiles/teles/scraps",
-    );
-    expect(init?.method).toBe("POST");
-    expect(init?.credentials).toBe("include");
-    expect(init?.body).toBe(JSON.stringify({ message: "Oi!" }));
-    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+    expect(requests[0]?.url).toBe("https://api.test/api/profiles/teles/scraps");
+    expect(requests[0]?.method).toBe("POST");
+    expect(requests[0]?.credentials).toBe("include");
+    expect(await requests[0]?.json()).toEqual({ message: "Oi!" });
+    expect(requests[0]?.headers.get("content-type")).toBe("application/json");
     expect(posted.id).toBe("scrap-1");
   });
 
   it("carries the reason the API gave for refusing", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profiles/:slug/scraps",
       Response.json(
         { error: "Too many scraps.", code: "rate_limited" },
         { status: 429 },
@@ -179,7 +186,10 @@ describe("scraps", () => {
   });
 
   it("says when the session has ended", async () => {
-    stubFetch(Response.json({ error: "Unauthorized" }, { status: 401 }));
+    mockApi(
+      "/api/profiles/:slug/scraps",
+      Response.json({ error: "Unauthorized" }, { status: 401 }),
+    );
 
     await expect(postScrap("teles", "Oi!", "https://api.test")).rejects.toThrow(
       GitkutUnauthorizedError,
@@ -187,14 +197,12 @@ describe("scraps", () => {
   });
 
   it("deletes by id", async () => {
-    const fetchMock = stubFetch(Response.json({ ok: true }));
+    const requests = mockApi("/api/scraps/:id", Response.json({ ok: true }));
 
     await deleteScrap("abc/../x", "https://api.test");
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://api.test/api/scraps/abc%2F..%2Fx",
-    );
-    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
+    expect(requests[0]?.url).toBe("https://api.test/api/scraps/abc%2F..%2Fx");
+    expect(requests[0]?.method).toBe("DELETE");
   });
 });
 
@@ -207,20 +215,20 @@ describe("friends", () => {
   };
 
   it("asks for a page of someone's friends", async () => {
-    const fetchMock = stubFetch(
+    const requests = mockApi(
+      "/api/profiles/:slug/friends",
       Response.json({ friends: [friend], page: 2, pageSize: 24, total: 25 }),
     );
 
     const page = await getFriends("teles", { apiUrl: "https://api.test", page: 2 });
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://api.test/api/profiles/teles/friends?page=2",
-    );
+    expect(requests[0]?.url).toBe("https://api.test/api/profiles/teles/friends?page=2");
     expect(page.friends).toEqual([friend]);
   });
 
   it("refuses a friend without a name", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profiles/:slug/friends",
       Response.json({
         friends: [{ ...friend, name: null }],
         page: 1,
@@ -235,7 +243,8 @@ describe("friends", () => {
   });
 
   it("reads where two people stand", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profiles/:slug/friendship",
       Response.json({
         relation: "received",
         since: null,
@@ -251,7 +260,8 @@ describe("friends", () => {
   });
 
   it("refuses a relation it does not know", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profiles/:slug/friendship",
       Response.json({
         relation: "blocked",
         since: null,
@@ -265,7 +275,10 @@ describe("friends", () => {
   });
 
   it("sends and undoes requests with the session cookie", async () => {
-    const fetchMock = stubFetch(Response.json({ relation: "sent", since: null }));
+    const requests = mockApi(
+      "/api/profiles/:slug/friendship",
+      Response.json({ relation: "sent", since: null }),
+    );
 
     expect(await requestFriendship("mona", "https://api.test")).toEqual({
       relation: "sent",
@@ -273,18 +286,19 @@ describe("friends", () => {
     });
     await removeFriendship("mona", "https://api.test");
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "https://api.test/api/profiles/mona/friendship",
-    );
-    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+    expect(requests[0]?.url).toBe("https://api.test/api/profiles/mona/friendship");
+    expect(requests[0]).toMatchObject({
       method: "POST",
       credentials: "include",
     });
-    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: "DELETE" });
+    expect(requests[1]).toMatchObject({ method: "DELETE" });
   });
 
   it("explains the daily limit", async () => {
-    stubFetch(Response.json({ code: "rate_limited" }, { status: 429 }));
+    mockApi(
+      "/api/profiles/:slug/friendship",
+      Response.json({ code: "rate_limited" }, { status: 429 }),
+    );
 
     await expect(requestFriendship("mona", "https://api.test")).rejects.toMatchObject({
       status: 429,
@@ -293,7 +307,8 @@ describe("friends", () => {
   });
 
   it("reads suggestions with their reasons", async () => {
-    stubFetch(
+    mockApi(
+      "/api/friends/suggestions",
       Response.json({
         suggestions: [{ ...friend, reason: "mutual" }],
         total: 1,
@@ -309,12 +324,13 @@ describe("friends", () => {
   });
 
   it("saves who can write on the scrapbook", async () => {
-    const fetchMock = stubFetch(Response.json({ whoCanWrite: "friends" }));
+    const requests = mockApi(
+      "/api/scrapbook/settings",
+      Response.json({ whoCanWrite: "friends" }),
+    );
 
     expect(await setWhoCanWrite("friends", "https://api.test")).toBe("friends");
-    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
-      JSON.stringify({ whoCanWrite: "friends" }),
-    );
+    expect(await requests[0]?.json()).toEqual({ whoCanWrite: "friends" });
   });
 });
 
@@ -332,7 +348,8 @@ describe("getPublicProfile", () => {
   };
 
   it("reads who can write on the scrapbook, when the API says", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profiles/:slug",
       Response.json({
         profile: { ...profile, whoCanWrite: "friends" },
         user,
@@ -346,7 +363,7 @@ describe("getPublicProfile", () => {
   });
 
   it("still reads a profile from an API that does not say", async () => {
-    stubFetch(Response.json({ profile, user, repos: [] }));
+    mockApi("/api/profiles/:slug", Response.json({ profile, user, repos: [] }));
 
     const answer = await getPublicProfile("teles", "https://api.test");
 
@@ -354,10 +371,16 @@ describe("getPublicProfile", () => {
   });
 
   it("tells unknown totals from an API that does not send them", async () => {
-    stubFetch(Response.json({ profile, user, repos: [], repoStats: null }));
+    mockApi(
+      "/api/profiles/:slug",
+      Response.json({ profile, user, repos: [], repoStats: null }),
+    );
     expect((await getPublicProfile("teles", "https://api.test")).repoStats).toBeNull();
 
-    stubFetch(Response.json({ profile, user: { ...user, publicRepos: 0 }, repos: [] }));
+    mockApi(
+      "/api/profiles/:slug",
+      Response.json({ profile, user: { ...user, publicRepos: 0 }, repos: [] }),
+    );
 
     const old = await getPublicProfile("teles", "https://api.test");
 
@@ -383,7 +406,8 @@ describe("getEditableProfile", () => {
   };
 
   it("reads what the edit page needs", async () => {
-    stubFetch(
+    mockApi(
+      "/api/profile",
       Response.json({
         ...record,
         featuredRepos: [
@@ -400,7 +424,7 @@ describe("getEditableProfile", () => {
   });
 
   it("refuses an answer without the chosen repositories, which saving would erase", async () => {
-    stubFetch(Response.json(record));
+    mockApi("/api/profile", Response.json(record));
 
     await expect(getEditableProfile({ apiUrl: "https://api.test" })).rejects.toThrow();
   });
