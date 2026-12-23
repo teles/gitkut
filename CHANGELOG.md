@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.18.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: suggest a README to owners who have none ([4e03abe](https://github.com/teles/gitkut/commit/4e03abedfd2df9d9498e7611bb5ed748da8e247b))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.17.0...v0.18.0)
+
 ## v0.17.0
 
 Released on 2026-12-23.
