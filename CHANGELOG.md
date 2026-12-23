@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.14.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: add READMEs, invites and a privacy page ([b9900ba](https://github.com/teles/gitkut/commit/b9900bae32d88ba6b3a5ba79d365dafd7bcd9ffa))
+- **api**: show .gitkut READMEs, invite GitHub friends and keep less data ([2c4329e](https://github.com/teles/gitkut/commit/2c4329e482336b31c1ca446c6bdf4dafbbcb3f51))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.13.0...v0.14.0)
+
 ## v0.13.0
 
 Released on 2026-12-23.
