@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: use the Silk icons for scraps, friends, mood and fortune ([aa87ed0](https://github.com/teles/gitkut/commit/aa87ed04e0d3e61c987676cbcbc1f810fbbc72f0))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.7.0...v0.8.0)
+
 ## v0.7.0
 
 Released on 2026-12-23.
