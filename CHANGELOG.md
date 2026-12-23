@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.12.0
+
+Released on 2026-12-23.
+
+### Features
+
+- **web**: block people, report scraps and delete an account ([e733519](https://github.com/teles/gitkut/commit/e73351903413cfbce4f20db9d1b056fdada2fa67))
+- **api**: block people, report scraps and delete an account ([42c3d10](https://github.com/teles/gitkut/commit/42c3d108ff8d5b57835d85bb0383fdca18bcbb4a))
+
+### Bug Fixes
+
+- **deps**: bring back the workerd binaries of every platform ([d8bc9cd](https://github.com/teles/gitkut/commit/d8bc9cd594b056868609726292d395616b409055))
+- **deps**: move past the known holes in dependencies ([ce851d2](https://github.com/teles/gitkut/commit/ce851d212e72fa42a4dc7f9277c483a23a9135bf))
+
+### Other Changes
+
+- docs: describe how Gitkut handles security ([6457360](https://github.com/teles/gitkut/commit/64573606ece5a2e72453cc58aa4700f5fb93d03f))
+- ci: check before deploying and look for known holes ([0b8d53e](https://github.com/teles/gitkut/commit/0b8d53e0e8a0d09c76f0aa568e3dfb62e5a191ed))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.11.0...v0.12.0)
+
 ## v0.11.0
 
 Released on 2026-12-23.
