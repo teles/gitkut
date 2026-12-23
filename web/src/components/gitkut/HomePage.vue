@@ -16,6 +16,7 @@ import RetroCard from "../retro/RetroCard.vue";
 import ShareLink from "./ShareLink.vue";
 import FriendsCard from "./FriendsCard.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
+import ReportedNote from "./ReportedNote.vue";
 import ScrapList from "./ScrapList.vue";
 import StatsCard from "./StatsCard.vue";
 import EmptyNote from "./EmptyNote.vue";
@@ -34,6 +35,8 @@ const props = withDefaults(
     /** Today's fortune, already in the reader's language. */
     fortune: string;
     actions?: ScrapActions;
+    /** The person has just reported a scrap. */
+    reported?: boolean;
     loading?: boolean;
     /** The person's first friends, A to Z. */
     friends?: GitkutFriendPage | null;
@@ -44,6 +47,7 @@ const props = withDefaults(
     friendsFailed: false,
     totalScraps: undefined,
     scrapsFailed: false,
+    reported: false,
     actions: () => ({}),
     loading: false,
   },
@@ -162,8 +166,10 @@ const scrapsTitle = computed(() =>
             {{ t("scraps.loadError") }}
           </p>
 
+          <ReportedNote v-if="reported" />
+
           <ScrapList
-            v-else-if="scraps.length"
+            v-if="!scrapsFailed && scraps.length"
             :scraps="scraps"
             :owner-username="me.username"
             :viewer="me"
@@ -171,7 +177,7 @@ const scrapsTitle = computed(() =>
             :actions="actions"
           />
 
-          <EmptyNote v-else icon="comments">
+          <EmptyNote v-else-if="!scrapsFailed" icon="comments">
             <p class="font-bold text-gitkut-ink">{{ t("home.noScraps") }}</p>
             <p class="mt-1">{{ t("home.noScraps.hint") }}</p>
           </EmptyNote>

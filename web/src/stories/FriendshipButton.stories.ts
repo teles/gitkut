@@ -19,6 +19,7 @@ function control(relation: FriendRelation, extra: Partial<FriendshipControl> = {
     error: "",
     add: async () => {},
     undo: async () => {},
+    block: async () => {},
     ...extra,
   } satisfies FriendshipControl;
 }
@@ -40,6 +41,10 @@ export const RequestReceived: Story = {
 
 export const Friends: Story = {
   args: { name: "Kenji", signedIn: true, control: control("friends") },
+};
+
+export const Blocked: Story = {
+  args: { name: "Kenji", signedIn: true, control: control("blocked") },
 };
 
 export const DailyLimit: Story = {

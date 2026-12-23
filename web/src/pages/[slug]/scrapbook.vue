@@ -45,8 +45,13 @@ const isOwner = computed(
 const friendship = useFriendship({
   key: `friendship-${slug ?? "none"}`,
   slug: slug ?? "",
+  username: () => profile.value?.user.username ?? "",
   enabled: Boolean(me.value && profile.value && !isOwner.value),
-  onChange(before) {
+  onChange(before, after) {
+    if (before === "blocked" || after === "blocked") {
+      scrapbook.refresh();
+    }
+
     if (before === "received" && me.value) {
       me.value = {
         ...me.value,
@@ -113,6 +118,7 @@ async function postScrap(message: string, done: (posted: boolean) => void) {
 
 const actions: ScrapActions = {
   reply: scrapbook.actions.reply,
+  report: scrapbook.actions.report,
   async remove(scrap: GitkutScrap) {
     const error = (await scrapbook.actions.remove?.(scrap)) ?? "";
 
@@ -153,6 +159,7 @@ useHead(() => {
     :actions="actions"
     :posting="posting"
     :post-error="postError"
+    :reported="scrapbook.reported.value"
     :who-can-write="whoCanWrite"
     :friendship="friendship.control.value"
     :saving-setting="savingSetting"

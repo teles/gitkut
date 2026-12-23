@@ -48,6 +48,7 @@ const isOwner = computed(
 const friendship = useFriendship({
   key: `friendship-${slug ?? "none"}`,
   slug: slug ?? "",
+  username: () => profile.value?.user.username ?? "",
   enabled: Boolean(me.value && profile.value && !isOwner.value),
   onChange(before, after) {
     if (before === "received" && me.value) {
@@ -59,6 +60,11 @@ const friendship = useFriendship({
 
     if (before === "friends" || after === "friends") {
       friendList.refresh();
+    }
+
+    // Blocking hides what the person wrote, and unblocking brings it back.
+    if (before === "blocked" || after === "blocked") {
+      scrapbook.refresh();
     }
   },
 });
@@ -120,6 +126,7 @@ useSeoMeta({
     :scrap-actions="scrapbook.actions"
     :posting="posting"
     :post-error="postError"
+    :reported="scrapbook.reported.value"
     :friends="friends ?? null"
     :friends-failed="friendsFailed"
     :friendship="friendship.control.value"

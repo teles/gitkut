@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import RetroButton from "../retro/RetroButton.vue";
 import AboutCard from "./AboutCard.vue";
+import BlockButton from "./BlockButton.vue";
 import FeaturedReposCard from "./FeaturedReposCard.vue";
 import FriendsCard from "./FriendsCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
@@ -47,6 +48,7 @@ const props = withDefaults(
     scrapActions?: ScrapActions;
     posting?: boolean;
     postError?: string;
+    reported?: boolean;
     loading?: boolean;
     /** The first friends of the owner, A to Z. */
     friends?: GitkutFriendPage | null;
@@ -68,6 +70,7 @@ const props = withDefaults(
     scrapActions: () => ({}),
     posting: false,
     postError: "",
+    reported: false,
     loading: false,
     profile: null,
   },
@@ -128,6 +131,9 @@ const canWrite = computed(() =>
               @login="$emit('login')"
             />
           </template>
+          <template v-if="friendship && !isOwner" #after>
+            <BlockButton :control="friendship" :name="name" />
+          </template>
         </ProfileCard>
       </aside>
 
@@ -153,6 +159,8 @@ const canWrite = computed(() =>
             :posting="posting"
             :post-error="postError"
             :friends-only="!canWrite"
+            :blocked="friendship?.relation === 'blocked'"
+            :reported="reported"
             :owner-name="name"
             @post="(message, done) => $emit('postScrap', message, done)"
             @login="$emit('login')"

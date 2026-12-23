@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Clock, LogIn, UserMinus, UserPlus } from "lucide-vue-next";
+import { Ban, Check, Clock, LogIn, UserMinus, UserPlus } from "lucide-vue-next";
 import { ref } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { FriendshipControl } from "../../types/gitkut";
@@ -125,6 +125,26 @@ async function remove() {
         >
           <UserMinus class="h-3.5 w-3.5" />
           {{ t("friendship.remove") }}
+        </button>
+      </p>
+    </template>
+
+    <template v-else-if="control.relation === 'blocked'">
+      <p
+        class="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gitkut-line bg-gitkut-cardSoft px-4 text-center font-mono text-xs font-bold uppercase tracking-[0.04em] text-gitkut-muted"
+      >
+        <Ban class="h-4 w-4" />
+        {{ t("block.blocked") }}
+      </p>
+      <p class="text-center text-xs text-gitkut-muted">
+        {{ t("block.explain") }}
+        <button
+          class="gitkut-focus font-bold text-gitkut-primary hover:underline"
+          type="button"
+          :disabled="control.busy"
+          @click="control.block(false)"
+        >
+          {{ t("block.undo") }}
         </button>
       </p>
     </template>

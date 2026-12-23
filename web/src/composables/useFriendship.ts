@@ -4,6 +4,7 @@ import {
   getFriendship,
   removeFriendship,
   requestFriendship,
+  setBlocked,
 } from "../services/gitkutApi";
 import type {
   FriendRelation,
@@ -20,6 +21,8 @@ import { friendshipErrorKey, type FriendshipErrorKey } from "../utils/friends";
 export function useFriendship(options: {
   key: string;
   slug: MaybeRefOrGetter<string>;
+  /** Their GitHub username, which is how blocking names them. */
+  username: MaybeRefOrGetter<string>;
   enabled: MaybeRefOrGetter<boolean>;
   /** Called after an action changed the relation. */
   onChange?: (before: FriendRelation, after: FriendRelation) => void;
@@ -78,6 +81,12 @@ export function useFriendship(options: {
       error: errorKey.value ? t(errorKey.value) : "",
       add: () => act(requestFriendship),
       undo: () => act(removeFriendship),
+      block: (blocking) =>
+        act(async (_slug, url) => {
+          await setBlocked(toValue(options.username), blocking, url);
+
+          return { relation: blocking ? "blocked" : "none", since: null };
+        }),
     };
   });
 

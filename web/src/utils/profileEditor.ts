@@ -11,6 +11,8 @@ export const PROFILE_LIMITS = {
 } as const;
 
 export const EDIT_PROFILE_PATH = "/profile/edit";
+export const ACCOUNT_PATH = "/profile/account";
+export const REPORTS_PATH = "/admin/reports";
 
 export function draftFromProfile(profile: GitkutEditableProfile): GitkutProfileDraft {
   return {

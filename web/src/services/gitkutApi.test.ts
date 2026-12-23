@@ -263,7 +263,7 @@ describe("friends", () => {
     mockApi(
       "/api/profiles/:slug/friendship",
       Response.json({
-        relation: "blocked",
+        relation: "enemies",
         since: null,
         inCommon: { total: 0, friends: [] },
       }),

@@ -27,6 +27,7 @@ describe("canWriteOnScrapbook", () => {
     ["anyone", "none", true],
     ["anyone", null, true],
     [undefined, "none", true],
+    ["anyone", "blocked", false],
     ["friends", "friends", true],
     ["friends", "self", true],
     ["friends", "none", false],

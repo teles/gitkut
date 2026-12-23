@@ -1,7 +1,12 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from "vue";
 import { useGitkutI18n } from "../i18n";
-import { deleteScrap, getScraps, postScrap } from "../services/gitkutApi";
-import type { GitkutScrap, GitkutScrapPage, ScrapActions } from "../types/gitkut";
+import { deleteScrap, getScraps, postScrap, reportScrap } from "../services/gitkutApi";
+import type {
+  GitkutScrap,
+  GitkutScrapPage,
+  ReportReason,
+  ScrapActions,
+} from "../types/gitkut";
 import { scrapErrorKey, type ScrapErrorKey } from "../utils/scraps";
 
 /**
@@ -17,6 +22,7 @@ export function useScrapbook(options: {
   limit?: number;
 }) {
   const apiUrl = useRuntimeConfig().public.apiUrl;
+  const headers = useRequestHeaders(["cookie"]);
   const { t } = useGitkutI18n();
   const slug = computed(() => toValue(options.slug));
   const page = computed(() => toValue(options.page) ?? 1);
@@ -25,13 +31,20 @@ export function useScrapbook(options: {
     options.key,
     () =>
       slug.value
-        ? getScraps(slug.value, { apiUrl, page: page.value, limit: options.limit })
+        ? getScraps(slug.value, {
+            apiUrl,
+            headers,
+            page: page.value,
+            limit: options.limit,
+          })
         : Promise.resolve(null),
     { watch: [page] },
   );
   const { data, error, pending, refresh } = request;
 
   const posting = ref(false);
+  /** A scrap was reported on this visit, and is gone from the list. */
+  const reported = ref(false);
   const postErrorKey = ref<ScrapErrorKey | null>(null);
   const postError = computed(() => (postErrorKey.value ? t(postErrorKey.value) : ""));
 
@@ -88,6 +101,21 @@ export function useScrapbook(options: {
 
       return "";
     },
+
+    async report(scrap: GitkutScrap, reason: ReportReason) {
+      try {
+        await reportScrap(scrap.id, reason, apiUrl);
+      } catch (cause) {
+        const key = scrapErrorKey(cause);
+
+        return key === "scraps.error.signedOut" ? t(key) : t("report.error");
+      }
+
+      reported.value = true;
+      await refresh();
+
+      return "";
+    },
   };
 
   return {
@@ -97,6 +125,7 @@ export function useScrapbook(options: {
     pending,
     posting,
     postError,
+    reported,
     post,
     actions,
     refresh,

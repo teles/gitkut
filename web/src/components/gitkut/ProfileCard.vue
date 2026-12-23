@@ -77,6 +77,7 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
       >
         {{ t("readme.link") }}
       </a>
+      <slot name="after" />
     </div>
   </RetroCard>
 </template>

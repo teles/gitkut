@@ -30,6 +30,8 @@ export type GitkutMe = GitkutUser & {
    * missing from an API one release behind.
    */
   locale?: Locale | null;
+  /** Whether they review reported scraps. */
+  moderator: boolean;
 };
 
 /** Who may write on someone's scrapbook. */
@@ -160,8 +162,10 @@ export type GitkutFriendPage = {
  * Where the signed-in person stands with someone else.
  * - sent: they asked and are waiting (an ignored request still looks like this).
  * - received: the other person asked them.
+ * - blocked: they blocked the other person. Someone who was blocked sees none.
  */
-export type FriendRelation = "self" | "none" | "sent" | "received" | "friends";
+export type FriendRelation =
+  "self" | "none" | "sent" | "received" | "friends" | "blocked";
 
 export type GitkutFriendship = {
   relation: FriendRelation;
@@ -203,6 +207,30 @@ export type FriendshipControl = {
   add: () => Promise<void>;
   /** Cancels a request, ignores one, or ends the friendship. */
   undo: () => Promise<void>;
+  /** Blocks or unblocks the other person. */
+  block: (blocking: boolean) => Promise<void>;
+};
+
+/** Someone the signed-in person blocked. */
+export type GitkutBlockedPerson = {
+  username: string;
+  name: string;
+  avatarUrl: string;
+  blockedAt: string;
+};
+
+export type ReportReason = "spam" | "abuse" | "other";
+
+/** A reported scrap waiting for a moderator. */
+export type GitkutReportedScrap = {
+  scrapId: string;
+  message: string;
+  reasons: ReportReason[];
+  reports: number;
+  firstReportedAt: string;
+  authorUsername: string | null;
+  pageSlug: string;
+  deleted: boolean;
 };
 
 /**
@@ -213,4 +241,5 @@ export type ScrapActions = {
   /** Posts a scrap on the page of the person who wrote this one. */
   reply?: (scrap: GitkutScrap, message: string) => Promise<string>;
   remove?: (scrap: GitkutScrap) => Promise<string>;
+  report?: (scrap: GitkutScrap, reason: ReportReason) => Promise<string>;
 };

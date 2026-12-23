@@ -4,6 +4,7 @@ import {
   canDeleteScrap,
   canPostScrap,
   canReplyToScrap,
+  canReportScrap,
   countCharacters,
   isNewScrap,
   pageFromQuery,
@@ -130,7 +131,24 @@ describe("pages", () => {
   });
 });
 
+describe("canReportScrap", () => {
+  it("is for signed-in people, about what others wrote", () => {
+    expect(canReportScrap(scrap, { username: "teles" })).toBe(true);
+    expect(canReportScrap(scrap, { username: "OctoCat" })).toBe(false);
+    expect(canReportScrap(scrap, null)).toBe(false);
+    expect(
+      canReportScrap({ ...scrap, authorUsername: null }, { username: "teles" }),
+    ).toBe(true);
+  });
+});
+
 describe("scrapErrorKey", () => {
+  it("does not say that someone was blocked", () => {
+    expect(scrapErrorKey({ status: 403, code: "not_allowed" })).toBe(
+      "scraps.error.notAllowed",
+    );
+  });
+
   it("explains a session that ended", () => {
     expect(scrapErrorKey({ status: 401 })).toBe("scraps.error.signedOut");
   });

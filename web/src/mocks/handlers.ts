@@ -6,6 +6,7 @@ import {
   gitkutFriendSuggestionsFixture,
 } from "./fixtures/friends";
 import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
+import { gitkutBlockedFixture, gitkutReportedScrapsFixture } from "./fixtures/safety";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
 import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
@@ -70,6 +71,27 @@ export const handlers = [
     );
   }),
   http.delete("*/api/scraps/:id", () => {
+    return HttpResponse.json({ ok: true });
+  }),
+  http.post("*/api/scraps/:id/report", () => {
+    return HttpResponse.json({ ok: true }, { status: 201 });
+  }),
+  http.get("*/api/blocks", () => {
+    return HttpResponse.json({ blocked: gitkutBlockedFixture });
+  }),
+  http.post("*/api/blocks/:username", () => {
+    return HttpResponse.json({ blocked: true });
+  }),
+  http.delete("*/api/blocks/:username", () => {
+    return HttpResponse.json({ blocked: false });
+  }),
+  http.delete("*/api/account", () => {
+    return HttpResponse.json({ ok: true });
+  }),
+  http.get("*/api/moderation/reports", () => {
+    return HttpResponse.json({ reports: gitkutReportedScrapsFixture });
+  }),
+  http.post("*/api/moderation/scraps/:id", () => {
     return HttpResponse.json({ ok: true });
   }),
   http.post("*/api/scrapbook/seen", () => {

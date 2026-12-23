@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { CornerUpLeft, Trash2 } from "lucide-vue-next";
+import { CornerUpLeft, Flag, Trash2 } from "lucide-vue-next";
 import { onMounted, ref } from "vue";
 import { useGitkutI18n } from "../../i18n";
-import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
+import type { GitkutScrap, ReportReason, ScrapActions } from "../../types/gitkut";
 import { formatGitkutDate, formatGitkutDateTime } from "../../utils/gitkutDisplay";
 import {
   canDeleteScrap,
   canReplyToScrap,
+  canReportScrap,
   isNewScrap,
   scrapbookPath,
 } from "../../utils/scraps";
 import RetroAvatar from "../retro/RetroAvatar.vue";
+import RetroButton from "../retro/RetroButton.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 
 const props = withDefaults(
@@ -45,7 +47,9 @@ onMounted(() => {
 
 const replyingTo = ref<string | null>(null);
 const confirmingDelete = ref<string | null>(null);
+const reporting = ref<string | null>(null);
 const busy = ref<string | null>(null);
+const REPORT_REASONS: ReportReason[] = ["spam", "abuse", "other"];
 const failure = ref<{ id: string; message: string } | null>(null);
 const repliedTo = ref<string | null>(null);
 
@@ -64,6 +68,7 @@ function isNew(scrap: GitkutScrap): boolean {
 function startReply(scrap: GitkutScrap) {
   replyingTo.value = replyingTo.value === scrap.id ? null : scrap.id;
   confirmingDelete.value = null;
+  reporting.value = null;
   repliedTo.value = null;
   failure.value = null;
 }
@@ -71,6 +76,7 @@ function startReply(scrap: GitkutScrap) {
 function askDelete(scrap: GitkutScrap) {
   confirmingDelete.value = scrap.id;
   replyingTo.value = null;
+  reporting.value = null;
   failure.value = null;
 }
 
@@ -118,6 +124,29 @@ async function confirmDelete(scrap: GitkutScrap) {
   }
 
   confirmingDelete.value = null;
+}
+
+function askReport(scrap: GitkutScrap) {
+  reporting.value = reporting.value === scrap.id ? null : scrap.id;
+  replyingTo.value = null;
+  confirmingDelete.value = null;
+  failure.value = null;
+}
+
+async function sendReport(scrap: GitkutScrap, reason: ReportReason) {
+  busy.value = scrap.id;
+  failure.value = null;
+
+  const error = (await props.actions.report?.(scrap, reason)) ?? "";
+
+  busy.value = null;
+
+  if (error) {
+    failure.value = { id: scrap.id, message: error };
+    return;
+  }
+
+  reporting.value = null;
 }
 </script>
 
@@ -181,7 +210,8 @@ async function confirmDelete(scrap: GitkutScrap) {
         <div
           v-if="
             (actions.reply && canReplyToScrap(scrap, viewer)) ||
-            (actions.remove && canDeleteScrap(scrap, viewer, ownerUsername))
+            (actions.remove && canDeleteScrap(scrap, viewer, ownerUsername)) ||
+            (actions.report && canReportScrap(scrap, viewer))
           "
           class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[11px] font-bold"
         >
@@ -231,6 +261,51 @@ async function confirmDelete(scrap: GitkutScrap) {
               {{ t("scraps.delete") }}
             </button>
           </template>
+
+          <button
+            v-if="actions.report && canReportScrap(scrap, viewer)"
+            class="gitkut-focus inline-flex items-center gap-1 rounded text-gitkut-muted hover:text-gitkut-primaryDark hover:underline"
+            type="button"
+            :aria-expanded="reporting === scrap.id"
+            @click="askReport(scrap)"
+          >
+            <Flag class="h-3.5 w-3.5" />
+            {{ t("report.action") }}
+          </button>
+        </div>
+
+        <div
+          v-if="reporting === scrap.id"
+          class="mt-3 rounded-lg border border-gitkut-line bg-white p-3 text-sm"
+        >
+          <p class="font-bold">{{ t("report.why") }}</p>
+          <p class="mt-1 text-xs text-gitkut-muted">
+            {{
+              viewer?.username.toLowerCase() === ownerUsername.toLowerCase()
+                ? t("report.hint.own")
+                : t("report.hint")
+            }}
+          </p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <RetroButton
+              v-for="reason in REPORT_REASONS"
+              :key="reason"
+              variant="secondary"
+              size="sm"
+              :disabled="busy === scrap.id"
+              @click="sendReport(scrap, reason)"
+            >
+              {{ t(`report.${reason}`) }}
+            </RetroButton>
+            <RetroButton
+              variant="ghost"
+              size="sm"
+              :disabled="busy === scrap.id"
+              @click="reporting = null"
+            >
+              {{ t("scraps.cancel") }}
+            </RetroButton>
+          </div>
         </div>
 
         <div v-if="replyingTo === scrap.id && scrap.authorUsername" class="mt-3">

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
 import {
+  deleteAccount,
   deleteScrap,
+  getBlocked,
   getEditableProfile,
   getFriendRequests,
   getFriends,
@@ -10,6 +12,7 @@ import {
   getMe,
   getMyFriends,
   getPublicProfile,
+  getReportedScraps,
   getRepos,
   getScraps,
   GitkutApiError,
@@ -17,9 +20,12 @@ import {
   markScrapsSeen,
   postScrap,
   removeFriendship,
+  reportScrap,
   requestFriendship,
+  resolveReportedScrap,
   saveLanguage,
   saveProfile,
+  setBlocked,
   setWhoCanWrite,
 } from "./gitkutApi";
 
@@ -40,6 +46,8 @@ describe("the mocked API", () => {
     ["getFriendship", () => getFriendship(slug, { apiUrl })],
     ["getFriendRequests", () => getFriendRequests({ apiUrl })],
     ["getFriendSuggestions", () => getFriendSuggestions({ apiUrl })],
+    ["getBlocked", () => getBlocked({ apiUrl })],
+    ["getReportedScraps", () => getReportedScraps({ apiUrl })],
     ["postScrap", () => postScrap(slug, "Oi!", apiUrl)],
     ["requestFriendship", () => requestFriendship(slug, apiUrl)],
     ["setWhoCanWrite", () => setWhoCanWrite("friends", apiUrl)],
@@ -50,6 +58,11 @@ describe("the mocked API", () => {
   it("accepts what gives nothing back", async () => {
     await deleteScrap("scrap-1", apiUrl);
     await markScrapsSeen(apiUrl);
+    await reportScrap("scrap-1", "spam", apiUrl);
+    await setBlocked("mona", true, apiUrl);
+    await setBlocked("mona", false, apiUrl);
+    await resolveReportedScrap("scrap-1", "keep", apiUrl);
+    await deleteAccount("teles", apiUrl);
     await removeFriendship(slug, apiUrl);
     await saveLanguage("pt-BR", apiUrl);
     await saveProfile(

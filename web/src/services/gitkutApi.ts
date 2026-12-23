@@ -1,5 +1,6 @@
 import type {
   FriendRelation,
+  GitkutBlockedPerson,
   GitkutEditableProfile,
   GitkutFriend,
   GitkutFriendPage,
@@ -13,9 +14,11 @@ import type {
   GitkutPublicProfile,
   GitkutRepo,
   GitkutRepoStats,
+  GitkutReportedScrap,
   GitkutScrap,
   GitkutScrapPage,
   GitkutUser,
+  ReportReason,
   WhoCanWrite,
 } from "../types/gitkut";
 import { isLocale, type Locale } from "../i18n";
@@ -172,15 +175,24 @@ export async function saveProfile(
   await requestJson<unknown>("/api/profile", { apiUrl, method: "POST", body: draft });
 }
 
-/** One page of the scraps on a profile, newest first. */
+/**
+ * One page of the scraps on a profile, newest first. What the signed-in person
+ * blocked or reported is left out, so the server has to pass their cookie along.
+ */
 export async function getScraps(
   slug: string,
-  options: { apiUrl?: string; page?: number; limit?: number } = {},
+  options: {
+    apiUrl?: string;
+    headers?: Record<string, string>;
+    page?: number;
+    limit?: number;
+  } = {},
 ): Promise<GitkutScrapPage> {
   const data = await requestJson<unknown>(
     `/api/profiles/${encodeURIComponent(slug)}/scraps`,
     {
       apiUrl: options.apiUrl,
+      headers: options.headers,
       query: { page: options.page, limit: options.limit },
     },
   );
@@ -218,6 +230,103 @@ export async function deleteScrap(id: string, apiUrl?: string): Promise<void> {
   await requestJson<unknown>(`/api/scraps/${encodeURIComponent(id)}`, {
     apiUrl,
     method: "DELETE",
+  });
+}
+
+/** Sends a scrap to the moderators; the person who does it stops seeing it. */
+export async function reportScrap(
+  id: string,
+  reason: ReportReason,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/scraps/${encodeURIComponent(id)}/report`, {
+    apiUrl,
+    method: "POST",
+    body: { reason },
+  });
+}
+
+export async function setBlocked(
+  username: string,
+  blocked: boolean,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/blocks/${encodeURIComponent(username)}`, {
+    apiUrl,
+    method: blocked ? "POST" : "DELETE",
+  });
+}
+
+export async function getBlocked(
+  options: SessionRequest = {},
+): Promise<GitkutBlockedPerson[]> {
+  const data = await requestJson<unknown>("/api/blocks", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.blocked) ||
+    !data.blocked.every(
+      (person) =>
+        isRecord(person) &&
+        typeof person.username === "string" &&
+        typeof person.name === "string" &&
+        typeof person.avatarUrl === "string",
+    )
+  ) {
+    throw new GitkutApiError("Invalid response while loading the blocked people.");
+  }
+
+  return data.blocked as GitkutBlockedPerson[];
+}
+
+/** Deletes the signed-in person's account for good. */
+export async function deleteAccount(username: string, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>("/api/account", {
+    apiUrl,
+    method: "DELETE",
+    body: { confirm: username },
+  });
+}
+
+/** The reported scraps, for moderators. */
+export async function getReportedScraps(
+  options: SessionRequest = {},
+): Promise<GitkutReportedScrap[]> {
+  const data = await requestJson<unknown>("/api/moderation/reports", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.reports) ||
+    !data.reports.every(
+      (report) =>
+        isRecord(report) &&
+        typeof report.scrapId === "string" &&
+        typeof report.message === "string" &&
+        typeof report.pageSlug === "string" &&
+        Array.isArray(report.reasons),
+    )
+  ) {
+    throw new GitkutApiError("Invalid response while loading the reports.");
+  }
+
+  return data.reports as GitkutReportedScrap[];
+}
+
+export async function resolveReportedScrap(
+  scrapId: string,
+  action: "remove" | "keep",
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/moderation/scraps/${encodeURIComponent(scrapId)}`, {
+    apiUrl,
+    method: "POST",
+    body: { action },
   });
 }
 
@@ -415,6 +524,7 @@ export function toGitkutMe(value: unknown): GitkutMe | null {
     friendRequests: typeof extra.friendRequests === "number" ? extra.friendRequests : 0,
     whoCanWrite: isWhoCanWrite(extra.whoCanWrite) ? extra.whoCanWrite : "anyone",
     locale: extra.locale === null || isLocale(extra.locale) ? extra.locale : undefined,
+    moderator: extra.moderator === true,
   };
 }
 
@@ -664,7 +774,8 @@ function isFriendRelation(value: unknown): value is FriendRelation {
     value === "none" ||
     value === "sent" ||
     value === "received" ||
-    value === "friends"
+    value === "friends" ||
+    value === "blocked"
   );
 }
 

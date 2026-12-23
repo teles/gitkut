@@ -134,6 +134,7 @@ useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
     :scraps-failed="scrapsFailed"
     :fortune="fortune"
     :actions="scrapbook.actions"
+    :reported="scrapbook.reported.value"
     :friends="friends ?? null"
     :friends-failed="friendsFailed"
     :loading="loading"

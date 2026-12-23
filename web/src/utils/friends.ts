@@ -13,18 +13,22 @@ export function myFriendsPath(_slug = "", page = 1): string {
 
 /**
  * Whether the visitor may write on a scrapbook: anyone signed in may, unless
- * the owner keeps it for friends.
+ * the owner keeps it for friends or the visitor blocked them.
  */
 export function canWriteOnScrapbook(
   whoCanWrite: WhoCanWrite | undefined,
   relation: FriendRelation | null | undefined,
 ): boolean {
-  return whoCanWrite !== "friends" || relation === "self" || relation === "friends";
+  return (
+    relation !== "blocked" &&
+    (whoCanWrite !== "friends" || relation === "self" || relation === "friends")
+  );
 }
 
 export type FriendshipErrorKey =
   | "friendship.error.signedOut"
   | "friendship.error.rateLimited"
+  | "friendship.error.notAllowed"
   | "friendship.error.generic";
 
 /** Which message explains a friendship action that failed. */
@@ -39,6 +43,10 @@ export function friendshipErrorKey(cause: unknown): FriendshipErrorKey {
 
   if (status === 429 || code === "rate_limited") {
     return "friendship.error.rateLimited";
+  }
+
+  if (code === "not_allowed" || code === "blocked") {
+    return "friendship.error.notAllowed";
   }
 
   return "friendship.error.generic";

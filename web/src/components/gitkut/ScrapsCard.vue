@@ -5,6 +5,7 @@ import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
 import { scrapbookPath } from "../../utils/scraps";
 import RetroCard from "../retro/RetroCard.vue";
 import ScrapComposer from "./ScrapComposer.vue";
+import ReportedNote from "./ReportedNote.vue";
 import ScrapList from "./ScrapList.vue";
 import SilkIcon from "./SilkIcon.vue";
 import EmptyNote from "./EmptyNote.vue";
@@ -29,6 +30,10 @@ const props = withDefaults(
      * the box is replaced by a note that says so.
      */
     friendsOnly?: boolean;
+    /** The viewer blocked the owner of the page. */
+    blocked?: boolean;
+    /** The viewer has just reported a scrap. */
+    reported?: boolean;
     /** The owner's name, for that note. */
     ownerName?: string;
   }>(),
@@ -41,6 +46,8 @@ const props = withDefaults(
     postError: "",
     loadFailed: false,
     friendsOnly: false,
+    blocked: false,
+    reported: false,
     ownerName: "",
   },
 );
@@ -80,19 +87,30 @@ const isOwner = computed(
       {{ t("scraps.loadError") }}
     </p>
 
+    <ReportedNote v-if="reported" />
+
     <ScrapList
-      v-else-if="scraps.length"
+      v-if="!loadFailed && scraps.length"
       :scraps="scraps"
       :owner-username="username"
       :viewer="viewer"
       :actions="actions"
     />
 
-    <EmptyNote v-else icon="comments">{{ t("scraps.empty") }}</EmptyNote>
+    <EmptyNote v-else-if="!loadFailed" icon="comments">{{
+      t("scraps.empty")
+    }}</EmptyNote>
 
     <div class="mt-4 border-t border-gitkut-lineSoft pt-4">
       <div
-        v-if="viewer && friendsOnly"
+        v-if="viewer && blocked"
+        class="rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-4 text-sm text-gitkut-muted"
+      >
+        <p class="font-bold">{{ t("block.blocked") }}</p>
+        <p class="mt-1">{{ t("block.cannotWrite") }}</p>
+      </div>
+      <div
+        v-else-if="viewer && friendsOnly"
         class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"
       >
         <p class="font-bold">

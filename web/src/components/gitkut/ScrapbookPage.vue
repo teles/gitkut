@@ -18,6 +18,7 @@ import RetroCard from "../retro/RetroCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapComposer from "./ScrapComposer.vue";
+import ReportedNote from "./ReportedNote.vue";
 import ScrapList from "./ScrapList.vue";
 import ScrapPagination from "./ScrapPagination.vue";
 import SilkIcon from "./SilkIcon.vue";
@@ -43,6 +44,8 @@ const props = withDefaults(
     actions?: ScrapActions;
     posting?: boolean;
     postError?: string;
+    /** The viewer has just reported a scrap. */
+    reported?: boolean;
     loading?: boolean;
     /** Who may write here; the profile's setting unless the owner just changed it. */
     whoCanWrite?: WhoCanWrite;
@@ -62,6 +65,7 @@ const props = withDefaults(
     actions: () => ({}),
     posting: false,
     postError: "",
+    reported: false,
     loading: false,
   },
 );
@@ -197,7 +201,14 @@ const settingName = useId();
           </p>
 
           <div
-            v-if="me && !canWrite"
+            v-if="me && friendship?.relation === 'blocked'"
+            class="rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-4 text-sm text-gitkut-muted"
+          >
+            <p class="font-bold">{{ t("block.blocked") }}</p>
+            <p class="mt-1">{{ t("block.cannotWrite") }}</p>
+          </div>
+          <div
+            v-else-if="me && !canWrite"
             class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"
           >
             <p class="font-bold">{{ t("scraps.friendsOnly", { name }) }}</p>
@@ -221,6 +232,7 @@ const settingName = useId();
           />
 
           <div class="mt-5">
+            <ReportedNote v-if="reported" />
             <p
               v-if="!scraps"
               class="rounded-lg border border-dashed border-gitkut-line p-4 text-sm text-gitkut-muted"

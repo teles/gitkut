@@ -58,6 +58,7 @@ export const SignedInVisitor: Story = {
       error: "",
       add: async () => {},
       undo: async () => {},
+      block: async () => {},
     },
   },
 };

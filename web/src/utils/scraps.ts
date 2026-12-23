@@ -44,6 +44,11 @@ export function canReplyToScrap(scrap: GitkutScrap, viewer: Viewer): boolean {
   );
 }
 
+/** Anyone signed in can report what someone else wrote. */
+export function canReportScrap(scrap: GitkutScrap, viewer: Viewer): boolean {
+  return Boolean(viewer) && !sameUsername(viewer?.username, scrap.authorUsername);
+}
+
 /** New for the owner: written by someone else after they last looked. */
 export function isNewScrap(
   scrap: GitkutScrap,
@@ -93,6 +98,7 @@ export type ScrapErrorKey =
   | "scraps.error.signedOut"
   | "scraps.error.rateLimited"
   | "scraps.error.friendsOnly"
+  | "scraps.error.notAllowed"
   | "scraps.error.generic";
 
 /** Which message explains a failed attempt to write a scrap. */
@@ -111,6 +117,10 @@ export function scrapErrorKey(cause: unknown): ScrapErrorKey {
 
   if (code === "friends_only") {
     return "scraps.error.friendsOnly";
+  }
+
+  if (code === "not_allowed" || code === "blocked") {
+    return "scraps.error.notAllowed";
   }
 
   return "scraps.error.generic";

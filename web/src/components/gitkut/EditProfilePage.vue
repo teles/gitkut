@@ -10,6 +10,7 @@ import type {
 } from "../../types/gitkut";
 import { formatCompactNumber } from "../../utils/gitkutDisplay";
 import {
+  ACCOUNT_PATH,
   draftFromProfile,
   draftsDiffer,
   isDraftValid,
@@ -244,6 +245,12 @@ function save() {
         <div id="readme" class="scroll-mt-24 lg:col-span-8">
           <ReadmeBadges :api-url="apiUrl" :slug="profile.slug" :version="version" />
         </div>
+
+        <p class="text-sm lg:col-span-8">
+          <a class="font-bold text-gitkut-primary hover:underline" :href="ACCOUNT_PATH">
+            {{ t("account.link") }}
+          </a>
+        </p>
       </div>
     </main>
     <GitkutFooter />
