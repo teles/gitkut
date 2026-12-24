@@ -73,14 +73,14 @@ describe("loadPublicRepos", () => {
     const fetchMock = stubGitHub(() => Response.json([githubRepo()]));
 
     const result = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       credentials: { clientId: "client-id", clientSecret: "client-secret" },
     });
 
     expect(result.source).toBe("github");
     expect(result.repos).toHaveLength(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("/users/teles/repos?");
+    expect(fetchMock.mock.calls[0]?.[0]).toContain("/user/762639/repos?");
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
     );
@@ -90,7 +90,7 @@ describe("loadPublicRepos", () => {
     const fetchMock = stubGitHub(() => Response.json([githubRepo()]));
 
     await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       credentials: { clientId: "", clientSecret: "" },
     });
@@ -103,13 +103,13 @@ describe("loadPublicRepos", () => {
     const fetchMock = stubGitHub(() => Response.json([githubRepo()]));
 
     await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW,
     });
     const second = await loadPublicRepos({
-      username: "Teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW + 9 * MINUTE,
@@ -126,20 +126,20 @@ describe("loadPublicRepos", () => {
     const fetchMock = stubGitHub(() => Response.json([githubRepo({ name })]));
 
     await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW,
     });
     name = "gitkut";
     const refreshed = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW + 11 * MINUTE,
     });
     const afterRefresh = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW + 12 * MINUTE,
@@ -160,7 +160,7 @@ describe("loadPublicRepos", () => {
     const tasks: Promise<unknown>[] = [];
     const load = (minutes: number) =>
       loadPublicRepos({
-        username: "teles",
+        githubId: 762639,
         cacheOrigin: CACHE_ORIGIN,
         cache,
         now: NOW + minutes * MINUTE,
@@ -196,14 +196,14 @@ describe("loadPublicRepos", () => {
     stubGitHub(() => respond());
 
     await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW,
     });
     respond = rateLimited;
     const result = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW + 30 * MINUTE,
@@ -225,7 +225,7 @@ describe("loadPublicRepos", () => {
     stubGitHub(rateLimited);
 
     const result = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache: createMemoryCache().cache,
       now: NOW,
@@ -251,7 +251,7 @@ describe("loadPublicRepos", () => {
     };
 
     const result = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache: brokenCache,
       now: NOW,
@@ -267,7 +267,7 @@ describe("loadPublicRepos", () => {
     );
 
     const result = await loadPublicRepos({
-      username: "teles",
+      githubId: 762639,
       cacheOrigin: CACHE_ORIGIN,
       cache,
       now: NOW,
@@ -276,7 +276,7 @@ describe("loadPublicRepos", () => {
     const [key] = [...entries.keys()];
     const cached = JSON.parse(entries.get(key ?? "") ?? "{}");
 
-    expect(key).toBe("https://api.gitkut.com/__cache/github/public-repos/v2/teles");
+    expect(key).toBe("https://api.gitkut.com/__cache/github/public-repos/v3/762639");
     expect(cached.fetchedAt).toBe(NOW);
     expect(cached.repos).toEqual(result.repos);
     expect(result.repos[0]).not.toHaveProperty("owner");

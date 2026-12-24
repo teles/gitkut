@@ -81,6 +81,15 @@ function orderedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
+// Asking someone to be friends takes back having ignored them.
+function changeOfMind(db: D1Database, userId: string, otherId: string) {
+  return db
+    .prepare(
+      "DELETE FROM refusals WHERE kind = 'friend_request' AND user_id = ?1 AND refused_user_id = ?2",
+    )
+    .bind(userId, otherId);
+}
+
 export async function findFriendship(
   db: D1Database,
   a: string,
@@ -155,15 +164,26 @@ export async function requestFriendship(
 
   if (!row) {
     await db.batch([
+      // Someone the other person ignored before cannot undo that by cancelling
+      // and asking again: the new request is ignored from the start, and looks
+      // sent all the same.
       db
         .prepare(
           `
           INSERT INTO friendships (user_low, user_high, requester_user_id, status, created_at)
-          VALUES (?1, ?2, ?3, 'pending', ?4)
+          VALUES (
+            ?1, ?2, ?3,
+            CASE WHEN EXISTS (
+              SELECT 1 FROM refusals
+              WHERE kind = 'friend_request' AND user_id = ?5 AND refused_user_id = ?3
+            ) THEN 'ignored' ELSE 'pending' END,
+            ?4
+          )
           ON CONFLICT (user_low, user_high) DO NOTHING
         `,
         )
-        .bind(low, high, requesterId, at),
+        .bind(low, high, requesterId, at, otherId),
+      changeOfMind(db, requesterId, otherId),
       db
         .prepare("INSERT INTO friend_request_log (user_id, created_at) VALUES (?1, ?2)")
         .bind(requesterId, at),
@@ -178,16 +198,18 @@ export async function requestFriendship(
   }
 
   if (row.status !== "accepted" && row.requester_user_id !== requesterId) {
-    await db
-      .prepare(
-        `
-        UPDATE friendships
-        SET status = 'accepted', accepted_at = ?3
-        WHERE user_low = ?1 AND user_high = ?2 AND status != 'accepted'
-      `,
-      )
-      .bind(low, high, at)
-      .run();
+    await db.batch([
+      db
+        .prepare(
+          `
+          UPDATE friendships
+          SET status = 'accepted', accepted_at = ?3
+          WHERE user_low = ?1 AND user_high = ?2 AND status != 'accepted'
+        `,
+        )
+        .bind(low, high, at),
+      changeOfMind(db, requesterId, otherId),
+    ]);
 
     return { relation: "friends", since: at, requested: false };
   }
@@ -226,13 +248,24 @@ export async function removeFriendship(
       .run();
   } else {
     // A received request is ignored, not deleted, so the one who sent it
-    // cannot tell and simply keeps waiting.
-    await db
-      .prepare(
-        "UPDATE friendships SET status = 'ignored' WHERE user_low = ?1 AND user_high = ?2",
-      )
-      .bind(low, high)
-      .run();
+    // cannot tell and simply keeps waiting. That it was ignored is kept apart
+    // from the request, which its sender can cancel and send again.
+    await db.batch([
+      db
+        .prepare(
+          "UPDATE friendships SET status = 'ignored' WHERE user_low = ?1 AND user_high = ?2",
+        )
+        .bind(low, high),
+      db
+        .prepare(
+          `
+          INSERT INTO refusals (kind, user_id, refused_user_id, created_at)
+          VALUES ('friend_request', ?1, ?2, ?3)
+          ON CONFLICT (kind, user_id, refused_user_id) DO NOTHING
+        `,
+        )
+        .bind(actorId, otherId, new Date().toISOString()),
+    ]);
   }
 
   return { relation: "none" };

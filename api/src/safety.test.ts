@@ -405,6 +405,31 @@ describe("moderation", () => {
     expect((await answer()).status).toBe(404);
   });
 
+  it.each(["remove", "keep"])(
+    "erases the copy of the text once the report is closed (%s)",
+    async (action) => {
+      const id = await write("mona", "hubot", "Texto denunciado");
+
+      await report("teles", id);
+      expect(
+        await count(
+          "SELECT COUNT(*) AS total FROM scrap_reports WHERE message = 'Texto denunciado'",
+        ),
+      ).toBe(1);
+
+      await call("teles", "POST", `/api/moderation/scraps/${id}`, { action });
+
+      expect(
+        await count("SELECT COUNT(*) AS total FROM scrap_reports WHERE message = ''"),
+      ).toBe(1);
+
+      const file = await (await call("teles", "GET", "/api/account/export")).text();
+
+      expect(file).not.toContain("Texto denunciado");
+      expect(JSON.parse(file)).toMatchObject({ reportsMade: [{ reason: "abuse" }] });
+    },
+  );
+
   it("cannot remove a scrap nobody reported", async () => {
     const id = await write("mona", "hubot");
 
@@ -499,6 +524,18 @@ describe("the limit per address", () => {
   });
 });
 
+describe("the logs", () => {
+  it("name the route that was refused, never the person in its address", async () => {
+    await call("teles", "POST", "/api/blocks/mona", undefined, {
+      headers: { Origin: "https://evil.example" },
+    });
+
+    expect(vi.mocked(console.warn)).toHaveBeenCalledWith(
+      JSON.stringify({ event: "origin_refused", route: "/api/blocks/:username" }),
+    );
+  });
+});
+
 describe("GET /api/account/export", () => {
   it("has what the person did and not what others did in silence", async () => {
     await write("mona", "teles", "Escrito por mona");
@@ -528,6 +565,37 @@ describe("GET /api/account/export", () => {
     expect(text).not.toContain("Assunto de outras pessoas");
     expect(text).not.toContain("ignored");
     expect(text).not.toContain("id_hash");
+  });
+
+  it("has what is left of deleted scraps and of today's friend requests", async () => {
+    const id = await write("mona", "teles", "Apagado depois");
+
+    await call("mona", "DELETE", `/api/scraps/${id}`);
+    await call("mona", "POST", "/api/profiles/hubot/friendship");
+
+    const text = await (await call("mona", "GET", "/api/account/export")).text();
+
+    expect(text).not.toContain("Apagado depois");
+    expect(JSON.parse(text)).toMatchObject({
+      scrapsDeleted: [{ from: "mona", to: "teles" }],
+      friendRequestsToday: [{}],
+      refused: [],
+    });
+  });
+
+  it("tells who ignored a request that they did, and not who was ignored", async () => {
+    await call("mona", "POST", "/api/profiles/teles/friendship");
+    await call("teles", "DELETE", "/api/profiles/mona/friendship");
+
+    const file = async (who: Person) =>
+      (await (await call(who, "GET", "/api/account/export")).json()) as {
+        refused: unknown[];
+      };
+
+    expect((await file("teles")).refused).toMatchObject([
+      { kind: "friend_request", username: "mona" },
+    ]);
+    expect((await file("mona")).refused).toEqual([]);
   });
 });
 

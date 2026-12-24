@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RepoCacheStore } from "./publicRepos";
 import { loadReadme, readmeFromHtml, type ReadmeNode } from "./readme";
 

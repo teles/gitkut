@@ -145,7 +145,10 @@ export async function listReportedScraps(db: D1Database): Promise<ReportedScrap[
   }));
 }
 
-/** Closes every open report about a scrap, removing the scrap or keeping it. */
+/**
+ * Closes every open report about a scrap, removing the scrap or keeping it. A
+ * closed report no longer needs the text it kept, which is erased.
+ */
 export async function resolveReports(
   db: D1Database,
   scrapId: string,
@@ -167,7 +170,7 @@ export async function resolveReports(
   await db.batch([
     db
       .prepare(
-        "UPDATE scrap_reports SET resolved_at = ?2 WHERE scrap_id = ?1 AND resolved_at IS NULL",
+        "UPDATE scrap_reports SET resolved_at = ?2, message = '' WHERE scrap_id = ?1 AND resolved_at IS NULL",
       )
       .bind(scrapId, at),
     ...(action === "remove" ? [eraseScrap(db, scrapId, at)] : []),

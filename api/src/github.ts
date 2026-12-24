@@ -54,6 +54,75 @@ export class GitHubRequestError extends Error {
   }
 }
 
+// GitHub usually answers in a fraction of a second. Past this, whoever is
+// waiting for a page is better served by the copy we already have.
+const GITHUB_TIMEOUT_MS = 4000;
+// After GitHub fails it is left alone for a moment, instead of being asked
+// again by every request that comes in meanwhile.
+const PAUSE_AFTER_FAILURE_MS = 30 * 1000;
+const LONGEST_PAUSE_MS = 60 * 60 * 1000;
+
+let pausedUntil = 0;
+
+/** Thrown without asking GitHub, while it is being left alone. */
+export class GitHubPausedError extends Error {
+  constructor() {
+    super("GitHub is not being asked for now.");
+    this.name = "GitHubPausedError";
+  }
+}
+
+/** Forgets that GitHub failed. For tests, which share this module. */
+export function resumeGitHub(): void {
+  pausedUntil = 0;
+}
+
+function pauseGitHub(forMs: number): void {
+  pausedUntil = Math.max(
+    pausedUntil,
+    Date.now() + Math.min(Math.max(forMs, 0), LONGEST_PAUSE_MS),
+  );
+}
+
+/**
+ * A request made as the app, out of the 5,000 an hour all of Gitkut shares. It
+ * gives up after a few seconds, and once GitHub fails or says the hour is
+ * spent, the next ones fail at once until it is worth asking again.
+ */
+async function askGitHub(url: string, init: RequestInit = {}): Promise<Response> {
+  if (Date.now() < pausedUntil) {
+    throw new GitHubPausedError();
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+    });
+  } catch (cause) {
+    pauseGitHub(PAUSE_AFTER_FAILURE_MS);
+
+    throw cause;
+  }
+
+  if (response.status >= 500) {
+    pauseGitHub(PAUSE_AFTER_FAILURE_MS);
+  } else if (response.status === 403 || response.status === 429) {
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
+
+    if (Number.isFinite(retryAfter) && retryAfter > 0) {
+      pauseGitHub(retryAfter * 1000);
+    } else if (response.headers.get("x-ratelimit-remaining") === "0") {
+      pauseGitHub(reset > Date.now() ? reset - Date.now() : PAUSE_AFTER_FAILURE_MS);
+    }
+  }
+
+  return response;
+}
+
 const GITHUB_API_HEADERS = {
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
@@ -80,7 +149,12 @@ export async function exchangeCodeForToken(params: {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body,
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
   });
+
+  if (!response.ok) {
+    throw new GitHubRequestError("GitHub token request", response);
+  }
 
   return response.json() as Promise<GitHubTokenResponse>;
 }
@@ -91,6 +165,7 @@ export async function fetchGitHubUser(token: string): Promise<GitHubUser> {
       ...GITHUB_API_HEADERS,
       Authorization: `Bearer ${token}`,
     },
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -157,7 +232,7 @@ export async function fetchGitHubUserById(
   githubId: number,
   credentials?: GitHubAppCredentials,
 ): Promise<GitHubUser> {
-  const response = await fetch(`https://api.github.com/user/${githubId}`, {
+  const response = await askGitHub(`https://api.github.com/user/${githubId}`, {
     headers: publicApiHeaders(credentials),
   });
 
@@ -178,7 +253,7 @@ export async function fetchGitHubLinks(
 ): Promise<string[]> {
   const [user, response] = await Promise.all([
     fetchGitHubUserById(account.id, credentials),
-    fetch(
+    askGitHub(
       `https://api.github.com/users/${encodeURIComponent(account.username)}/social_accounts`,
       { headers: publicApiHeaders(credentials) },
     ),
@@ -207,7 +282,7 @@ export async function fetchGitHubAccount(
   username: string,
   credentials?: GitHubAppCredentials,
 ): Promise<GitHubAccount | null> {
-  const response = await fetch(
+  const response = await askGitHub(
     `https://api.github.com/users/${encodeURIComponent(username)}`,
     { headers: publicApiHeaders(credentials) },
   );
@@ -232,7 +307,7 @@ export async function fetchReadmeHtml(
   repo: string,
   credentials?: GitHubAppCredentials,
 ): Promise<string | null> {
-  const response = await fetch(
+  const response = await askGitHub(
     `https://api.github.com/repos/${encodeURIComponent(username)}/${repo}/readme`,
     {
       headers: {
@@ -258,9 +333,12 @@ export async function fetchReadmeHtml(
 const REPO_PAGE_SIZE = 100;
 const REPO_MAX_PAGES = 3;
 
-/** The public repositories of an account, most recently updated first. */
-export async function fetchPublicReposByUsername(
-  username: string,
+/**
+ * The public repositories of an account, most recently updated first. Asked by
+ * the account's id: a username can change hands, and the id never does.
+ */
+export async function fetchPublicReposById(
+  githubId: number,
   credentials?: GitHubAppCredentials,
 ): Promise<GitHubRepo[]> {
   const repos = new Map<number, GitHubRepo>();
@@ -272,8 +350,8 @@ export async function fetchPublicReposByUsername(
       per_page: String(REPO_PAGE_SIZE),
       page: String(page),
     });
-    const response = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(username)}/repos?${params}`,
+    const response = await askGitHub(
+      `https://api.github.com/user/${githubId}/repos?${params}`,
       { headers: publicApiHeaders(credentials) },
     );
 
@@ -313,7 +391,7 @@ export async function fetchGitHubFollowIds(
 
   for (let page = 1; page <= options.maxPages; page += 1) {
     const params = new URLSearchParams({ per_page: "100", page: String(page) });
-    const response = await fetch(
+    const response = await askGitHub(
       `https://api.github.com/users/${encodeURIComponent(username)}/${kind}?${params}`,
       { headers: publicApiHeaders(options.credentials) },
     );

@@ -149,7 +149,8 @@ GET    /api/friends/suggestions
   person asked first (200). Sending one again changes nothing.
 - `DELETE .../friendship` cancels a request one sent, ends a friendship, or
   ignores a request one received. Nobody is told: whoever sent an ignored
-  request keeps seeing it as sent. Asking back later still accepts it.
+  request keeps seeing it as sent. Asking back later still accepts it. A request
+  cancelled and sent again after being ignored stays ignored.
 - One person can send 50 new requests a day; cancelled ones still count.
   Accepting a request is never limited. Past that the API answers 429 with
   `Retry-After`.

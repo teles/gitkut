@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { matchedRoutes } from "hono/route";
 import { deleteAccount, exportAccount } from "./account.js";
 import { loadAvatar } from "./avatar.js";
 import {
@@ -28,6 +29,7 @@ import { isLocalHostname, type GitkutConfig, type WorkerBindings } from "./confi
 import {
   findGitkutProfileByGitHubId,
   findGitkutProfileBySessionId,
+  findOtherHoldersOfUsername,
   findPublicGitkutProfileBySlug,
   getGitkutUserId,
   hasGitkutUser,
@@ -36,7 +38,9 @@ import {
   setScrapsPolicy,
   setShowReadme,
   syncGitHubUserWithD1,
+  touchGitHubUser,
   updateGitHubUser,
+  vacateUsername,
   type GitkutProfileRecord,
 } from "./database.js";
 import {
@@ -64,10 +68,12 @@ import {
   fetchGitHubUserById,
   type GitHubAccount,
   type GitHubRepo,
+  GitHubRequestError,
+  type GitHubTokenResponse,
   revokeGitHubToken,
 } from "./github.js";
 import { MAX_LINKS, pickLinks, readLinks } from "./links.js";
-import { loadCardImage } from "./cardCache.js";
+import { loadCardImage, type Drawing } from "./cardCache.js";
 import type { FontMetrics } from "./fontMetrics.js";
 import { loadGitHubFollows } from "./githubFollows.js";
 import {
@@ -146,7 +152,7 @@ type AppEnv = {
 type AppDependencies = {
   repoCache?: RepoCacheStore | null;
   /** Draws the image shown when a profile is shared, as PNG. */
-  renderCard?: (card: ProfileCard) => Promise<Uint8Array>;
+  renderCard?: (card: ProfileCard) => Promise<Drawing>;
   /** Measures the text of the README badges. */
   fontMetrics?: () => FontMetrics;
 };
@@ -172,6 +178,12 @@ const STRICT_TRANSPORT_SECURITY = "max-age=31536000";
 // The API only answers with JSON and redirects, so nothing it serves may load
 // subresources or be framed.
 const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+// A badge is an SVG with the photos inside it. It may show those and nothing
+// else, also when someone opens it in a tab of its own.
+const BADGE_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; img-src data:; frame-ancestors 'none'; sandbox";
+// The links someone shows on GitHub are offered from a copy for this long.
+const LINK_SUGGESTIONS_FRESH_FOR_SECONDS = 10 * 60;
 const BADGE_HEADERS = {
   "Content-Type": "image/svg+xml; charset=utf-8",
   "Cache-Control": "public, max-age=3600",
@@ -217,7 +229,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     c.header("X-Content-Type-Options", "nosniff");
     c.header("X-Frame-Options", "DENY");
-    c.header("Content-Security-Policy", API_CONTENT_SECURITY_POLICY);
+    c.header(
+      "Content-Security-Policy",
+      c.res.headers.get("Content-Type")?.startsWith("image/svg+xml")
+        ? BADGE_CONTENT_SECURITY_POLICY
+        : API_CONTENT_SECURITY_POLICY,
+    );
 
     if (new URL(c.req.url).protocol === "https:") {
       c.header("Strict-Transport-Security", STRICT_TRANSPORT_SECURITY);
@@ -282,7 +299,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       const origin = c.req.header("origin");
 
       if (!origin || !config.corsAllowedOrigins.includes(origin)) {
-        logSecurityEvent("origin_refused", { path: c.req.path });
+        logSecurityEvent("origin_refused", { route: routeOf(c) });
 
         return c.json(
           { error: "Requests that change data must come from the Gitkut web app." },
@@ -306,7 +323,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       const { success } = await limiter.limit({ key: address });
 
       if (!success) {
-        logSecurityEvent("address_rate_limited", { path: c.req.path });
+        logSecurityEvent("address_rate_limited", { route: routeOf(c) });
         c.header("Retry-After", "60");
 
         return c.json(
@@ -372,6 +389,16 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return c.json({ error: "Configure GITHUB_CLIENT_ID in api/.env." }, 500);
     }
 
+    const asked = normalizeProfileSlug(c.req.query("invite") ?? "");
+    const invite = asked && !isReservedProfileSlug(asked) ? asked : "";
+    const from = cameFrom(c, appConfig);
+
+    // Signing in makes a page and, through an invite, a friendship. Both start
+    // on a page of ours that says so, never by following a link from elsewhere.
+    if (from === "elsewhere") {
+      return c.redirect(`${appConfig.webOrigin}${invite ? `/invite/${invite}` : "/"}`);
+    }
+
     const state = crypto.randomUUID();
     const loginUrl = new URL("https://github.com/login/oauth/authorize");
     loginUrl.searchParams.set("client_id", appConfig.githubClientId);
@@ -387,10 +414,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       maxAge: 10 * 60,
     });
 
-    const invitedBy = normalizeProfileSlug(c.req.query("invite") ?? "");
-
-    if (invitedBy && !isReservedProfileSlug(invitedBy)) {
-      setCookie(c, INVITE_COOKIE, invitedBy, {
+    // A browser that does not say where it came from signs in, but the invite
+    // then waits as a request to answer instead of becoming a friendship.
+    if (invite && from === "ours") {
+      setCookie(c, INVITE_COOKIE, invite, {
         httpOnly: true,
         sameSite: appConfig.cookieSameSite,
         secure: appConfig.cookieSecure,
@@ -424,33 +451,38 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
-    if (!code) {
-      return c.json({ error: "Callback is missing the code parameter." }, 400);
-    }
-
-    if (!returnedState || !storedState || returnedState !== storedState) {
-      return c.json({ error: "OAuth state is invalid or expired." }, 400);
-    }
-
     if (!c.env.DB) {
       return c.json({ error: "D1 database is not configured." }, 500);
     }
 
-    const tokenResponse = await exchangeCodeForToken({
-      clientId: appConfig.githubClientId,
-      clientSecret: appConfig.githubClientSecret,
-      code,
-      redirectUri: appConfig.githubRedirectUri,
-    });
+    // Whatever goes wrong from here happens to a person in the middle of signing
+    // in: they took too long, opened an old link, or GitHub did not answer. They
+    // go back to the home page, which says so and lets them start again.
+    const startAgain = () => c.redirect(`${appConfig.webOrigin}/?login=error`);
+
+    if (!code || !returnedState || !storedState || returnedState !== storedState) {
+      return startAgain();
+    }
+
+    let tokenResponse: GitHubTokenResponse;
+
+    try {
+      tokenResponse = await exchangeCodeForToken({
+        clientId: appConfig.githubClientId,
+        clientSecret: appConfig.githubClientSecret,
+        code,
+        redirectUri: appConfig.githubRedirectUri,
+      });
+    } catch (cause) {
+      console.error("Failed to exchange a sign-in code with GitHub.", cause);
+
+      return startAgain();
+    }
 
     if (!tokenResponse.access_token) {
-      return c.json(
-        {
-          error: "Could not get an access token from GitHub.",
-          details: tokenResponse.error_description ?? tokenResponse.error,
-        },
-        502,
-      );
+      console.error("GitHub gave no token for a sign-in code.", tokenResponse.error);
+
+      return startAgain();
     }
 
     // The GitHub token is used once, to learn who signed in, and then revoked:
@@ -464,6 +496,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       const githubUser = await fetchGitHubUser(tokenResponse.access_token);
 
       firstVisit = !(await hasGitkutUser(c.env.DB, githubUser.id));
+      await releaseUsername(c.env.DB, githubUser);
       await syncGitHubUserWithD1(c.env.DB, githubUser);
 
       if (firstVisit) {
@@ -474,7 +507,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     } catch (cause) {
       console.error("Failed to start a Gitkut session.", cause);
 
-      return c.redirect(`${appConfig.webOrigin}/?login=error`);
+      return startAgain();
     } finally {
       await revokeGitHubToken(
         tokenResponse.access_token,
@@ -631,7 +664,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     // GitHub is only needed to check repositories that were not chosen before.
     const needsGitHub = ids.some((id) => !alreadyChosen.some((repo) => repo.id === id));
     const available = needsGitHub
-      ? await loadRepos(c, user.username, GITHUB_DATA_FRESH_FOR_MS)
+      ? await loadRepos(c, user.githubId, GITHUB_DATA_FRESH_FOR_MS)
       : null;
     const featuredRepos = resolveFeaturedRepos(
       ids,
@@ -671,16 +704,48 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return user;
     }
 
+    const cache = cacheStore();
+    const cacheKey = `${new URL(c.req.url).origin}/__cache/github/links/v1/${user.githubId}`;
+
     try {
-      const found = await fetchGitHubLinks(
-        { id: user.githubId, username: user.username },
-        {
-          clientId: config.githubClientId,
-          clientSecret: config.githubClientSecret,
-        },
+      const cached = await cache?.match(cacheKey);
+      const kept: unknown = cached ? await cached.json() : null;
+
+      if (Array.isArray(kept)) {
+        return c.json({ links: pickLinks(kept) });
+      }
+    } catch {
+      // A copy that cannot be read is the same as none.
+    }
+
+    // They are only an offer: without them the form works just the same.
+    if (!(await mayAskGitHub(c, user))) {
+      return c.json({ links: [] });
+    }
+
+    try {
+      const links = pickLinks(
+        await fetchGitHubLinks(
+          { id: user.githubId, username: user.username },
+          githubCredentials(),
+        ),
       );
 
-      return c.json({ links: pickLinks(found) });
+      await cache
+        ?.put(
+          cacheKey,
+          new Response(JSON.stringify(links), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": `public, max-age=${LINK_SUGGESTIONS_FRESH_FOR_SECONDS}`,
+            },
+          }),
+        )
+        .catch((cause: unknown) => {
+          console.error("Failed to cache the links of a GitHub profile.", cause);
+        });
+
+      return c.json({ links });
     } catch (cause) {
       console.error("Failed to read the links of a GitHub profile.", cause);
 
@@ -689,12 +754,13 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   });
 
   app.get("/api/profiles/:slug", async (c) => {
-    const profile = await findPublicProfile(c);
+    const found = await findPublicProfile(c);
 
-    if (profile instanceof Response) {
-      return profile;
+    if (found instanceof Response) {
+      return found;
     }
 
+    const profile = await withCurrentUsername(c, found);
     const [{ repos, source, featuredRepos }, compliments] = await Promise.all([
       loadProfileRepos(c, profile),
       averageCompliments(database(c), profile.userId),
@@ -741,10 +807,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
   // The README of the owner's public .gitkut repository, as a list of allowed
   // elements. Only the owner can ask for a fresh read of GitHub.
   app.get("/api/profiles/:slug/readme", async (c) => {
-    const profile = await findPublicProfile(c);
+    const found = await findPublicProfile(c);
 
-    if (profile instanceof Response) {
-      return profile;
+    if (found instanceof Response) {
+      return found;
     }
 
     const asksFresh = c.req.query("refresh") === "1";
@@ -755,17 +821,21 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     // The owner turned it off: GitHub is not even asked.
-    if (!profile.showReadme) {
+    if (!found.showReadme) {
+      return c.json({ readme: null });
+    }
+
+    const profile = await withCurrentUsername(c, found);
+
+    // A name GitHub gave to someone else: nothing under it is this person's.
+    if (profile.username.startsWith("-")) {
       return c.json({ readme: null });
     }
 
     const readme = await loadReadme({
       username: profile.username,
       cacheOrigin: new URL(c.req.url).origin,
-      credentials: {
-        clientId: config.githubClientId,
-        clientSecret: config.githubClientSecret,
-      },
+      credentials: githubCredentials(),
       cache: cacheStore(),
       freshForMs: viewer?.userId === profile.userId ? freshnessWindow(c) : undefined,
       afterResponse: inBackground(c),
@@ -859,10 +929,14 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       avatarUrl: profile.avatarUrl,
     };
     const image = await loadCardImage(badge, {
-      render: async () =>
-        new TextEncoder().encode(
-          buildCardBadge(badge, await loadAvatar(badge.avatarUrl, 168), fontMetrics()),
-        ),
+      render: async () => {
+        const avatar = await loadAvatar(badge.avatarUrl, 168);
+
+        return {
+          image: new TextEncoder().encode(buildCardBadge(badge, avatar, fontMetrics())),
+          complete: avatar !== null,
+        };
+      },
       cache: cacheStore(),
       cacheOrigin: new URL(c.req.url).origin,
       design: "badge-v1",
@@ -901,9 +975,14 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
           ),
         );
 
-        return new TextEncoder().encode(
-          buildScrapsBadge(badge, avatars, fontMetrics()),
-        );
+        return {
+          image: new TextEncoder().encode(
+            buildScrapsBadge(badge, avatars, fontMetrics()),
+          ),
+          complete: badge.scraps.every(
+            ({ avatarUrl }, index) => !avatarUrl || avatars[index] !== null,
+          ),
+        };
       },
       cache: cacheStore(),
       cacheOrigin: new URL(c.req.url).origin,
@@ -925,7 +1004,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     const { repos } = await loadRepos(
       c,
-      session.username,
+      session.githubId,
       freshnessWindow(c),
       inBackground(c),
     );
@@ -1827,13 +1906,19 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
+    if (!(await mayAskGitHub(c, user))) {
+      c.header("Retry-After", "60");
+
+      return c.json(
+        { error: "Too many requests. Try again in a minute.", code: "rate_limited" },
+        429,
+      );
+    }
+
     let account: GitHubAccount | null;
 
     try {
-      account = await fetchGitHubAccount(username, {
-        clientId: config.githubClientId,
-        clientSecret: config.githubClientSecret,
-      });
+      account = await fetchGitHubAccount(username, githubCredentials());
     } catch (cause) {
       console.error("Failed to look up an invited account.", cause);
 
@@ -2019,29 +2104,138 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       : profile;
   }
 
+  // The README of a page is read from GitHub by username, and GitHub hands a
+  // username on once its owner renames the account or leaves. So a page whose
+  // owner has not come by for a day has its username checked against the
+  // account's id, which never changes, before anything is read under it.
+  async function withCurrentUsername(
+    c: Context<AppEnv>,
+    profile: GitkutProfileRecord,
+  ): Promise<GitkutProfileRecord> {
+    const syncedAt = Date.parse(profile.githubSyncedAt);
+
+    if (Number.isFinite(syncedAt) && Date.now() - syncedAt < SERVE_STALE_FOR_MS) {
+      return profile;
+    }
+
+    return (await renewGitHubUser(database(c), profile))
+      ? ((await findGitkutProfileByGitHubId(database(c), profile.githubId)) ?? profile)
+      : profile;
+  }
+
   /** Says whether it worked. Never throws. */
   async function renewGitHubUser(
     db: D1Database,
     profile: GitkutProfileRecord,
   ): Promise<boolean> {
     try {
-      await updateGitHubUser(
-        db,
-        await fetchGitHubUserById(profile.githubId, {
-          clientId: config.githubClientId,
-          clientSecret: config.githubClientSecret,
-        }),
-      );
+      const fresh = await fetchGitHubUserById(profile.githubId, githubCredentials());
+
+      if (fresh.login.toLowerCase() !== profile.username.toLowerCase()) {
+        await releaseUsername(db, fresh);
+      }
+
+      await updateGitHubUser(db, fresh);
 
       return true;
     } catch (cause) {
+      if (cause instanceof GitHubRequestError && cause.status === 404) {
+        return settleMissingAccount(db, profile);
+      }
+
+      // Whose data it was is left out: the logs say what failed, never for whom.
       console.error("Failed to refresh the GitHub data of a user.", {
-        githubId: profile.githubId,
         error: cause instanceof Error ? cause.message : String(cause),
       });
 
       return false;
     }
+  }
+
+  // One username never stands for two people here. Whoever still carries, in
+  // our copy, the name GitHub now gives to this account is renewed by id first;
+  // if GitHub cannot say what they are called now, the name is taken from them.
+  async function releaseUsername(
+    db: D1Database,
+    account: { id: number; login: string },
+    depth = 0,
+  ): Promise<void> {
+    for (const holderId of await findOtherHoldersOfUsername(
+      db,
+      account.login,
+      account.id,
+    )) {
+      // Their new name may in turn be on someone else's copy; two steps is as
+      // far as that is followed.
+      const fresh =
+        depth < 2
+          ? await fetchGitHubUserById(holderId, githubCredentials()).catch(() => null)
+          : null;
+
+      if (fresh && fresh.login.toLowerCase() !== account.login.toLowerCase()) {
+        await releaseUsername(db, fresh, depth + 1);
+        await updateGitHubUser(db, fresh);
+      } else {
+        await vacateUsername(db, holderId);
+      }
+    }
+  }
+
+  // GitHub no longer shows this account: it was deleted, or GitHub hid it. The
+  // page stays as it is, unless its username now belongs to someone else, whose
+  // README must not show here. Says whether it could tell. Never throws.
+  async function settleMissingAccount(
+    db: D1Database,
+    profile: GitkutProfileRecord,
+  ): Promise<boolean> {
+    try {
+      const holder = profile.username.startsWith("-")
+        ? null
+        : await fetchGitHubAccount(profile.username, githubCredentials());
+
+      if (holder && holder.id !== profile.githubId) {
+        await vacateUsername(db, profile.githubId);
+      } else {
+        // Nothing to copy, but it was checked: tomorrow is soon enough to ask again.
+        await touchGitHubUser(db, profile.githubId);
+      }
+
+      return true;
+    } catch (cause) {
+      console.error("Failed to check who holds a GitHub username.", {
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
+
+      return false;
+    }
+  }
+
+  function githubCredentials() {
+    return {
+      clientId: config.githubClientId,
+      clientSecret: config.githubClientSecret,
+    };
+  }
+
+  // Reading GitHub for someone spends a budget the whole site shares, so each
+  // account gets only so much of it a minute.
+  async function mayAskGitHub(
+    c: Context<AppEnv>,
+    user: GitkutProfileRecord,
+  ): Promise<boolean> {
+    const limiter = c.env?.GITHUB_LIMITER;
+
+    if (!limiter) {
+      return true;
+    }
+
+    const { success } = await limiter.limit({ key: user.userId });
+
+    if (!success) {
+      logSecurityEvent("github_reads_limited", { route: routeOf(c) });
+    }
+
+    return success;
   }
 
   // A README has its own language, so its badges can differ from the profile.
@@ -2053,7 +2247,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
   async function loadProfileRepos(c: Context<AppEnv>, profile: GitkutProfileRecord) {
     const [{ repos, source }, chosen] = await Promise.all([
-      loadRepos(c, profile.username, GITHUB_DATA_FRESH_FOR_MS, inBackground(c)),
+      loadRepos(c, profile.githubId, GITHUB_DATA_FRESH_FOR_MS, inBackground(c)),
       listFeaturedRepos(database(c), profile.userId),
     ]);
     // Chosen repositories that were deleted or made private are left out.
@@ -2072,17 +2266,14 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
   async function loadRepos(
     c: Context<AppEnv>,
-    username: string,
+    githubId: number,
     freshForMs: number,
     afterResponse?: AfterResponse,
   ): Promise<PublicReposResult> {
     return loadPublicRepos({
-      username,
+      githubId,
       cacheOrigin: new URL(c.req.url).origin,
-      credentials: {
-        clientId: config.githubClientId,
-        clientSecret: config.githubClientSecret,
-      },
+      credentials: githubCredentials(),
       cache: cacheStore(),
       freshForMs,
       afterResponse,
@@ -2095,6 +2286,49 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 /** For the Worker's logs. Never pass who did it or what they wrote. */
 function logSecurityEvent(event: string, details: Record<string, string> = {}) {
   console.warn(JSON.stringify({ event, ...details }));
+}
+
+/**
+ * The route a request is for, as it is declared: `/api/blocks/:username`, never
+ * the address itself, which can name a person.
+ */
+function routeOf(c: Context<AppEnv>): string {
+  return (
+    matchedRoutes(c)
+      .map((route) => route.path)
+      .filter((path) => !path.endsWith("*"))
+      .at(-1) ?? "unknown"
+  );
+}
+
+/**
+ * Where a visit came from, as far as the browser says: one of our own pages,
+ * somewhere else (another site, a link in an app, the address bar), or unknown
+ * for the browsers that say nothing.
+ */
+function cameFrom(
+  c: Context<AppEnv>,
+  config: GitkutConfig,
+): "ours" | "elsewhere" | "unknown" {
+  const site = c.req.header("sec-fetch-site");
+
+  if (site) {
+    return site === "same-origin" || site === "same-site" ? "ours" : "elsewhere";
+  }
+
+  const referer = c.req.header("referer");
+
+  if (!referer) {
+    return "unknown";
+  }
+
+  try {
+    return config.corsAllowedOrigins.includes(new URL(referer).origin)
+      ? "ours"
+      : "elsewhere";
+  } catch {
+    return "elsewhere";
+  }
 }
 
 function database(c: Context<AppEnv>): D1Database {

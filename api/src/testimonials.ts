@@ -11,6 +11,12 @@ export const TESTIMONIALS_PAGE_SIZE = 10;
 export const TESTIMONIALS_MAX_PAGE_SIZE = 20;
 
 const DAY = 24 * 60 * 60 * 1000;
+/**
+ * After someone declines a testimonial, another one from the same friend stays
+ * declined for this long, however it is rewritten or sent again. Its author
+ * cannot tell: to them it waits, as before.
+ */
+export const DECLINED_PAUSE_MS = 30 * DAY;
 
 type Person = {
   username: string;
@@ -202,19 +208,35 @@ export async function writeTestimonial(
       `
       INSERT INTO testimonials
         (id, user_low, user_high, from_user_id, to_user_id, message, status, written_at)
-      SELECT ?1, user_low, user_high, ?2, ?3, ?4, 'waiting', ?5
+      SELECT
+        ?1, user_low, user_high, ?2, ?3, ?4,
+        CASE WHEN EXISTS (
+          SELECT 1 FROM refusals
+          WHERE kind = 'testimonial'
+            AND user_id = ?3
+            AND refused_user_id = ?2
+            AND created_at > ?6
+        ) THEN 'declined' ELSE 'waiting' END,
+        ?5
       FROM friendships
       WHERE user_low = MIN(?2, ?3)
         AND user_high = MAX(?2, ?3)
         AND status = 'accepted'
       ON CONFLICT (to_user_id, from_user_id) DO UPDATE SET
         message = excluded.message,
-        status = 'waiting',
+        status = excluded.status,
         written_at = excluded.written_at,
         accepted_at = NULL
     `,
     )
-    .bind(crypto.randomUUID(), fromId, toId, message, now.toISOString())
+    .bind(
+      crypto.randomUUID(),
+      fromId,
+      toId,
+      message,
+      now.toISOString(),
+      new Date(now.getTime() - DECLINED_PAUSE_MS).toISOString(),
+    )
     .run();
 
   return (result.meta.changes ?? 0) > 0;
@@ -260,9 +282,9 @@ export async function declineTestimonial(
   id: string,
   ownerId: string,
 ): Promise<boolean> {
-  const result = await declineStatement(db, id, ownerId).run();
+  const results = await db.batch(declineStatements(db, id, ownerId, new Date()));
 
-  return (result.meta.changes ?? 0) > 0;
+  return (results.at(-1)?.meta.changes ?? 0) > 0;
 }
 
 /** The author takes back what they wrote. */
@@ -350,30 +372,46 @@ export async function reportTestimonial(
     return "rate_limited";
   }
 
-  await db.batch([
-    db
-      .prepare(
-        `
-        INSERT INTO testimonial_reports (
-          id, testimonial_id, author_user_id, page_user_id, reporter_user_id,
-          reason, message, created_at
-        )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-        ON CONFLICT (testimonial_id, reporter_user_id, message) DO NOTHING
-      `,
-      )
-      .bind(
-        crypto.randomUUID(),
-        input.id,
-        row.from_user_id,
-        row.to_user_id,
-        input.reporterId,
-        input.reason,
-        row.message,
-        now.toISOString(),
-      ),
-    ...(isOwner ? [declineStatement(db, input.id, input.reporterId)] : []),
-  ]);
+  // A text the moderators have already looked at is not sent to them again by
+  // the same person. Only its fingerprint is left to tell.
+  const settled = await db
+    .prepare(
+      "SELECT 1 FROM testimonial_reports WHERE testimonial_id = ?1 AND reporter_user_id = ?2 AND message = ?3",
+    )
+    .bind(input.id, input.reporterId, await fingerprint(row.message))
+    .first();
+  const statements = [
+    ...(settled
+      ? []
+      : [
+          db
+            .prepare(
+              `
+              INSERT INTO testimonial_reports (
+                id, testimonial_id, author_user_id, page_user_id, reporter_user_id,
+                reason, message, created_at
+              )
+              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+              ON CONFLICT (testimonial_id, reporter_user_id, message) DO NOTHING
+            `,
+            )
+            .bind(
+              crypto.randomUUID(),
+              input.id,
+              row.from_user_id,
+              row.to_user_id,
+              input.reporterId,
+              input.reason,
+              row.message,
+              now.toISOString(),
+            ),
+        ]),
+    ...(isOwner ? declineStatements(db, input.id, input.reporterId, now) : []),
+  ];
+
+  if (statements.length > 0) {
+    await db.batch(statements);
+  }
 
   return "reported";
 }
@@ -430,13 +468,27 @@ export async function listReportedTestimonials(
   }));
 }
 
-/** Closes every open report about a testimonial, removing it or keeping it. */
+/**
+ * Closes every open report about a testimonial, removing it or keeping it. A
+ * closed report no longer needs the text: only a fingerprint of it stays.
+ */
 export async function resolveTestimonialReports(
   db: D1Database,
   id: string,
   action: "remove" | "keep",
   now: Date = new Date(),
 ): Promise<boolean> {
+  const { results: open } = await db
+    .prepare(
+      "SELECT DISTINCT message FROM testimonial_reports WHERE testimonial_id = ?1 AND resolved_at IS NULL",
+    )
+    .bind(id)
+    .all<{ message: string }>();
+
+  if (open.length === 0) {
+    return false;
+  }
+
   // The text goes only while it is one that was reported: a moderator acts on
   // reports, never on what nobody complained about.
   const removal = db
@@ -450,26 +502,64 @@ export async function resolveTestimonialReports(
     `,
     )
     .bind(id);
-  const closing = db
-    .prepare(
-      "UPDATE testimonial_reports SET resolved_at = ?2 WHERE testimonial_id = ?1 AND resolved_at IS NULL",
-    )
-    .bind(id, now.toISOString());
-  const results = await db.batch(action === "remove" ? [removal, closing] : [closing]);
+  const closing = await Promise.all(
+    open.map(async ({ message }) =>
+      db
+        .prepare(
+          `
+          UPDATE OR REPLACE testimonial_reports
+          SET resolved_at = ?2, message = ?3
+          WHERE testimonial_id = ?1 AND resolved_at IS NULL AND message = ?4
+        `,
+        )
+        .bind(id, now.toISOString(), await fingerprint(message), message),
+    ),
+  );
 
-  return (results.at(-1)?.meta.changes ?? 0) > 0;
+  // The removal reads the reported texts, so it goes before they are erased.
+  await db.batch(action === "remove" ? [removal, ...closing] : closing);
+
+  return true;
 }
 
-function declineStatement(db: D1Database, id: string, ownerId: string) {
-  return db
-    .prepare(
-      `
-      UPDATE testimonials
-      SET status = 'declined', accepted_at = NULL
-      WHERE id = ?1 AND to_user_id = ?2 AND status != 'declined'
-    `,
-    )
-    .bind(id, ownerId);
+/** What stands for a text once it is erased: enough to tell it is the same one. */
+async function fingerprint(message: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(message),
+  );
+
+  return `sha256:${[...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+// Declines it and remembers that its author was told no, in that order: the
+// memory is only for one that was not declined already.
+function declineStatements(db: D1Database, id: string, ownerId: string, now: Date) {
+  return [
+    db
+      .prepare(
+        `
+        INSERT INTO refusals (kind, user_id, refused_user_id, created_at)
+        SELECT 'testimonial', to_user_id, from_user_id, ?3
+        FROM testimonials
+        WHERE id = ?1 AND to_user_id = ?2 AND status != 'declined'
+        ON CONFLICT (kind, user_id, refused_user_id) DO UPDATE SET
+          created_at = excluded.created_at
+      `,
+      )
+      .bind(id, ownerId, now.toISOString()),
+    db
+      .prepare(
+        `
+        UPDATE testimonials
+        SET status = 'declined', accepted_at = NULL
+        WHERE id = ?1 AND to_user_id = ?2 AND status != 'declined'
+      `,
+      )
+      .bind(id, ownerId),
+  ];
 }
 
 function mapRow(row: TestimonialRow): TestimonialRecord {

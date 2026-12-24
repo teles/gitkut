@@ -213,6 +213,10 @@ function stubGitHub(
       return (replies.user ?? (() => Response.json(githubUser)))();
     }
 
+    if (/^https:\/\/api\.github\.com\/user\/\d+\/repos/.test(url)) {
+      return (replies.repos ?? (() => Response.json([githubRepo])))();
+    }
+
     if (url.startsWith("https://api.github.com/user/")) {
       return (replies.userById ?? (() => Response.json(githubUser)))();
     }
@@ -512,7 +516,9 @@ describe("GET /auth/github/callback", () => {
 
     const response = await requestCallback(app, env, { state: "forged" });
 
-    expect(response.status).toBe(400);
+    // The person is in a browser, so they go back to a page that says so.
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://gitkut.com/?login=error");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(cookiesNamed(response, "gitkut_session")).toHaveLength(0);
     expect(await sessionCount()).toBe(0);
@@ -530,16 +536,24 @@ describe("GET /auth/github/callback", () => {
     expect(await sessionCount()).toBe(0);
   });
 
-  it("answers 502 when GitHub does not exchange the code for a token", async () => {
-    stubGitHub({ token: () => Response.json({ error: "bad_verification_code" }) });
-    const { app, env } = createProductionApp();
+  it.each([
+    ["refuses the code", () => Response.json({ error: "bad_verification_code" })],
+    ["fails", () => new Response("Bad gateway", { status: 502 })],
+    ["answers something that is not JSON", () => new Response("<html>")],
+  ])(
+    "returns to the landing page when GitHub %s in the token exchange",
+    async (_what, token) => {
+      stubGitHub({ token });
+      const { app, env } = createProductionApp();
 
-    const response = await requestCallback(app, env);
+      const response = await requestCallback(app, env);
 
-    expect(response.status).toBe(502);
-    expect(cookiesNamed(response, "gitkut_session")).toHaveLength(0);
-    expect(await sessionCount()).toBe(0);
-  });
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("https://gitkut.com/?login=error");
+      expect(cookiesNamed(response, "gitkut_session")).toHaveLength(0);
+      expect(await sessionCount()).toBe(0);
+    },
+  );
 });
 
 describe("signed-in requests", () => {
@@ -804,7 +818,7 @@ describe("signed-in requests", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual([serializedRepo]);
     expect(requestedUrls(fetchMock)).toEqual([
-      "https://api.github.com/users/teles/repos?sort=updated&direction=desc&per_page=100&page=1",
+      "https://api.github.com/user/762639/repos?sort=updated&direction=desc&per_page=100&page=1",
     ]);
     expect(fetchMock.mock.calls[0]?.[1]?.headers?.Authorization).toBe(
       `Basic ${btoa("client-id:client-secret")}`,
@@ -1121,6 +1135,36 @@ describe("response hardening", () => {
       expect(response.headers.get("x-frame-options")).toBe("DENY");
       expect(response.headers.get("content-security-policy")).toBe(
         "default-src 'none'; frame-ancestors 'none'",
+      );
+    }
+  });
+
+  it("lets a badge show the photo it carries, and nothing else", async () => {
+    await signIn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+
+    const env = createEnv();
+    const app = createApp(configFromRecord(env), {
+      repoCache: null,
+      fontMetrics: () => ({
+        has: () => true,
+        width: (text, size) => text.length * size,
+      }),
+    });
+
+    for (const file of ["badge.svg", "badge-card.svg", "badge-scraps.svg"]) {
+      const response = await app.request(
+        `https://api.gitkut.com/api/profiles/teles/${file}`,
+        {},
+        env,
+      );
+
+      expect(response.headers.get("content-type")).toContain("image/svg+xml");
+      expect(response.headers.get("content-security-policy")).toBe(
+        "default-src 'none'; img-src data:; frame-ancestors 'none'; sandbox",
       );
     }
   });
@@ -1993,6 +2037,45 @@ describe("friendships", () => {
   }
 
   describe("asking and answering", () => {
+    it("keeps a request ignored when it is cancelled and sent again", async () => {
+      await ask(teles, "octocat");
+      // Octocat ignores it; Teles, none the wiser, cancels and asks again.
+      await undo(octo, "teles");
+      await undo(teles, "octocat");
+
+      const again = await ask(teles, "octocat");
+
+      expect(again.status).toBe(201);
+      expect(await again.json()).toEqual({ relation: "sent", since: null });
+      expect((await relation(teles, "octocat")).relation).toBe("sent");
+      expect((await relation(octo, "teles")).relation).toBe("none");
+      expect((await me(octo)).friendRequests).toBe(0);
+    });
+
+    it("lets whoever ignored a request change their mind", async () => {
+      await ask(teles, "octocat");
+      await undo(octo, "teles");
+      await undo(teles, "octocat");
+
+      // Octocat asks, and takes it back: having ignored Teles is forgotten.
+      expect((await ask(octo, "teles")).status).toBe(201);
+      expect((await me(teles)).friendRequests).toBe(1);
+      await undo(octo, "teles");
+      await ask(teles, "octocat");
+
+      expect((await me(octo)).friendRequests).toBe(1);
+      expect(await rowCount("refusals")).toBe(0);
+    });
+
+    it("makes friends of the two when the one who ignored asks", async () => {
+      await ask(teles, "octocat");
+      await undo(octo, "teles");
+
+      expect((await ask(octo, "teles")).status).toBe(200);
+      expect((await relation(teles, "octocat")).relation).toBe("friends");
+      expect(await rowCount("refusals")).toBe(0);
+    });
+
     it("starts with nothing between two people", async () => {
       expect(await relation(teles, "octocat")).toEqual({
         relation: "none",
@@ -3076,5 +3159,273 @@ describe("the image of a shared profile", () => {
     expect(await (await call("/api/me", { session: teles })).json()).toMatchObject({
       locale: null,
     });
+  });
+});
+
+describe("GET /auth/github", () => {
+  function start(headers: Record<string, string>, query = "") {
+    const { app, env } = createProductionApp();
+
+    return app.request(`https://api.gitkut.com/auth/github${query}`, { headers }, env);
+  }
+
+  it.each(["cross-site", "none"])(
+    "sends a visit that started elsewhere (%s) to a page of ours first",
+    async (site) => {
+      const plain = await start({ "sec-fetch-site": site });
+      const invited = await start({ "sec-fetch-site": site }, "?invite=teles");
+
+      expect(plain.headers.get("location")).toBe("https://gitkut.com/");
+      expect(invited.headers.get("location")).toBe("https://gitkut.com/invite/teles");
+      expect(plain.headers.getSetCookie()).toEqual([]);
+      expect(invited.headers.getSetCookie()).toEqual([]);
+    },
+  );
+
+  it("goes to GitHub from a click on one of our pages, keeping the invite", async () => {
+    const response = await start({ "sec-fetch-site": "same-site" }, "?invite=teles");
+
+    expect(new URL(response.headers.get("location") ?? "").origin).toBe(
+      "https://github.com",
+    );
+    expect(cookiesNamed(response, "gitkut_oauth_state")).toHaveLength(1);
+    expect(cookiesNamed(response, "gitkut_invite")[0]).toContain(
+      "gitkut_invite=teles;",
+    );
+  });
+
+  it("lets a browser that says nothing sign in, without the invite", async () => {
+    const response = await start({}, "?invite=teles");
+
+    expect(new URL(response.headers.get("location") ?? "").origin).toBe(
+      "https://github.com",
+    );
+    expect(cookiesNamed(response, "gitkut_oauth_state")).toHaveLength(1);
+    expect(cookiesNamed(response, "gitkut_invite")).toEqual(
+      expiredCookies(response, "gitkut_invite"),
+    );
+  });
+
+  it("goes by the Referer when that is all the browser sends", async () => {
+    const ours = await start(
+      { referer: "https://gitkut.com/invite/teles" },
+      "?invite=teles",
+    );
+    const theirs = await start({ referer: "https://evil.example/" }, "?invite=teles");
+
+    expect(cookiesNamed(ours, "gitkut_invite")[0]).toContain("gitkut_invite=teles;");
+    expect(theirs.headers.get("location")).toBe("https://gitkut.com/invite/teles");
+  });
+
+  it("only ever sends people to GitHub or to Gitkut", async () => {
+    const response = await start(
+      { "sec-fetch-site": "cross-site" },
+      "?invite=//evil.example/%2e%2e",
+    );
+
+    expect(response.headers.get("location")).toMatch(
+      /^https:\/\/gitkut\.com\/invite\/[a-z0-9-]+$/,
+    );
+  });
+});
+
+describe("a GitHub username that changed hands", () => {
+  // Octocat joined Gitkut as "teles", then renamed the account on GitHub, where
+  // "teles" now belongs to someone else. Our copy still says "teles".
+  const formerHolder: GitHubUser = {
+    ...octocat,
+    login: "teles",
+    html_url: "https://github.com/teles",
+  };
+  const DAYS_AGO = new Date(NOW - 2 * DAY).toISOString();
+
+  /** GitHub as it is now: who answers by id, and who holds each username. */
+  function stubGitHubNow(accounts: GitHubUser[], signedIn: GitHubUser = githubUser) {
+    const fetchMock = vi.fn(async (input: string, _init?: FetchInit) => {
+      const url = new URL(input);
+      const byId = /^\/user\/(\d+)$/.exec(url.pathname);
+      const byName = /^\/users\/([^/]+)$/.exec(url.pathname);
+
+      if (url.pathname === "/login/oauth/access_token") {
+        return Response.json({ access_token: GITHUB_TOKEN });
+      }
+
+      if (url.pathname.startsWith("/applications/")) {
+        return new Response(null, { status: 204 });
+      }
+
+      if (url.pathname === "/user") {
+        return Response.json(signedIn);
+      }
+
+      if (byId || byName) {
+        const account = accounts.find((one) =>
+          byId ? String(one.id) === byId[1] : one.login === byName?.[1],
+        );
+
+        return account ? Response.json(account) : new Response(null, { status: 404 });
+      }
+
+      if (url.pathname.endsWith("/repos")) {
+        return Response.json([]);
+      }
+
+      // No README anywhere: what matters is under whose name it was asked.
+      return new Response(null, { status: 404 });
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    return fetchMock;
+  }
+
+  async function people() {
+    const { results } = await database.db
+      .prepare(
+        `SELECT users.github_id AS id, users.username, profiles.slug
+        FROM users INNER JOIN profiles ON profiles.user_id = users.id
+        ORDER BY users.github_id`,
+      )
+      .all();
+
+    return results;
+  }
+
+  function signInThroughGitHub() {
+    const { app, env } = createProductionApp();
+
+    return app.request(
+      "https://api.gitkut.com/auth/github/callback?code=the-code&state=the-state",
+      { headers: { cookie: "gitkut_oauth_state=the-state" } },
+      env,
+    );
+  }
+
+  function age(githubId: number) {
+    return database.db
+      .prepare("UPDATE users SET updated_at = ?1 WHERE github_id = ?2")
+      .bind(DAYS_AGO, githubId)
+      .run();
+  }
+
+  beforeEach(async () => {
+    await syncGitHubUserWithD1(database.db, formerHolder);
+  });
+
+  it("lets the new holder sign in, and renews whoever had the name before", async () => {
+    stubGitHubNow([octocat, githubUser]);
+
+    const response = await signInThroughGitHub();
+
+    expect(response.headers.get("location")).toBe("https://gitkut.com/profile/welcome");
+    // Each keeps their own page: the address of the first one does not move.
+    expect(await people()).toEqual([
+      { id: 583231, username: "octocat", slug: "teles" },
+      { id: 762639, username: "teles", slug: "teles-2" },
+    ]);
+  });
+
+  it("takes the name from an account GitHub no longer shows", async () => {
+    stubGitHubNow([githubUser]);
+
+    const response = await signInThroughGitHub();
+
+    expect(response.headers.get("location")).toBe("https://gitkut.com/profile/welcome");
+    expect(await people()).toEqual([
+      { id: 583231, username: "-583231", slug: "teles" },
+      { id: 762639, username: "teles", slug: "teles-2" },
+    ]);
+  });
+
+  it("checks a page nobody signed in to for a day before reading a README", async () => {
+    await age(583231);
+
+    const fetchMock = stubGitHubNow([octocat, githubUser]);
+    const { app, env } = createProductionApp();
+    const read = () =>
+      app.request("https://api.gitkut.com/api/profiles/teles/readme", {}, env);
+
+    expect(await (await read()).json()).toEqual({ readme: null });
+    // Asked under the name the account has now, not the one it had.
+    expect(requestedUrls(fetchMock)).toEqual([
+      "https://api.github.com/user/583231",
+      "https://api.github.com/repos/octocat/.gitkut/readme",
+    ]);
+
+    // Once checked, the next visit does not ask who they are again.
+    await read();
+    expect(
+      requestedUrls(fetchMock).filter((url) => url.endsWith("/user/583231")),
+    ).toHaveLength(1);
+  });
+
+  it("reads nothing under a name that now belongs to someone else", async () => {
+    await age(583231);
+
+    // GitHub no longer shows the account, and "teles" is another person there.
+    const fetchMock = stubGitHubNow([githubUser]);
+    const { app, env } = createProductionApp();
+    const response = await app.request(
+      "https://api.gitkut.com/api/profiles/teles/readme",
+      {},
+      env,
+    );
+
+    expect(await response.json()).toEqual({ readme: null });
+    expect(requestedUrls(fetchMock).some((url) => url.includes("/repos/"))).toBe(false);
+    expect(await people()).toEqual([
+      { id: 583231, username: "-583231", slug: "teles" },
+    ]);
+  });
+
+  it("leaves a page alone when its account is gone and nobody took the name", async () => {
+    await age(583231);
+
+    const fetchMock = stubGitHubNow([]);
+    const { app, env } = createProductionApp();
+    const read = () =>
+      app.request("https://api.gitkut.com/api/profiles/teles", {}, env);
+
+    expect(
+      ((await (await read()).json()) as { user: { username: string } }).user,
+    ).toMatchObject({ username: "teles" });
+
+    const asked = fetchMock.mock.calls.length;
+
+    // It was checked: tomorrow is soon enough to ask again.
+    await read();
+    expect(
+      requestedUrls(fetchMock)
+        .slice(asked)
+        .filter((url) => !url.endsWith("/repos") && !url.includes("/repos?")),
+    ).toEqual([]);
+  });
+
+  it("renews the earlier holder when a member takes over their old name", async () => {
+    // Teles renamed to "octocat", a name still on the copy of someone who has
+    // since become "mona-lisa".
+    await database.reset();
+    await syncGitHubUserWithD1(database.db, octocat);
+
+    const sessionId = await signIn(githubUser);
+
+    await age(762639);
+    stubGitHubNow([
+      { ...octocat, login: "mona-lisa" },
+      { ...githubUser, login: "octocat" },
+    ]);
+
+    const { app, env } = createProductionApp();
+    const response = await app.request(
+      "https://api.gitkut.com/api/me",
+      { headers: { cookie: `gitkut_session=${sessionId}` } },
+      env,
+    );
+
+    expect(await response.json()).toMatchObject({ username: "octocat", slug: "teles" });
+    expect(await people()).toEqual([
+      { id: 583231, username: "mona-lisa", slug: "octocat" },
+      { id: 762639, username: "octocat", slug: "teles" },
+    ]);
   });
 });

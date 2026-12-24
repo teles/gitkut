@@ -153,7 +153,14 @@ async function invited(who: Person): Promise<string[]> {
 
 /** Goes through the sign-in as Ada, coming from someone's invite or not. */
 async function adaSignsIn(from?: string) {
-  const start = await call(null, "GET", `/auth/github${from ? `?invite=${from}` : ""}`);
+  // As a click on the invite page does: the browser says it came from our site.
+  const start = await call(
+    null,
+    "GET",
+    `/auth/github${from ? `?invite=${from}` : ""}`,
+    undefined,
+    { headers: { "Sec-Fetch-Site": "same-site" } },
+  );
   const jar = start.headers
     .getSetCookie()
     .filter((cookie) => !cookie.includes("Max-Age=0"))
@@ -213,6 +220,25 @@ describe("inviting", () => {
     for (const bad of ["", "../user", "a b", "a".repeat(40), 7, null]) {
       expect((await invite("teles", bad)).status).toBe(400);
     }
+  });
+
+  it("stops asking GitHub for an account that has asked too much", async () => {
+    const fetchMock = vi.mocked(fetch);
+
+    fetchMock.mockClear();
+
+    const response = await call(
+      "teles",
+      "POST",
+      "/api/invites",
+      { username: "ada" },
+      { env: { GITHUB_LIMITER: { limit: async () => ({ success: false }) } } },
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await invited("teles")).toEqual([]);
   });
 
   it("says when the person is already on Gitkut", async () => {

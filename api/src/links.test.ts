@@ -12,6 +12,7 @@ import { normalizeLink } from "./links.js";
 import { createApp } from "./app";
 import { configFromRecord, type WorkerBindings } from "./config";
 import { getGitkutUserId, syncGitHubUserWithD1 } from "./database";
+import type { RepoCacheStore } from "./publicRepos";
 import { createSession } from "./sessions";
 import { createTestDatabase, type TestDatabase } from "./testing/d1";
 
@@ -58,14 +59,23 @@ beforeEach(async () => {
   };
 });
 
-function call(who: Person | null, method: string, path: string, body?: unknown) {
+function call(
+  who: Person | null,
+  method: string,
+  path: string,
+  body?: unknown,
+  options: { env?: Partial<WorkerBindings>; repoCache?: RepoCacheStore } = {},
+) {
   const env: WorkerBindings = {
     DB: database.db,
     FRONTEND_URL: "https://gitkut.com",
     MODERATOR_GITHUB_IDS: String(IDS.hubot),
+    ...options.env,
   };
 
-  return createApp(configFromRecord(env), { repoCache: null }).request(
+  return createApp(configFromRecord(env), {
+    repoCache: options.repoCache ?? null,
+  }).request(
     `https://api.gitkut.com${path}`,
     {
       method,
@@ -191,6 +201,65 @@ describe("the links of a page", () => {
       });
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(await shown()).toEqual([]);
+    });
+
+    it("are asked of GitHub once, then offered from a copy", async () => {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith("/social_accounts")
+          ? Response.json([{ provider: "generic", url: "https://dev.to/teles" }])
+          : Response.json({ blog: "" }),
+      );
+      const kept = new Map<string, string>();
+      const repoCache = {
+        async match(key: string) {
+          const body = kept.get(key);
+
+          return body === undefined ? undefined : new Response(body);
+        },
+        async put(key: string, response: Response) {
+          kept.set(key, await response.text());
+        },
+      };
+
+      vi.stubGlobal("fetch", fetchMock);
+
+      for (let visit = 0; visit < 3; visit += 1) {
+        const response = await call("teles", "GET", path, undefined, { repoCache });
+
+        expect(await response.json()).toEqual({ links: ["https://dev.to/teles"] });
+      }
+
+      // One read of the profile and one of its accounts, however many visits.
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // Each person has a copy of their own.
+      expect(
+        await (await call("mona", "GET", path, undefined, { repoCache })).json(),
+      ).toEqual({ links: ["https://dev.to/teles"] });
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+
+    it("are not asked of GitHub by an account that has asked too much", async () => {
+      const fetchMock = vi.fn(async () => Response.json([]));
+      const asked: string[] = [];
+
+      vi.stubGlobal("fetch", fetchMock);
+
+      const response = await call("teles", "GET", path, undefined, {
+        env: {
+          GITHUB_LIMITER: {
+            async limit({ key }) {
+              asked.push(key);
+
+              return { success: false };
+            },
+          },
+        },
+      });
+
+      expect(await response.json()).toEqual({ links: [] });
+      expect(fetchMock).not.toHaveBeenCalled();
+      // Counted by account, not by address.
+      expect(asked).toEqual(["github:1"]);
     });
 
     it("are none when GitHub fails, and only for whoever is signed in", async () => {

@@ -1,5 +1,5 @@
 import {
-  fetchPublicReposByUsername,
+  fetchPublicReposById,
   GitHubRequestError,
   type GitHubAppCredentials,
   type GitHubRepo,
@@ -37,7 +37,8 @@ export function getDefaultRepoCache(): RepoCacheStore | null {
 // the last copy we have when GitHub fails, and to an empty list as a last
 // resort. This function never throws.
 export async function loadPublicRepos(options: {
-  username: string;
+  /** Whose repositories: the id of the account, which a rename does not change. */
+  githubId: number;
   cacheOrigin: string;
   credentials?: GitHubAppCredentials;
   cache?: RepoCacheStore | null;
@@ -53,9 +54,7 @@ export async function loadPublicRepos(options: {
   const now = options.now ?? Date.now();
   const freshForMs = options.freshForMs ?? GITHUB_DATA_FRESH_FOR_MS;
   const cache = options.cache ?? null;
-  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v2/${encodeURIComponent(
-    options.username.toLowerCase(),
-  )}`;
+  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v3/${options.githubId}`;
   const cached = cache ? await readCachedRepos(cache, cacheKey) : null;
 
   if (cached && now - cached.fetchedAt < freshForMs) {
@@ -71,12 +70,12 @@ export async function loadPublicRepos(options: {
   let repos: GitHubRepo[];
 
   try {
-    repos = (
-      await fetchPublicReposByUsername(options.username, options.credentials)
-    ).map(pickRepoFields);
+    repos = (await fetchPublicReposById(options.githubId, options.credentials)).map(
+      pickRepoFields,
+    );
   } catch (cause) {
+    // Whose they are is left out: the logs say what failed, never for whom.
     console.error("Failed to load public repos from GitHub.", {
-      username: options.username,
       fallback: cached ? "stale-cache" : "none",
       ...describeFailure(cause),
     });

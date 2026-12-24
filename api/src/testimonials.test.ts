@@ -122,6 +122,13 @@ const decline = (who: Person, { id }: Testimonial) =>
 const report = (who: Person, { id }: Testimonial, reason: unknown = "abuse") =>
   call(who, "POST", `/api/testimonials/${id}/report`, { reason });
 
+/** Makes every decline old enough for a new text to be read again. */
+function pauseIsOver() {
+  return database.db
+    .prepare("UPDATE refusals SET created_at = '2020-01-01T00:00:00.000Z'")
+    .run();
+}
+
 async function rows(table: string) {
   const row = await database.db
     .prepare(`SELECT COUNT(*) AS total FROM ${table}`)
@@ -206,6 +213,45 @@ describe("testimonials", () => {
 
     expect(file).toContain('"status": "waiting"');
     expect(file).not.toContain("declined");
+  });
+
+  it("keeps a declined one declined, however it is rewritten or sent again", async () => {
+    await write("mona", "teles", "First");
+    await decline("teles", await firstWaiting("teles"));
+
+    expect((await write("mona", "teles", "Second")).status).toBe(201);
+    expect((await own("teles")).waiting).toEqual([]);
+    // To its author nothing changed: it waits.
+    expect((await own("mona")).written).toMatchObject([
+      { message: "Second", accepted: false },
+    ]);
+
+    const [written] = (await own("mona")).written;
+
+    await call("mona", "DELETE", `/api/testimonials/${written?.id}`);
+    expect((await write("mona", "teles", "Third")).status).toBe(201);
+    expect((await own("teles")).waiting).toEqual([]);
+    expect(await shownOn("teles")).toEqual([]);
+
+    // A month later a new text is read again.
+    await pauseIsOver();
+    await write("mona", "teles", "Fourth");
+    expect((await own("teles")).waiting).toMatchObject([{ message: "Fourth" }]);
+  });
+
+  it("tells only the one who declined that they did", async () => {
+    await write("mona", "teles");
+    await decline("teles", await firstWaiting("teles"));
+
+    const file = async (who: Person) =>
+      (await (await call(who, "GET", "/api/account/export")).json()) as {
+        refused: unknown[];
+      };
+
+    expect((await file("teles")).refused).toMatchObject([
+      { kind: "testimonial", username: "mona" },
+    ]);
+    expect((await file("mona")).refused).toEqual([]);
   });
 
   it("can be taken off the page by the owner and deleted by the author", async () => {
@@ -326,9 +372,47 @@ describe("testimonials", () => {
       expect(await shownOn("teles")).toHaveLength(1);
     });
 
+    it("keeps only a fingerprint of the text once a moderator has decided", async () => {
+      await write("mona", "teles", "Awful words");
+      await accept("teles", await firstWaiting("teles"));
+
+      const [testimonial] = (await own("teles")).shown;
+
+      if (!testimonial) {
+        throw new Error("Nothing is shown.");
+      }
+
+      await report("hubot", testimonial);
+      await call("hubot", "POST", `/api/moderation/testimonials/${testimonial.id}`, {
+        action: "keep",
+      });
+
+      const kept = await database.db
+        .prepare("SELECT message FROM testimonial_reports")
+        .first<{ message: string }>();
+
+      expect(kept?.message).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(await shownOn("teles")).toEqual(["Awful words"]);
+
+      // The same person cannot send the same text to the moderators again, and
+      // is answered as if they had.
+      expect((await report("hubot", testimonial)).status).toBe(201);
+      expect(await pending()).toEqual([]);
+      expect(await rows("testimonial_reports")).toBe(1);
+
+      const file = await (await call("hubot", "GET", "/api/account/export")).text();
+
+      expect(file).not.toContain("Awful words");
+      expect(JSON.parse(file)).toMatchObject({
+        testimonialReportsMade: [{ reason: "abuse" }],
+      });
+    });
+
     it("stays open after the friendship ends, or the text changes", async () => {
       await write("mona", "teles", "Awful");
       await report("teles", await firstWaiting("teles"));
+      // Reporting declines it; another text only reaches Teles after the pause.
+      await pauseIsOver();
       await write("mona", "teles", "Sorry");
 
       const [first] = await pending();

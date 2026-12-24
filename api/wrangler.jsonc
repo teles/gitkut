@@ -24,6 +24,14 @@
       "namespace_id": "2001",
       "simple": { "limit": 60, "period": 60 },
     },
+    {
+      // What one account may make the API ask GitHub: looking up someone to
+      // invite, or the links they show there. GitHub gives the whole site 5,000
+      // requests an hour, and nobody should be able to spend them alone.
+      "name": "GITHUB_LIMITER",
+      "namespace_id": "2002",
+      "simple": { "limit": 10, "period": 60 },
+    },
   ],
   "observability": {
     "enabled": true,

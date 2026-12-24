@@ -28,6 +28,8 @@ export type WorkerBindings = {
   MODERATOR_GITHUB_IDS?: string;
   /** Requests that change data or sign in, per IP address. */
   WRITE_LIMITER?: RateLimiter;
+  /** What one account may make Gitkut ask GitHub, out of a budget all share. */
+  GITHUB_LIMITER?: RateLimiter;
 };
 
 const DEFAULT_REDIRECT_URI = "http://localhost:8787/auth/github/callback";

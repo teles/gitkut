@@ -43,6 +43,17 @@ sequenceDiagram
 - Signing out deletes the session on the server too.
 - Requests that change data must have an `Origin` from the allowlist, or they get 403.
 
+## Where a sign-in can start
+
+Only on a page of Gitkut. A visit to `/auth/github` that the browser says came from another site, from a
+link in an app or from the address bar is sent to the home page, or to the invite page when it carries an
+invite, where the person can read what is about to happen and click. A browser that says nothing about
+where it came from can sign in, but its invite then waits as a friend request instead of becoming a
+friendship.
+
+Anything that goes wrong on the way back from GitHub, such as taking more than 10 minutes, returns the
+person to the home page, which says the sign-in did not work.
+
 ## After signing in
 
 A new person goes to `/profile/welcome`. Everyone else goes to `/dashboard`, or back to the invite they came

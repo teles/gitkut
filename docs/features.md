@@ -57,6 +57,8 @@ One person asks, the other accepts.
 
 - Ignoring a request and ending a friendship are silent. Whoever asked still sees the request as sent.
   Asking back accepts it.
+- Ignoring holds: a request that is cancelled and sent again stays ignored, and still looks sent, until
+  the one who ignored it asks.
 - Each person's list of friends is public, from A to Z. A profile shows the first 9 and, to visitors, the
   friends in common.
 - `/friends` has the requests received and sent, invites, suggestions and your friends.
@@ -82,6 +84,8 @@ What a friend writes about someone, as on Orkut. Up to 1000 characters, one from
 - It shows on the page only after the owner accepts it, and accepting asks for a confirmation: until then
   only the two of them can read it, and people used that to exchange secrets on Orkut.
 - Declining is silent. Whoever wrote it still sees it as waiting.
+- Declining holds for 30 days: until then, whatever the same friend rewrites or sends again stays
+  declined, and still looks like it waits.
 - A changed text leaves the page and waits for a new yes. The owner only accepts the text they have read.
 - The page shows the last 3 accepted. The others are at `/<slug>/testimonials`.
 - They go away with the friendship, like compliments.
@@ -123,7 +127,8 @@ the username.
 They live at `https://api.gitkut.com/api/profiles/<username>/`. `?lang=en` or `?lang=pt-BR` fixes the
 language. The scraps card is a quote with one scrap, a conversation with two or three, and an invitation
 to write with none. A scrap leaves the card when it is deleted or moderated, or when its author is
-blocked or deletes their account. GitHub keeps its own copy of images, so changes can take a while.
+blocked or deletes their account. GitHub keeps its own copy of images, so changes can take a while. A photo
+changed on GitHub can take a day to show on a card.
 
 ## Blog
 
@@ -136,9 +141,9 @@ signed in links to the latest post. A link with `?lang=` opens in that language.
 
 - **Block:** the two people can no longer interact.
 - **Report:** a scrap or a testimonial can be reported as spam, abuse or other, up to 30 a day of each. A moderator removes or
-  keeps it.
+  keeps it. The report keeps a copy of the text only until then.
 - **Download your data:** one file with everything stored about you, except what others did in silence,
-  such as blocking you.
+  such as blocking you, and the text of what other people wrote and you reported.
 - **Delete your account:** asks for your username to confirm.
 
 ## Icons

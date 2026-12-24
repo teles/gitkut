@@ -17,7 +17,8 @@ export async function deleteAccount(db: D1Database, userId: string): Promise<voi
 /**
  * Everything Gitkut keeps about a person, for them to take along. What others
  * did about them and they are not told, such as blocks, reports and ignored
- * requests, is left out.
+ * requests, is left out. So is what other people wrote and they reported: that
+ * they reported is theirs, the text is not.
  */
 export async function exportAccount(db: D1Database, userId: string) {
   const all = async (sql: string) =>
@@ -39,6 +40,9 @@ export async function exportAccount(db: D1Database, userId: string) {
     testimonialsWritten,
     testimonialsReceived,
     testimonialReportsMade,
+    scrapsDeleted,
+    friendRequestsToday,
+    refused,
   ] = await Promise.all([
     all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
         public_repos, followers, following, github_created_at, created_at, updated_at
@@ -79,7 +83,7 @@ export async function exportAccount(db: D1Database, userId: string) {
     all(`SELECT users.username, blocks.created_at
       FROM blocks LEFT JOIN users ON users.id = blocks.blocked_user_id
       WHERE blocks.blocker_user_id = ?1 ORDER BY blocks.created_at`),
-    all(`SELECT reason, message, created_at
+    all(`SELECT reason, created_at
       FROM scrap_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
     all(`SELECT created_at, expires_at
       FROM sessions WHERE user_id = ?1 ORDER BY created_at`),
@@ -96,8 +100,24 @@ export async function exportAccount(db: D1Database, userId: string) {
     all(`SELECT users.username AS "from", message, written_at, status, accepted_at
       FROM testimonials INNER JOIN users ON users.id = testimonials.from_user_id
       WHERE testimonials.to_user_id = ?1 ORDER BY written_at`),
-    all(`SELECT reason, message, created_at
+    all(`SELECT reason, created_at
       FROM testimonial_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
+    // What is left of a scrap once it is deleted: who, where and when. The text
+    // is erased; the rest stays for the limits on writing.
+    all(`SELECT scraps.author_username AS "from", pages.username AS "to",
+        scraps.created_at, scraps.deleted_at
+      FROM scraps INNER JOIN users AS pages ON pages.id = scraps.profile_user_id
+      WHERE ?1 IN (scraps.author_user_id, scraps.profile_user_id)
+        AND scraps.deleted_at IS NOT NULL
+      ORDER BY scraps.created_at`),
+    // Kept for a day, for the daily limit.
+    all(
+      `SELECT created_at FROM friend_request_log WHERE user_id = ?1 ORDER BY created_at`,
+    ),
+    // Who they quietly said no to. The one who was refused is never told.
+    all(`SELECT refusals.kind, users.username, refusals.created_at
+      FROM refusals INNER JOIN users ON users.id = refusals.refused_user_id
+      WHERE refusals.user_id = ?1 ORDER BY refusals.created_at`),
   ]);
 
   return {
@@ -116,5 +136,8 @@ export async function exportAccount(db: D1Database, userId: string) {
     testimonialsWritten,
     testimonialsReceived,
     testimonialReportsMade,
+    scrapsDeleted,
+    friendRequestsToday,
+    refused,
   };
 }

@@ -13,6 +13,7 @@ import scrapRepliesMigration from "../../migrations/0011_scrap_replies.sql?raw";
 import showReadmeMigration from "../../migrations/0012_show_readme.sql?raw";
 import testimonialsMigration from "../../migrations/0013_testimonials.sql?raw";
 import profileLinksMigration from "../../migrations/0014_profile_links.sql?raw";
+import quietRefusalsMigration from "../../migrations/0015_quiet_refusals.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -31,6 +32,7 @@ const MIGRATIONS = [
   showReadmeMigration,
   testimonialsMigration,
   profileLinksMigration,
+  quietRefusalsMigration,
 ];
 
 export type TestDatabase = {
@@ -61,6 +63,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
         db.prepare("DELETE FROM blocks"),
         db.prepare("DELETE FROM sessions"),
         db.prepare("DELETE FROM friend_request_log"),
+        db.prepare("DELETE FROM refusals"),
         db.prepare("DELETE FROM friendships"),
         db.prepare("DELETE FROM scraps"),
         db.prepare("DELETE FROM profiles"),

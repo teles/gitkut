@@ -1,7 +1,7 @@
 import type { GitHubUser } from "./github.js";
 import { pickLinks } from "./links.js";
 import { hashSessionId } from "./sessions.js";
-import { profileSlugFromGitHubUsername } from "./slugs.js";
+import { isReservedProfileSlug, profileSlugFromGitHubUsername } from "./slugs.js";
 
 export type GitkutProfileRecord = {
   userId: string;
@@ -42,6 +42,9 @@ export type GitkutProfileRecord = {
 export type ScrapsPolicy = "anyone" | "friends";
 
 export type ProfileLocale = "en" | "pt-BR";
+
+// Where GitHub itself points for accounts that no longer exist.
+const GONE_FROM_GITHUB_URL = "https://github.com/ghost";
 
 export function isProfileLocale(value: unknown): value is ProfileLocale {
   return value === "en" || value === "pt-BR";
@@ -121,9 +124,51 @@ export async function hasGitkutUser(
 }
 
 /**
- * Copies the GitHub fields Gitkut shows into D1 and creates the Gitkut profile
- * on the first visit.
+ * The GitHub ids of other accounts that carry this username in our copy. GitHub
+ * hands a username on once its owner renames the account or leaves, so the
+ * copy of whoever had it before can be out of date.
  */
+export async function findOtherHoldersOfUsername(
+  db: D1Database,
+  username: string,
+  githubId: number,
+): Promise<number[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT github_id FROM users WHERE LOWER(username) = LOWER(?1) AND github_id != ?2",
+    )
+    .bind(username, githubId)
+    .all<{ github_id: number }>();
+
+  return results.map((row) => row.github_id);
+}
+
+/**
+ * Takes a username away from someone it no longer belongs to, when GitHub
+ * cannot say what their name is now. What is left cannot be a GitHub username,
+ * so nothing is read from GitHub under it.
+ */
+export async function vacateUsername(db: D1Database, githubId: number): Promise<void> {
+  await db
+    .prepare(
+      `
+      UPDATE users
+      SET username = '-' || github_id, github_url = ?2, updated_at = ?3
+      WHERE github_id = ?1
+    `,
+    )
+    .bind(githubId, GONE_FROM_GITHUB_URL, new Date().toISOString())
+    .run();
+}
+
+/** Says the GitHub fields were checked now, when there was nothing to copy. */
+export async function touchGitHubUser(db: D1Database, githubId: number): Promise<void> {
+  await db
+    .prepare("UPDATE users SET updated_at = ?2 WHERE github_id = ?1")
+    .bind(githubId, new Date().toISOString())
+    .run();
+}
+
 /**
  * Renews the GitHub fields of someone who is on Gitkut. It never creates anyone:
  * it can run after the response, when the account may have just been deleted.
@@ -167,6 +212,10 @@ export async function updateGitHubUser(
     .run();
 }
 
+/**
+ * Copies the GitHub fields Gitkut shows into D1 and creates the Gitkut profile
+ * on the first visit.
+ */
 export async function syncGitHubUserWithD1(
   db: D1Database | undefined,
   user: GitHubUser,
@@ -177,7 +226,12 @@ export async function syncGitHubUserWithD1(
 
   const now = new Date().toISOString();
   const userId = getGitkutUserId(user.id);
-  const slug = profileSlugFromGitHubUsername(user.login);
+  const hasPage = await db
+    .prepare("SELECT 1 FROM profiles WHERE user_id = ?1")
+    .bind(userId)
+    .first();
+  // Someone who has a page keeps its address, whatever their username is now.
+  const slug = hasPage ? null : await freeProfileSlug(db, user.login);
 
   await db.batch([
     db
@@ -229,26 +283,56 @@ export async function syncGitHubUserWithD1(
         user.created_at,
         now,
       ),
-    db
-      .prepare(
-        `
-        INSERT INTO profiles (
-          user_id,
-          slug,
-          display_name,
-          gitkut_bio,
-          mood,
-          theme,
-          is_public,
-          created_at,
-          updated_at
-        )
-        VALUES (?1, ?2, ?3, ?4, 'Hacking', 'classic-blue', 1, ?5, ?5)
-        ON CONFLICT(user_id) DO NOTHING
-      `,
-      )
-      .bind(userId, slug, user.name ?? user.login, user.bio, now),
+    ...(slug
+      ? [
+          db
+            .prepare(
+              `
+              INSERT INTO profiles (
+                user_id,
+                slug,
+                display_name,
+                gitkut_bio,
+                mood,
+                theme,
+                is_public,
+                created_at,
+                updated_at
+              )
+              VALUES (?1, ?2, ?3, ?4, 'Hacking', 'classic-blue', 1, ?5, ?5)
+              ON CONFLICT(user_id) DO NOTHING
+            `,
+            )
+            .bind(userId, slug, user.name ?? user.login, user.bio, now),
+        ]
+      : []),
   ]);
+}
+
+/**
+ * The address of a new page: the GitHub username, or the next free one after it.
+ * The username may have belonged to someone else before, whose page stays
+ * where it was.
+ */
+async function freeProfileSlug(db: D1Database, username: string): Promise<string> {
+  const natural = profileSlugFromGitHubUsername(username);
+  const { results } = await db
+    .prepare("SELECT slug FROM profiles WHERE slug = ?1 OR slug LIKE ?1 || '-%'")
+    .bind(natural)
+    .all<{ slug: string }>();
+  const taken = new Set(results.map((row) => row.slug));
+
+  if (!taken.has(natural)) {
+    return natural;
+  }
+
+  for (let number = 2; ; number += 1) {
+    const candidate = `${natural}-${number}`;
+
+    if (!taken.has(candidate) && !isReservedProfileSlug(candidate)) {
+      return candidate;
+    }
+  }
 }
 
 export async function findGitkutProfileByGitHubId(

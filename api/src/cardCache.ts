@@ -1,8 +1,16 @@
 import type { RepoCacheStore } from "./publicRepos.js";
 
-const KEEP_FOR_SECONDS = 7 * 24 * 60 * 60;
+// Every image carries a photo from GitHub, and only its address is part of the
+// key: a day is how long a changed photo may take to show.
+const KEEP_FOR_SECONDS = 24 * 60 * 60;
+// A drawing that went without a photo GitHub did not hand over in time is kept
+// just long enough not to be drawn again by every request, then tried again.
+const KEEP_INCOMPLETE_FOR_SECONDS = 5 * 60;
 // Change it when the drawing changes, so old images stop being served.
 const DESIGN_VERSION = "v1";
+
+/** What was drawn, and whether everything it needed arrived in time. */
+export type Drawing = Uint8Array | { image: Uint8Array; complete: boolean };
 
 /**
  * The image of a card, drawn once for each thing it can say. Drawing costs far
@@ -12,7 +20,7 @@ const DESIGN_VERSION = "v1";
 export async function loadCardImage<Card>(
   card: Card,
   options: {
-    render: (card: Card) => Promise<Uint8Array>;
+    render: (card: Card) => Promise<Drawing>;
     /** Keeps the images of one design apart from those of another. */
     design?: string;
     cache: RepoCacheStore | null;
@@ -28,14 +36,20 @@ export async function loadCardImage<Card>(
     return cached.arrayBuffer();
   }
 
-  const image = Uint8Array.from(await options.render(card)).buffer;
+  const drawing = await options.render(card);
+  const complete = drawing instanceof Uint8Array || drawing.complete;
+  const image = Uint8Array.from(
+    drawing instanceof Uint8Array ? drawing : drawing.image,
+  ).buffer;
 
   await options.cache
     ?.put(
       key,
       new Response(image, {
         headers: {
-          "Cache-Control": `public, max-age=${KEEP_FOR_SECONDS}`,
+          "Cache-Control": `public, max-age=${
+            complete ? KEEP_FOR_SECONDS : KEEP_INCOMPLETE_FOR_SECONDS
+          }`,
         },
       }),
     )

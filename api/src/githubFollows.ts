@@ -73,7 +73,6 @@ export async function loadGitHubFollows(options: {
     follows = { following, followers };
   } catch (cause) {
     console.error("Failed to load GitHub follows.", {
-      username: options.username,
       fallback: cached ? "stale-cache" : "none",
       ...(cause instanceof GitHubRequestError
         ? { status: cause.status, rateLimitRemaining: cause.rateLimitRemaining }

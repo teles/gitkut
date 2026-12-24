@@ -301,7 +301,6 @@ export async function loadReadme(options: {
     readme = parsed?.nodes.length ? parsed : null;
   } catch (cause) {
     console.error("Failed to load a README from GitHub.", {
-      username: options.username,
       fallback: cached ? "stale-cache" : "none",
       ...(cause instanceof GitHubRequestError
         ? { status: cause.status, rateLimitRemaining: cause.rateLimitRemaining }

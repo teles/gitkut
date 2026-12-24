@@ -49,21 +49,34 @@ One D1 database, `gitkut-db`, available to the Worker as `DB`.
 | `friendships` | One row per pair: who asked, and pending, ignored or accepted |
 | `compliments` | What a friend thinks of someone, from 0 to 3 for each quality. Goes away with the friendship |
 | `testimonials` | What a friend wrote about someone: waiting, declined or accepted. Goes away with the friendship |
-| `testimonial_reports` | Reports of testimonials and their outcome. Outlive the testimonial |
+| `testimonial_reports` | Reports of testimonials and their outcome. Outlive the testimonial; once closed, only a fingerprint of the text stays |
 | `friend_request_log` | Requests of the last day, for the limit |
+| `refusals` | Who ignored whose request or declined whose testimonial, so that asking again does not undo it |
 | `blocks` | Who blocked whom |
-| `scrap_reports` | Reports and their outcome |
+| `scrap_reports` | Reports and their outcome. The copy of the text is erased when the report is closed |
 | `invites` | Open invites to GitHub accounts not on Gitkut |
 
 The first migration also created tables for communities, badges and daily views. Nothing uses them yet.
 
 ## GitHub data
 
-Users, public repositories and `.gitkut` READMEs are copies, renewed when they are more than 10 minutes
-old. The visit that finds an old copy gets it right away, and the copy is renewed after the response. Only
-the Refresh button and a copy more than a day old wait for GitHub. Everything is read with the
-credentials of the OAuth App and never with someone's token. The Refresh button lowers that to one
-minute. Lists of who follows whom are kept for an hour.
+Public repositories and `.gitkut` READMEs are copies, renewed when they are more than 10 minutes old. So
+is the copy of a user, when that person is the one visiting. The visit that finds an old copy gets it
+right away, and the copy is renewed after the response. Only the Refresh button and a copy more than a
+day old wait for GitHub. Everything is read with the credentials of the OAuth App and never with
+someone's token. The Refresh button lowers that to one minute. Lists of who follows whom are kept for an
+hour, and the links offered in **Edit profile** for 10 minutes.
+
+**A username can change hands, the account id cannot.** GitHub gives a username to someone else once its
+owner renames the account or leaves. Repositories are read by id. A README can only be read by username,
+so a page whose owner has not signed in for a day has its username checked by id first. When someone
+signs in with a username that another account still carries here, that account is renewed by id, and
+loses the name if GitHub no longer shows it. A page keeps its address through all of this; a new page
+whose natural address is taken gets `-2`, `-3` and so on.
+
+**GitHub is never waited for without a limit.** A request gives up after 4 seconds. After a failure, or
+once the 5,000 requests of the hour are spent, GitHub is left alone for a moment and the copies are
+served. One account can make the API ask GitHub 10 times a minute (`GITHUB_LIMITER`).
 
 ## Where the API runs
 
@@ -73,8 +86,9 @@ API near it instead of near the visitor, when it measures that the answers come 
 ## Images
 
 `cardLayout.ts` writes a card as SVG, and `cardImage.ts` turns it into PNG with resvg (WebAssembly).
-Drawing is the most expensive thing the API does, so each image is cached under a key made of what it
-says. README cards stay as SVG.
+Drawing is the most expensive thing the API does, so each image is cached for a day under a key made of
+what it says. One drawn without a photo, because GitHub did not hand it over in time, is kept for 5
+minutes only. README cards stay as SVG.
 
 ## Languages
 
