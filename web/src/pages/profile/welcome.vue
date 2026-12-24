@@ -12,6 +12,7 @@ import {
 } from "../../services/gitkutApi";
 import type { GitkutProfileDraft } from "../../types/gitkut";
 import { profileErrorKey } from "../../utils/profileEditor";
+import { profileSlugFromQuery } from "../../utils/profileRoutes";
 import { profileCardUrl } from "../../utils/share";
 
 // Where the API sends someone after their first sign-in. It stays open to
@@ -27,7 +28,8 @@ if (!me.value && !sessionError.value) {
 }
 
 const requestHeaders = useRequestHeaders(["cookie"]);
-const invitedBy = useRoute().query.friend;
+// The address is whatever someone typed: only a clean slug is looked up and shown.
+const invitedBy = profileSlugFromQuery(useRoute().query.friend);
 const request = useAsyncData("welcome-profile", async () => {
   if (!me.value) {
     return null;
@@ -38,15 +40,10 @@ const request = useAsyncData("welcome-profile", async () => {
     getEditableProfile(options),
     getRepos(options).catch(() => []),
     // The address says who invited them; the API says if it is true.
-    typeof invitedBy === "string"
-      ? getFriendship(invitedBy, options).catch(() => null)
-      : null,
+    invitedBy ? getFriendship(invitedBy, options).catch(() => null) : null,
   ]);
 
-  const newFriend =
-    typeof invitedBy === "string" && friendship?.relation === "friends"
-      ? invitedBy
-      : "";
+  const newFriend = friendship?.relation === "friends" ? invitedBy : "";
 
   return { profile, repos, newFriend };
 });

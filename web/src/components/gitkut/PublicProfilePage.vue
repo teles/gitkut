@@ -16,12 +16,17 @@ import ReadmeInvite from "./ReadmeInvite.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
 import TestimonialsCard from "./TestimonialsCard.vue";
-import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
+import {
+  canWriteOnScrapbook,
+  friendsPath,
+  mayWriteIsUnknown,
+} from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import type {
   ComplimentsControl,
   FriendshipControl,
+  FriendshipFailure,
   GitkutCompliments,
   GitkutFriend,
   GitkutFriendPage,
@@ -67,6 +72,8 @@ const props = withDefaults(
     friendsFailed?: boolean;
     /** The viewer's friendship with the owner, when they are not the owner. */
     friendship?: FriendshipControl | null;
+    /** That friendship could not be looked up, which is not "not friends". */
+    friendshipFailure?: FriendshipFailure | null;
     inCommon?: { total: number; friends: GitkutFriend[] } | null;
     /** What friends say about the owner. */
     compliments?: GitkutCompliments;
@@ -83,6 +90,7 @@ const props = withDefaults(
     friends: null,
     friendsFailed: false,
     friendship: null,
+    friendshipFailure: null,
     inCommon: null,
     compliments: undefined,
     complimentsControl: null,
@@ -121,6 +129,9 @@ const canWrite = computed(() =>
     isOwner.value ? "self" : (props.friendship?.relation ?? null),
   ),
 );
+const mayWriteUnknown = computed(() =>
+  mayWriteIsUnknown(props.profile?.whoCanWrite, Boolean(props.friendshipFailure)),
+);
 </script>
 
 <template>
@@ -154,6 +165,7 @@ const canWrite = computed(() =>
             <FriendshipButton
               v-else
               :control="friendship"
+              :failure="friendshipFailure"
               :signed-in="Boolean(me)"
               :name="name"
               @login="$emit('login')"
@@ -201,6 +213,7 @@ const canWrite = computed(() =>
             :posting="posting"
             :post-error="postError"
             :friends-only="!canWrite"
+            :friendship-failure="mayWriteUnknown ? friendshipFailure : null"
             :blocked="friendship?.relation === 'blocked'"
             :reported="reported"
             :owner-name="name"

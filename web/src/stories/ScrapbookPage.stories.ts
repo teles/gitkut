@@ -35,6 +35,16 @@ export const Owner: Story = {
   },
 };
 
+/** Only friends may write, and whether the visitor is one could not be found out. */
+export const FriendshipUnknown: Story = {
+  args: {
+    ...Visitor.args,
+    me: { ...gitkutMeFixture, username: "octocat", slug: "octocat" },
+    whoCanWrite: "friends",
+    friendshipFailure: { busy: false, retry: async () => {} },
+  },
+};
+
 export const Empty: Story = {
   args: {
     ...Visitor.args,

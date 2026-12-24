@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { RotateCcw } from "lucide-vue-next";
 import FriendsPage, { type PersonAction } from "../components/gitkut/FriendsPage.vue";
+import GitkutNotice from "../components/gitkut/GitkutNotice.vue";
 import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
+import RetroButton from "../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../i18n";
 import {
   cancelInvite,
@@ -20,12 +23,13 @@ import type {
 import { friendshipErrorKey } from "../utils/friends";
 import { inviteErrorKey } from "../utils/invites";
 import { pageFromQuery } from "../utils/scraps";
+import { sessionFailed } from "../utils/session";
 
 const { t } = useGitkutI18n();
 const route = useRoute();
 const page = computed(() => pageFromQuery(route.query.page));
 const session = useGitkutSession();
-const { me, error: sessionError, pending, signingOut, signOut } = session;
+const { me, error: sessionError, pending, signingOut, signIn, signOut } = session;
 
 await session.ready;
 
@@ -33,6 +37,9 @@ await session.ready;
 if (!me.value && !sessionError.value) {
   await navigateTo("/", { replace: true });
 }
+
+// No answer about who is signed in: say so, instead of a page that never comes.
+const loadFailed = computed(() => sessionFailed(me.value, sessionError.value));
 
 const requestHeaders = useRequestHeaders(["cookie"]);
 
@@ -159,11 +166,29 @@ const cancel: PersonAction = async (friend) => {
   return result;
 };
 
+function retry() {
+  window.location.reload();
+}
+
 useHead(() => ({ title: `${t("nav.friends")} | Gitkut` }));
 </script>
 
 <template>
-  <GitkutProfilePageSkeleton v-if="!me" />
+  <GitkutNotice
+    v-if="loadFailed"
+    alert
+    :eyebrow="t('nav.friends')"
+    :title="t('page.error.title')"
+    :body="t('home.error.body')"
+    @login="signIn"
+  >
+    <RetroButton @click="retry">
+      <RotateCcw class="h-4 w-4" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
+
+  <GitkutProfilePageSkeleton v-else-if="!me" />
 
   <FriendsPage
     v-else

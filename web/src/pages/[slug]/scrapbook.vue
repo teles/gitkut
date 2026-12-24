@@ -7,7 +7,7 @@ import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
 import { markScrapsSeen, setWhoCanWrite } from "../../services/gitkutApi";
 import type { GitkutScrap, ScrapActions, WhoCanWrite } from "../../types/gitkut";
-import { pageFromQuery, scrapbookPath, totalPages } from "../../utils/scraps";
+import { lastPageInstead, pageFromQuery, scrapbookPath } from "../../utils/scraps";
 
 const { t } = useGitkutI18n();
 const route = useRoute();
@@ -28,11 +28,9 @@ const { profile, status, loading, slug } = publicProfile;
 const { data: scraps, posting, postError } = scrapbook;
 
 // An address past the last page goes to the last page that exists.
-const lastPage = scraps.value
-  ? totalPages(scraps.value.total, scraps.value.pageSize)
-  : 1;
+const lastPage = lastPageInstead(page.value, scraps.value);
 
-if (slug && scraps.value && page.value > lastPage) {
+if (slug && lastPage) {
   await navigateTo(scrapbookPath(slug, lastPage), { replace: true });
 }
 
@@ -161,6 +159,7 @@ useHead(() => {
     :reported="scrapbook.reported.value"
     :who-can-write="whoCanWrite"
     :friendship="friendship.control.value"
+    :friendship-failure="friendship.failure.value"
     :saving-setting="savingSetting"
     :setting-error="settingError"
     :loading="signingOut"

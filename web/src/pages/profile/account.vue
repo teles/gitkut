@@ -95,7 +95,7 @@ useHead(() => ({ title: `${t("account.title")} | Gitkut` }));
     v-else
     alert
     :eyebrow="t('nav.profile')"
-    :title="t('home.error.title')"
+    :title="t('page.error.title')"
     :body="t('home.error.body')"
     @login="signIn"
   >

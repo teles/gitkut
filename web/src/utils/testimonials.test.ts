@@ -12,6 +12,7 @@ import {
   testimonialErrorKey,
   testimonialsPath,
   toSentence,
+  traitAfterPlace,
   traitsFor,
 } from "./testimonials";
 
@@ -56,6 +57,15 @@ describe("the questions", () => {
 
     expect(traitsFor("life")).not.toContain("bug");
     expect(openersFor("last", "work")[0]).not.toBe(openersFor("last", "life")[0]);
+  });
+
+  it("drop the trait when the place changes or is skipped", () => {
+    expect(traitAfterPlace("bug", "work", "work")).toBe("bug");
+    expect(traitAfterPlace("bug", "work", "life")).toBeNull();
+    expect(traitAfterPlace("bug", "work", null)).toBeNull();
+    expect(traitAfterPlace("other", "study", null)).toBeNull();
+    expect(traitAfterPlace("laugh", null, null)).toBe("laugh");
+    expect(traitAfterPlace(null, null, "code")).toBeNull();
   });
 
   it("start sentences with the name of the friend", () => {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
-import type { GitkutScrap, ScrapActions } from "../../types/gitkut";
+import type { FriendshipFailure, GitkutScrap, ScrapActions } from "../../types/gitkut";
 import { scrapbookPath } from "../../utils/scraps";
 import RetroCard from "../retro/RetroCard.vue";
+import FriendshipFailedNote from "./FriendshipFailedNote.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 import ReportedNote from "./ReportedNote.vue";
 import ScrapList from "./ScrapList.vue";
@@ -30,6 +31,11 @@ const props = withDefaults(
      * the box is replaced by a note that says so.
      */
     friendsOnly?: boolean;
+    /**
+     * Whether the viewer is a friend could not be found out, and here it
+     * decides if they may write: the note says that instead, and asks again.
+     */
+    friendshipFailure?: FriendshipFailure | null;
     /** The viewer blocked the owner of the page. */
     blocked?: boolean;
     /** The viewer has just reported a scrap. */
@@ -46,6 +52,7 @@ const props = withDefaults(
     postError: "",
     loadFailed: false,
     friendsOnly: false,
+    friendshipFailure: null,
     blocked: false,
     reported: false,
     ownerName: "",
@@ -109,6 +116,11 @@ const isOwner = computed(
         <p class="font-bold">{{ t("block.blocked") }}</p>
         <p class="mt-1">{{ t("block.cannotWrite") }}</p>
       </div>
+      <FriendshipFailedNote
+        v-else-if="viewer && friendshipFailure"
+        :failure="friendshipFailure"
+        :name="ownerName || `@${username}`"
+      />
       <div
         v-else-if="viewer && friendsOnly"
         class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"

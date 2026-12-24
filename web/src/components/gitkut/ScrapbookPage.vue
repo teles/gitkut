@@ -4,6 +4,7 @@ import { computed, useId } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
   FriendshipControl,
+  FriendshipFailure,
   GitkutMe,
   GitkutProfile,
   GitkutScrapPage,
@@ -11,11 +12,13 @@ import type {
   ScrapActions,
   WhoCanWrite,
 } from "../../types/gitkut";
-import { canWriteOnScrapbook } from "../../utils/friends";
+import { canWriteOnScrapbook, mayWriteIsUnknown } from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
+import { useSettingControl } from "../../utils/settingControl";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
+import FriendshipFailedNote from "./FriendshipFailedNote.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ScrapComposer from "./ScrapComposer.vue";
 import ReportedNote from "./ReportedNote.vue";
@@ -51,6 +54,8 @@ const props = withDefaults(
     whoCanWrite?: WhoCanWrite;
     /** The viewer's friendship with the owner, when they are not the owner. */
     friendship?: FriendshipControl | null;
+    /** That friendship could not be looked up, which is not "not friends". */
+    friendshipFailure?: FriendshipFailure | null;
     savingSetting?: boolean;
     settingError?: string;
   }>(),
@@ -58,6 +63,7 @@ const props = withDefaults(
     me: null,
     whoCanWrite: "anyone",
     friendship: null,
+    friendshipFailure: null,
     savingSetting: false,
     settingError: "",
     seenAt: undefined,
@@ -89,7 +95,15 @@ const canWrite = computed(() =>
     isOwner.value ? "self" : (props.friendship?.relation ?? null),
   ),
 );
+const mayWriteUnknown = computed(() =>
+  mayWriteIsUnknown(props.whoCanWrite, Boolean(props.friendshipFailure)),
+);
 const settingName = useId();
+// The option as clicked while it is saved; back as it was if that fails.
+const chosen = useSettingControl(
+  () => props.whoCanWrite,
+  () => props.savingSetting,
+);
 </script>
 
 <template>
@@ -153,11 +167,11 @@ const settingName = useId();
               class="flex cursor-pointer items-start gap-2 py-1 text-sm text-gitkut-ink"
             >
               <input
+                v-model="chosen"
                 class="mt-1 accent-gitkut-primary"
                 type="radio"
                 :name="settingName"
                 :value="option"
-                :checked="whoCanWrite === option"
                 @change="$emit('setWhoCanWrite', option)"
               />
               <span>{{ t(`scrapbook.who.${option}`) }}</span>
@@ -208,6 +222,11 @@ const settingName = useId();
             <p class="font-bold">{{ t("block.blocked") }}</p>
             <p class="mt-1">{{ t("block.cannotWrite") }}</p>
           </div>
+          <FriendshipFailedNote
+            v-else-if="me && friendshipFailure && mayWriteUnknown"
+            :failure="friendshipFailure"
+            :name="name"
+          />
           <div
             v-else-if="me && !canWrite"
             class="rounded-lg border border-gitkut-yellowLine bg-gitkut-yellow p-4 text-sm text-[#554245] shadow-inset"

@@ -1,4 +1,4 @@
-import type { FriendRelation, WhoCanWrite } from "../types/gitkut";
+import type { FriendRelation, GitkutFriendship, WhoCanWrite } from "../types/gitkut";
 
 export function friendsPath(slug: string, page = 1): string {
   const path = `/${slug}/friends`;
@@ -9,6 +9,16 @@ export function friendsPath(slug: string, page = 1): string {
 /** The signed-in person's own friends page. */
 export function myFriendsPath(_slug = "", page = 1): string {
   return page > 1 ? `/friends?page=${page}` : "/friends";
+}
+
+/**
+ * Somewhere to keep something for each person, by username. Not an object:
+ * a plain {} already answers for "constructor" and "toString", and even one
+ * with no prototype answers for "hasOwnProperty" once Vue makes it reactive.
+ * Those are usernames somebody can have.
+ */
+export function byUsername<T>(): Map<string, T> {
+  return new Map<string, T>();
 }
 
 /**
@@ -23,6 +33,43 @@ export function canWriteOnScrapbook(
     relation !== "blocked" &&
     (whoCanWrite !== "friends" || relation === "self" || relation === "friends")
   );
+}
+
+/** What asking about a friendship gave. Nothing to ask is not a failure. */
+export type FriendshipLookup = {
+  friendship: GitkutFriendship | null;
+  /** It was asked, and no answer came. */
+  failed: boolean;
+};
+
+/**
+ * Asks about a friendship without ever throwing, so that "could not ask" is
+ * never taken for "not friends". Pass null when there is nobody to ask about.
+ */
+export async function lookUpFriendship(
+  load: (() => Promise<GitkutFriendship>) | null,
+): Promise<FriendshipLookup> {
+  if (!load) {
+    return { friendship: null, failed: false };
+  }
+
+  try {
+    return { friendship: await load(), failed: false };
+  } catch {
+    return { friendship: null, failed: true };
+  }
+}
+
+/**
+ * Whether a lookup that failed leaves it unknown if the visitor may write on a
+ * scrapbook. It does only where friends alone may: anywhere else the answer
+ * was never about the friendship.
+ */
+export function mayWriteIsUnknown(
+  whoCanWrite: WhoCanWrite | undefined,
+  lookupFailed: boolean,
+): boolean {
+  return lookupFailed && whoCanWrite === "friends";
 }
 
 export type FriendshipErrorKey =

@@ -6,8 +6,8 @@ import { useGitkutI18n } from "../../../i18n";
 import { getTestimonials, reportTestimonial } from "../../../services/gitkutApi";
 import type { GitkutTestimonial, ReportReason } from "../../../types/gitkut";
 import { getDisplayName } from "../../../utils/gitkutDisplay";
-import { pageFromQuery } from "../../../utils/scraps";
-import { testimonialErrorKey } from "../../../utils/testimonials";
+import { lastPageInstead, pageFromQuery } from "../../../utils/scraps";
+import { testimonialErrorKey, testimonialsPath } from "../../../utils/testimonials";
 
 const { t } = useGitkutI18n();
 const route = useRoute();
@@ -31,6 +31,17 @@ const request = useAsyncData(
 );
 
 await Promise.all([session.ready, publicProfile.ready, request]);
+
+// An address past the last page goes to the last page that exists.
+async function leavePageWithNothing() {
+  const lastPage = lastPageInstead(page.value, request.data.value);
+
+  if (slug && lastPage) {
+    await navigateTo(testimonialsPath(slug, lastPage), { replace: true });
+  }
+}
+
+await leavePageWithNothing();
 
 const mine = computed(
   () => me.value?.username.toLowerCase() === profile.value?.user.username.toLowerCase(),
@@ -60,6 +71,8 @@ async function report(testimonial: GitkutTestimonial, reason: ReportReason) {
 
   reported.value = true;
   await request.refresh();
+  // Reporting the only one of a later page can leave it empty: step back.
+  await leavePageWithNothing();
 
   return "";
 }

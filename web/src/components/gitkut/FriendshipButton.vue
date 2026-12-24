@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { Ban, Check, Clock, LogIn, UserMinus, UserPlus } from "lucide-vue-next";
+import {
+  Ban,
+  Check,
+  Clock,
+  LogIn,
+  RotateCcw,
+  UserMinus,
+  UserPlus,
+} from "lucide-vue-next";
 import { ref } from "vue";
 import { useGitkutI18n } from "../../i18n";
-import type { FriendshipControl } from "../../types/gitkut";
+import type { FriendshipControl, FriendshipFailure } from "../../types/gitkut";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import RetroButton from "../retro/RetroButton.vue";
 
@@ -10,12 +18,15 @@ const props = withDefaults(
   defineProps<{
     /** Null when nobody is signed in, or when the page is the viewer's own. */
     control?: FriendshipControl | null;
+    /** The friendship could not be looked up: says so, and offers to ask again. */
+    failure?: FriendshipFailure | null;
     signedIn?: boolean;
     /** The other person's name, for the sentences around the buttons. */
     name: string;
   }>(),
   {
     control: null,
+    failure: null,
     signedIn: false,
   },
 );
@@ -36,6 +47,21 @@ async function remove() {
     <RetroButton block @click="$emit('login')">
       <LogIn class="h-4 w-4" />
       {{ t("friendship.signInToAdd") }}
+    </RetroButton>
+  </div>
+
+  <div v-else-if="failure" class="space-y-2">
+    <p class="text-center text-sm text-gitkut-primaryDark" role="alert">
+      {{ t("friendship.loadError", { name }) }}
+    </p>
+    <RetroButton
+      variant="ghost"
+      block
+      :disabled="failure.busy"
+      @click="failure.retry()"
+    >
+      <RotateCcw class="h-4 w-4" />
+      {{ failure.busy ? t("friendship.working") : t("home.error.retry") }}
     </RetroButton>
   </div>
 

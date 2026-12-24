@@ -172,6 +172,7 @@ useSeoMeta({
     :friends="friends ?? null"
     :friends-failed="friendsFailed"
     :friendship="friendship.control.value"
+    :friendship-failure="friendship.failure.value"
     :in-common="friendship.inCommon.value"
     :compliments="compliments.received.value"
     :testimonials="testimonialsRequest.data.value ?? null"

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { RotateCcw } from "lucide-vue-next";
+import GitkutNotice from "../components/gitkut/GitkutNotice.vue";
 import GitkutProfilePageSkeleton from "../components/gitkut/GitkutProfilePageSkeleton.vue";
 import TestimonialsPage from "../components/gitkut/TestimonialsPage.vue";
+import RetroButton from "../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../i18n";
 import {
   acceptTestimonial,
@@ -10,17 +13,21 @@ import {
   reportTestimonial,
 } from "../services/gitkutApi";
 import type { TestimonialActions } from "../types/gitkut";
+import { sessionFailed } from "../utils/session";
 import { testimonialErrorKey } from "../utils/testimonials";
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
-const { me, error: sessionError, signingOut, signOut } = session;
+const { me, error: sessionError, signingOut, signIn, signOut } = session;
 
 await session.ready;
 
 if (!me.value && !sessionError.value) {
   await navigateTo("/", { replace: true });
 }
+
+// No answer about who is signed in: say so, instead of a page that never comes.
+const loadFailed = computed(() => sessionFailed(me.value, sessionError.value));
 
 const headers = useRequestHeaders(["cookie"]);
 const request = useAsyncData("own-testimonials", () =>
@@ -66,11 +73,29 @@ const actions: Required<TestimonialActions> = {
   },
 };
 
+function retry() {
+  window.location.reload();
+}
+
 useHead(() => ({ title: `${t("testimonials.yours")} | Gitkut` }));
 </script>
 
 <template>
-  <GitkutProfilePageSkeleton v-if="!me" />
+  <GitkutNotice
+    v-if="loadFailed"
+    alert
+    :eyebrow="t('testimonials.yours')"
+    :title="t('page.error.title')"
+    :body="t('home.error.body')"
+    @login="signIn"
+  >
+    <RetroButton @click="retry">
+      <RotateCcw class="h-4 w-4" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
+
+  <GitkutProfilePageSkeleton v-else-if="!me" />
   <TestimonialsPage
     v-else
     :me="me"

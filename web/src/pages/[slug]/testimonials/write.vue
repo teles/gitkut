@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LogIn } from "lucide-vue-next";
+import { LogIn, RotateCcw } from "lucide-vue-next";
 import GitkutNotice from "../../../components/gitkut/GitkutNotice.vue";
 import WriteTestimonialPage from "../../../components/gitkut/WriteTestimonialPage.vue";
 import RetroButton from "../../../components/retro/RetroButton.vue";
@@ -60,6 +60,12 @@ async function send(message: string): Promise<string> {
   }
 }
 
+// Not knowing if they are friends is not the same as their not being: the
+// page says it could not find out, and loads again to ask.
+function retry() {
+  window.location.reload();
+}
+
 useHead(() => ({
   title: `${t("testimonials.write")} | Gitkut`,
   meta: [{ name: "robots", content: "noindex" }],
@@ -77,6 +83,22 @@ useHead(() => ({
     :loading="signingOut"
     @logout="signOut"
   />
+
+  <GitkutNotice
+    v-else-if="profile && friendship.failed.value"
+    alert
+    :me="me"
+    :eyebrow="t('testimonials.title')"
+    :title="t('friendship.loadError', { name })"
+    :body="t('home.error.body')"
+    @login="signIn"
+    @logout="signOut"
+  >
+    <RetroButton @click="retry">
+      <RotateCcw class="h-4 w-4" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
 
   <GitkutNotice
     v-else-if="profile && !request.error.value"

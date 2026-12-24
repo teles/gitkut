@@ -8,6 +8,7 @@ import {
   canReportScrap,
   countCharacters,
   isNewScrap,
+  lastPageInstead,
   pageFromQuery,
   SCRAP_MAX_LENGTH,
   scrapbookPath,
@@ -100,6 +101,19 @@ describe("pages", () => {
     expect(totalPages(10, 10)).toBe(1);
     expect(totalPages(11, 10)).toBe(2);
     expect(totalPages(5, 0)).toBe(5);
+  });
+
+  it("sends an address past the last page to the last one that exists", () => {
+    expect(lastPageInstead(7, { total: 23, pageSize: 10 })).toBe(3);
+    expect(lastPageInstead(4, { total: 30, pageSize: 10 })).toBe(3);
+    expect(lastPageInstead(2, { total: 0, pageSize: 10 })).toBe(1);
+  });
+
+  it("leaves a page that exists, or a list that did not load, alone", () => {
+    expect(lastPageInstead(3, { total: 23, pageSize: 10 })).toBeNull();
+    expect(lastPageInstead(1, { total: 0, pageSize: 10 })).toBeNull();
+    expect(lastPageInstead(9, null)).toBeNull();
+    expect(lastPageInstead(9, undefined)).toBeNull();
   });
 
   it("says which scraps a page shows", () => {

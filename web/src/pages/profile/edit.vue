@@ -92,12 +92,8 @@ async function changeShowReadme(show: boolean) {
       me.value = { ...me.value, showReadme };
     }
   } catch {
+    // The box goes back by itself: what it shows is still what is saved.
     readmeError.value = t("readmeSetup.error");
-
-    // Puts the box back as it was.
-    if (me.value) {
-      me.value = { ...me.value };
-    }
   } finally {
     savingReadme.value = false;
   }

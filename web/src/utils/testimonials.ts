@@ -45,6 +45,18 @@ export function traitsFor(place: Place | null): Trait[] {
   return [...TRAITS[place ?? "life"], "other"];
 }
 
+/**
+ * The trait to keep when the place is picked again or skipped. The options
+ * belong to the place, so one picked for another place is not an answer.
+ */
+export function traitAfterPlace(
+  trait: Trait | null,
+  from: Place | null,
+  to: Place | null,
+): Trait | null {
+  return from === to ? trait : null;
+}
+
 export function isTextStep(step: QuizStep): step is TextStep {
   return step !== "place" && step !== "trait";
 }

@@ -60,6 +60,16 @@ export function getPublicProfileSlugFromPath(pathname: string): string | null {
   return slug;
 }
 
+/**
+ * The profile a query value such as ?friend= names, or "" when it names none.
+ * The value is whatever is in the address, so only the clean slug is used.
+ */
+export function profileSlugFromQuery(value: unknown): string {
+  return typeof value === "string"
+    ? (getPublicProfileSlugFromPath(`/${value}`) ?? "")
+    : "";
+}
+
 function normalizeProfileSlug(value: string): string {
   return value
     .toLowerCase()

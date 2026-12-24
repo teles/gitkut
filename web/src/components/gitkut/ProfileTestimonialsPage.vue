@@ -82,10 +82,7 @@ function actionsFor(username: string): TestimonialActions {
         <p v-if="!testimonials" class="text-sm" role="alert">
           {{ t("testimonials.loadError") }}
         </p>
-        <p
-          v-else-if="!testimonials.testimonials.length"
-          class="text-sm text-gitkut-muted"
-        >
+        <p v-else-if="!testimonials.total" class="text-sm text-gitkut-muted">
           {{ t("testimonials.empty") }}
         </p>
         <div v-else class="space-y-3">
@@ -95,6 +92,7 @@ function actionsFor(username: string): TestimonialActions {
             :testimonial="testimonial"
             :actions="actionsFor(testimonial.person.username)"
           />
+          <!-- Also on a page past the last one, where it is the way back. -->
           <ScrapPagination
             :slug="slug"
             :page="testimonials.page"

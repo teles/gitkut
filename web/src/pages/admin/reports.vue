@@ -1,23 +1,31 @@
 <script setup lang="ts">
+import { RotateCcw } from "lucide-vue-next";
+import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import ReportsPage from "../../components/gitkut/ReportsPage.vue";
+import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
 import { getReports, resolveReport } from "../../services/gitkutApi";
 import type { GitkutReport } from "../../types/gitkut";
+import { sessionFailed } from "../../utils/session";
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
-const { me, signingOut, signOut } = session;
+const { me, error: sessionError, signingOut, signIn, signOut } = session;
 
 await session.ready;
 
+// No answer about who is signed in is not "not a moderator": a moderator
+// gets to try again, instead of being told the page does not exist.
+const loadFailed = computed(() => sessionFailed(me.value, sessionError.value));
+
 // The API is what keeps everyone else out; this only avoids an empty page.
-if (!me.value?.moderator) {
+if (!loadFailed.value && !me.value?.moderator) {
   throw createError({ statusCode: 404, statusMessage: "Not Found", fatal: true });
 }
 
 const headers = useRequestHeaders(["cookie"]);
 const request = useAsyncData("reports", () =>
-  getReports({ apiUrl: session.apiUrl, headers }),
+  me.value ? getReports({ apiUrl: session.apiUrl, headers }) : Promise.resolve([]),
 );
 
 await request;
@@ -40,6 +48,10 @@ async function resolve(report: GitkutReport, action: "remove" | "keep") {
   }
 }
 
+function retry() {
+  window.location.reload();
+}
+
 useHead(() => ({
   title: `${t("reports.title")} | Gitkut`,
   meta: [{ name: "robots", content: "noindex" }],
@@ -47,8 +59,22 @@ useHead(() => ({
 </script>
 
 <template>
+  <GitkutNotice
+    v-if="loadFailed"
+    alert
+    :eyebrow="t('reports.title')"
+    :title="t('page.error.title')"
+    :body="t('home.error.body')"
+    @login="signIn"
+  >
+    <RetroButton @click="retry">
+      <RotateCcw class="h-4 w-4" />
+      {{ t("home.error.retry") }}
+    </RetroButton>
+  </GitkutNotice>
+
   <ReportsPage
-    v-if="me"
+    v-else-if="me"
     :me="me"
     :reports="reports ?? []"
     :resolving="resolving"

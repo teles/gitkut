@@ -75,6 +75,18 @@ export const FriendsOnlyScrapbook: Story = {
   },
 };
 
+/**
+ * The friendship could not be looked up. Where only friends may write, the
+ * page says that it does not know, and never "friends only".
+ */
+export const FriendshipUnknown: Story = {
+  args: {
+    ...FriendsOnlyScrapbook.args,
+    friendship: null,
+    friendshipFailure: { busy: false, retry: async () => {} },
+  },
+};
+
 /** The owner keeps a README in their .gitkut repository. */
 export const WithReadme: Story = {
   args: { ...Default.args, readme: gitkutReadmeFixture },

@@ -10,6 +10,7 @@ import {
   PLACES,
   QUIZ_STEPS,
   toSentence,
+  traitAfterPlace,
   traitsFor,
   type Place,
   type TextStep,
@@ -85,11 +86,8 @@ const answered = computed(() => {
   return Boolean(step.value === "place" ? place.value : trait.value);
 });
 
-function choosePlace(option: Place) {
-  if (place.value !== option) {
-    trait.value = null;
-  }
-
+function choosePlace(option: Place | null) {
+  trait.value = traitAfterPlace(trait.value, place.value, option);
   place.value = option;
 }
 
@@ -108,7 +106,8 @@ function skip() {
   if (textStep.value) {
     answers.value[textStep.value] = "";
   } else if (step.value === "place") {
-    place.value = null;
+    // Going back to skip the place must not leave a trait of the old one.
+    choosePlace(null);
   } else {
     trait.value = null;
   }

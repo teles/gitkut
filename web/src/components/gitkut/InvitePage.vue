@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
   FriendshipControl,
+  FriendshipFailure,
   GitkutMe,
   GitkutProfile,
   GitkutUser,
@@ -25,9 +26,11 @@ const props = withDefaults(
     profile: GitkutProfile;
     me?: GitkutMe | null;
     friendship?: FriendshipControl | null;
+    /** That friendship could not be looked up. */
+    friendshipFailure?: FriendshipFailure | null;
     loading?: boolean;
   }>(),
-  { me: null, friendship: null, loading: false },
+  { me: null, friendship: null, friendshipFailure: null, loading: false },
 );
 
 defineEmits<{ accept: []; login: []; logout: [] }>();
@@ -73,6 +76,7 @@ const isOwner = computed(
           <FriendshipButton
             v-else-if="me"
             :control="friendship"
+            :failure="friendshipFailure"
             signed-in
             :name="name"
           />

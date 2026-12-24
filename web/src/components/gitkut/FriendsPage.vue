@@ -13,7 +13,7 @@ import type {
   GitkutSentRequests,
   SuggestionReason,
 } from "../../types/gitkut";
-import { myFriendsPath } from "../../utils/friends";
+import { byUsername, myFriendsPath } from "../../utils/friends";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
@@ -66,38 +66,41 @@ defineEmits<{ logout: [] }>();
 
 const { t, locale } = useGitkutI18n();
 
-// What happened to each person on this visit, by username.
-const outcome = reactive<Record<string, FriendRelation | "ignored">>({});
-const busy = reactive<Record<string, boolean>>({});
-const errors = reactive<Record<string, string>>({});
+// What happened to each person on this visit, by username. Maps, because an
+// object would already have something to say about @constructor.
+const outcome = reactive(byUsername<FriendRelation | "ignored">());
+const busy = reactive(byUsername<boolean>());
+const errors = reactive(byUsername<string>());
 
 async function run(
   friend: GitkutFriend,
   action: PersonAction,
   ignored = false,
 ): Promise<void> {
-  busy[friend.username] = true;
-  errors[friend.username] = "";
+  busy.set(friend.username, true);
+  errors.delete(friend.username);
 
   const result = await action(friend);
 
-  busy[friend.username] = false;
+  busy.delete(friend.username);
 
   if (result.error) {
-    errors[friend.username] = result.error;
+    errors.set(friend.username, result.error);
 
     return;
   }
 
-  outcome[friend.username] = ignored ? "ignored" : (result.relation ?? "none");
+  outcome.set(friend.username, ignored ? "ignored" : (result.relation ?? "none"));
 }
 
 const visibleRequests = computed(
   () =>
-    props.requests?.filter((request) => outcome[request.username] !== "ignored") ?? [],
+    props.requests?.filter((request) => outcome.get(request.username) !== "ignored") ??
+    [],
 );
 const openRequests = computed(
-  () => visibleRequests.value.filter((request) => !outcome[request.username]).length,
+  () =>
+    visibleRequests.value.filter((request) => !outcome.has(request.username)).length,
 );
 
 const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason}`> = {
@@ -151,10 +154,10 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
                     .filter(Boolean)
                     .join(' · ')
                 "
-                :scrap-link="outcome[request.username] === 'friends'"
+                :scrap-link="outcome.get(request.username) === 'friends'"
               >
                 <span
-                  v-if="outcome[request.username] === 'friends'"
+                  v-if="outcome.get(request.username) === 'friends'"
                   class="inline-flex items-center gap-1 rounded-full bg-gitkut-pinkSoft px-3 py-1 text-xs font-bold text-gitkut-primaryDark"
                 >
                   <Check class="h-3.5 w-3.5" />
@@ -163,7 +166,7 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
                 <template v-else-if="request.slug">
                   <RetroButton
                     size="sm"
-                    :disabled="busy[request.username]"
+                    :disabled="busy.get(request.username)"
                     @click="run(request, accept)"
                   >
                     {{ t("friendship.accept") }}
@@ -171,18 +174,18 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
                   <RetroButton
                     variant="ghost"
                     size="sm"
-                    :disabled="busy[request.username]"
+                    :disabled="busy.get(request.username)"
                     @click="run(request, ignore, true)"
                   >
                     {{ t("friendship.ignore") }}
                   </RetroButton>
                 </template>
                 <p
-                  v-if="errors[request.username]"
+                  v-if="errors.get(request.username)"
                   class="w-full text-xs text-gitkut-primaryDark"
                   role="alert"
                 >
-                  {{ errors[request.username] }}
+                  {{ errors.get(request.username) }}
                 </p>
               </FriendRow>
             </li>
@@ -231,17 +234,17 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
                     v-if="person.slug"
                     variant="ghost"
                     size="sm"
-                    :disabled="busy[person.username]"
+                    :disabled="busy.get(person.username)"
                     @click="run(person, cancel)"
                   >
                     {{ t("friendship.cancel") }}
                   </RetroButton>
                   <p
-                    v-if="errors[person.username]"
+                    v-if="errors.get(person.username)"
                     class="w-full text-xs text-gitkut-primaryDark"
                     role="alert"
                   >
-                    {{ errors[person.username] }}
+                    {{ errors.get(person.username) }}
                   </p>
                 </FriendRow>
               </li>
@@ -291,14 +294,14 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
             <li v-for="person in suggestions.suggestions" :key="person.username">
               <FriendRow :friend="person" :note="t(reasonKey[person.reason])">
                 <span
-                  v-if="outcome[person.username] === 'sent'"
+                  v-if="outcome.get(person.username) === 'sent'"
                   class="inline-flex items-center gap-1 text-xs font-bold text-gitkut-muted"
                 >
                   <Clock class="h-3.5 w-3.5" />
                   {{ t("friendship.sent") }}
                 </span>
                 <span
-                  v-else-if="outcome[person.username] === 'friends'"
+                  v-else-if="outcome.get(person.username) === 'friends'"
                   class="inline-flex items-center gap-1 text-xs font-bold text-gitkut-primaryDark"
                 >
                   <Check class="h-3.5 w-3.5" />
@@ -308,18 +311,18 @@ const reasonKey: Record<SuggestionReason, `friendsPage.reason.${SuggestionReason
                   v-else-if="person.slug"
                   variant="secondary"
                   size="sm"
-                  :disabled="busy[person.username]"
+                  :disabled="busy.get(person.username)"
                   @click="run(person, add)"
                 >
                   <UserPlus class="h-4 w-4" />
                   {{ t("friendship.add") }}
                 </RetroButton>
                 <p
-                  v-if="errors[person.username]"
+                  v-if="errors.get(person.username)"
                   class="w-full text-xs text-gitkut-primaryDark"
                   role="alert"
                 >
-                  {{ errors[person.username] }}
+                  {{ errors.get(person.username) }}
                 </p>
               </FriendRow>
             </li>

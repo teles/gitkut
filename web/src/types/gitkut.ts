@@ -267,6 +267,16 @@ export type FriendshipControl = {
   block: (blocking: boolean) => Promise<void>;
 };
 
+/**
+ * A friendship that could not be looked up, with the way to ask again. It is
+ * not the same as not being friends, so it gets its own words on the page.
+ */
+export type FriendshipFailure = {
+  /** Asking again right now. */
+  busy: boolean;
+  retry: () => Promise<void>;
+};
+
 /** Someone the signed-in person blocked. */
 export type GitkutBlockedPerson = {
   username: string;

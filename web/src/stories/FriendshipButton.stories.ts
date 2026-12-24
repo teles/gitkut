@@ -47,6 +47,15 @@ export const Blocked: Story = {
   args: { name: "Kenji", signedIn: true, control: control("blocked") },
 };
 
+/** Asking about the friendship failed: no button to add, and a way to ask again. */
+export const LookupFailed: Story = {
+  args: {
+    name: "Kenji",
+    signedIn: true,
+    failure: { busy: false, retry: async () => {} },
+  },
+};
+
 export const DailyLimit: Story = {
   args: {
     name: "Kenji",

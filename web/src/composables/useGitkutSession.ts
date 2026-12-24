@@ -1,6 +1,7 @@
 import { useGitkutI18n } from "../i18n";
 import { getGitHubLoginUrl, getMe, logout, saveLanguage } from "../services/gitkutApi";
 import type { GitkutMe } from "../types/gitkut";
+import { createSignOut, SIGN_OUT_FAILED } from "../utils/session";
 
 const SESSION_COOKIE = "gitkut_session";
 
@@ -12,7 +13,21 @@ const SESSION_COOKIE = "gitkut_session";
 export function useGitkutSession() {
   const apiUrl = useRuntimeConfig().public.apiUrl;
   const requestHeaders = useRequestHeaders(["cookie"]);
-  const signingOut = ref(false);
+  const {
+    signingOut,
+    failed: signOutFailed,
+    signOut,
+  } = createSignOut({
+    logout: () => logout(apiUrl),
+    // A full load, so nothing of the session stays in memory.
+    leave: () => {
+      window.location.href = "/";
+    },
+  });
+
+  // The button is in the bar at the top, a few components below the page. The
+  // bar reads this itself, and says by the button that it did not work.
+  provide(SIGN_OUT_FAILED, signOutFailed);
 
   // The Refresh button asks the API to read GitHub again; an ordinary load is
   // answered from the copy the API keeps.
@@ -77,24 +92,14 @@ export function useGitkutSession() {
     window.location.href = getGitHubLoginUrl(apiUrl);
   }
 
-  async function signOut() {
-    signingOut.value = true;
-
-    try {
-      await logout(apiUrl);
-      // A full load, so nothing of the session stays in memory.
-      window.location.href = "/";
-    } catch {
-      signingOut.value = false;
-    }
-  }
-
   return {
     apiUrl,
     me,
     pending,
     error,
     signingOut,
+    /** The last try to sign out did not work: they are still signed in. */
+    signOutFailed,
     /** Resolves when the first answer about the session is in. */
     ready: request.then(() => undefined),
     refresh,

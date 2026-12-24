@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { LogIn, LogOut, RotateCcw } from "lucide-vue-next";
-import { computed } from "vue";
+import { computed, inject, ref } from "vue";
 import { LOCALES, useGitkutI18n, type Locale } from "../../i18n";
 import type { GitkutMe, TopbarSection } from "../../types/gitkut";
 import { scrapbookPath } from "../../utils/scraps";
+import { SIGN_OUT_FAILED } from "../../utils/session";
 import RetroButton from "../retro/RetroButton.vue";
 
 const props = withDefaults(
@@ -31,6 +32,8 @@ defineEmits<{
 }>();
 
 const { t, locale, setLocale } = useGitkutI18n();
+// Set by the page's session when ending it failed: the person is still in.
+const signOutFailed = inject(SIGN_OUT_FAILED, ref(false));
 
 const authenticated = computed(() => Boolean(props.me));
 const slug = computed(() => props.me?.slug ?? "");
@@ -173,6 +176,14 @@ const currentClass =
           <LogIn class="h-4 w-4" />
           {{ t("nav.signIn") }}
         </RetroButton>
+
+        <p
+          v-if="authenticated && signOutFailed"
+          class="w-full text-xs font-bold text-gitkut-primaryDark md:text-right"
+          role="alert"
+        >
+          {{ t("nav.signOutError") }}
+        </p>
       </div>
     </div>
   </header>

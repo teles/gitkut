@@ -79,6 +79,19 @@ export function totalPages(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
 }
 
+/**
+ * The page to go to when the address asks for one past the last: the last
+ * that exists. Null when the page is fine, or the list could not be loaded.
+ */
+export function lastPageInstead(
+  page: number,
+  list: { total: number; pageSize: number } | null | undefined,
+): number | null {
+  const last = list ? totalPages(list.total, list.pageSize) : page;
+
+  return page > last ? last : null;
+}
+
 /** Reads ?page= from the address; anything that is not a page number is 1. */
 export function pageFromQuery(value: unknown): number {
   const text = Array.isArray(value) ? value[0] : value;

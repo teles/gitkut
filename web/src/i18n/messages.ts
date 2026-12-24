@@ -19,6 +19,7 @@ export const en = {
   "nav.refresh": "Refresh",
   "nav.signIn": "Sign in",
   "nav.signOut": "Sign out",
+  "nav.signOutError": "We couldn't sign you out. Try again in a moment.",
   "nav.signInWithGitHub": "Sign in with GitHub",
   "nav.language": "Language",
 
@@ -44,7 +45,9 @@ export const en = {
   "privacy.keeps.page":
     "From your page: name, bio, mood, links, featured repositories, language and settings.",
   "privacy.keeps.social":
-    "What you do here: scraps and which one each reply answers, friendships and requests, compliments, testimonials, blocks and reports.",
+    "What you do here: scraps and which one each reply answers, friendships and requests, compliments, testimonials, blocks and reports. Also whose request you ignored and whose testimonial you declined, so that asking again does not undo your answer.",
+  "privacy.keeps.erased":
+    "A scrap you delete loses its text; who wrote to whom, and when, stays. A report keeps a copy of the reported text only until a moderator decides. After that, what stays of a testimonial is a code that cannot be read, so the same text is not reported twice.",
   "privacy.keeps.invites":
     "If someone invites you before you join: your GitHub number, username, name and photo, until you join or they cancel the invite.",
   "privacy.keeps.session":
@@ -65,7 +68,7 @@ export const en = {
     "Nobody else. No ads, no analytics, and no data is sold or handed over.",
   "privacy.leave": "Take it along, or leave",
   "privacy.leave.export":
-    "You can download everything Gitkut keeps about you in one file.",
+    "You can download what Gitkut keeps about you in one file. It leaves out what other people did in silence, such as blocking you, and the text of what others wrote and you reported.",
   "privacy.leave.delete":
     "You can delete your account yourself. Your page, your friendships and the scraps and testimonials you wrote are deleted right away.",
   "privacy.leave.traces":
@@ -353,6 +356,7 @@ export const en = {
   "home.yourPage": "Your page",
   "home.yourPage.hint": "This is the link to share. Anyone can open it.",
   "home.error.title": "We couldn't load your home",
+  "page.error.title": "We couldn't load this page",
   "home.error.body": "Gitkut had trouble reaching its API. Try again in a moment.",
   "home.error.retry": "Try again",
   "home.friendRequests": (p: { count: number }) =>
@@ -430,6 +434,8 @@ export const en = {
     "You have sent many friend requests today. Try again tomorrow.",
   "friendship.error.notAllowed": "You cannot do this on that page.",
   "friendship.error.generic": "That did not work. Try again in a moment.",
+  "friendship.loadError": (p: { name: string }) =>
+    `We couldn't check if you and ${p.name} are friends`,
 
   "compliments.title": "What friends say",
   "compliments.leave": "Leave a compliment",
@@ -748,6 +754,7 @@ export const ptBR: Translation = {
   "nav.refresh": "Atualizar",
   "nav.signIn": "Entrar",
   "nav.signOut": "Sair",
+  "nav.signOutError": "Não deu para sair. Tente de novo daqui a pouco.",
   "nav.signInWithGitHub": "Entrar com o GitHub",
   "nav.language": "Idioma",
 
@@ -773,7 +780,9 @@ export const ptBR: Translation = {
   "privacy.keeps.page":
     "Da sua página: nome, bio, humor, links, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
-    "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, depoimentos, bloqueios e denúncias.",
+    "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, depoimentos, bloqueios e denúncias. Também de quem você ignorou o pedido e de quem recusou o depoimento, para que pedir de novo não desfaça a sua resposta.",
+  "privacy.keeps.erased":
+    "Um recado que você apaga perde o texto; fica quem escreveu para quem, e quando. Uma denúncia guarda uma cópia do texto denunciado só até um moderador decidir. Depois disso, o que fica de um depoimento é um código que não dá para ler, para o mesmo texto não ser denunciado duas vezes.",
   "privacy.keeps.invites":
     "Se alguém convidar você antes de você entrar: seu número, usuário, nome e foto do GitHub, até você entrar ou a pessoa cancelar o convite.",
   "privacy.keeps.session":
@@ -794,7 +803,7 @@ export const ptBR: Translation = {
     "Mais ninguém. Sem anúncios, sem ferramentas de análise, e nenhum dado é vendido ou repassado.",
   "privacy.leave": "Levar seus dados ou sair",
   "privacy.leave.export":
-    "Você pode baixar num arquivo tudo o que o Gitkut guarda sobre você.",
+    "Você pode baixar num arquivo o que o Gitkut guarda sobre você. Ficam de fora o que outras pessoas fizeram em silêncio, como bloquear você, e o texto do que outros escreveram e você denunciou.",
   "privacy.leave.delete":
     "Você mesmo pode excluir sua conta. Sua página, suas amizades e os recados e depoimentos que você escreveu são apagados na hora.",
   "privacy.leave.traces":
@@ -1078,6 +1087,7 @@ export const ptBR: Translation = {
   "home.yourPage": "Sua página",
   "home.yourPage.hint": "Este é o link para compartilhar. Qualquer pessoa pode abrir.",
   "home.error.title": "Não deu para carregar o seu início",
+  "page.error.title": "Não deu para carregar esta página",
   "home.error.body":
     "O Gitkut teve um problema para falar com a própria API. Tente de novo daqui a pouco.",
   "home.error.retry": "Tentar de novo",
@@ -1154,6 +1164,7 @@ export const ptBR: Translation = {
     "Você mandou muitos pedidos de amizade hoje. Tente de novo amanhã.",
   "friendship.error.notAllowed": "Você não pode fazer isso nesta página.",
   "friendship.error.generic": "Não deu certo. Tente de novo daqui a pouco.",
+  "friendship.loadError": (p) => `Não deu para ver se você e ${p.name} são amigos`,
 
   "compliments.title": "O que os amigos dizem",
   "compliments.leave": "Deixe um elogio",

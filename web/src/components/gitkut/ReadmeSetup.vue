@@ -2,11 +2,12 @@
 import { BookOpen, ExternalLink } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
 import { NEW_README_REPO_URL, readmeRepoUrl } from "../../utils/readme";
+import { useSettingControl } from "../../utils/settingControl";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
 
 // How someone gets a README on their page. It is written on GitHub, not here.
-defineProps<{
+const props = defineProps<{
   username: string;
   /** They have one, and it is on their page. */
   exists: boolean;
@@ -20,6 +21,11 @@ defineProps<{
 defineEmits<{ setShown: [value: boolean] }>();
 
 const { t } = useGitkutI18n();
+// Ticked as clicked while it is saved; back as it was if that fails.
+const box = useSettingControl(
+  () => props.shown,
+  () => Boolean(props.saving),
+);
 </script>
 
 <template>
@@ -30,8 +36,8 @@ const { t } = useGitkutI18n();
     <label class="flex w-fit items-center gap-2 text-sm font-bold">
       <input
         class="gitkut-focus h-4 w-4 accent-gitkut-primary"
+        v-model="box"
         type="checkbox"
-        :checked="shown"
         :disabled="saving"
         @change="$emit('setShown', ($event.target as HTMLInputElement).checked)"
       />

@@ -67,6 +67,7 @@ useSeoMeta({
     :profile="profile.profile"
     :me="me"
     :friendship="friendship.control.value"
+    :friendship-failure="friendship.failure.value"
     :loading="signingOut"
     @accept="accept"
     @login="accept"
