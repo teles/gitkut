@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.20.0
+
+Released on 2026-12-24.
+
+### Features
+
+- **web**: open the Gitkut blog, with the first post ([ebfe8f4](https://github.com/teles/gitkut/commit/ebfe8f46e2b894b1ea1bed877cff309630a95ee5))
+- let owners turn off the README on their page ([555ec71](https://github.com/teles/gitkut/commit/555ec713133201ceb4f8a767c4efc40c38c8dd09))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.19.0...v0.20.0)
+
 ## v0.19.0
 
 Released on 2026-12-23.
