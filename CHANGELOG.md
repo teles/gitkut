@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.21.0
+
+Released on 2026-12-24.
+
+### Features
+
+- **web**: help search engines find and understand the blog ([b776804](https://github.com/teles/gitkut/commit/b7768041c1e86eb30c2453d628a1f533dc18600e))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.20.0...v0.21.0)
+
 ## v0.20.0
 
 Released on 2026-12-24.
