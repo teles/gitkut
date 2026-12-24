@@ -20,6 +20,7 @@ disappear when GitHub does not answer.
 The README of a public repository named `.gitkut` shows on its owner's profile. Changes take up to 10
 minutes, or appear right away when the owner opens "Edit profile". Only a list of allowed elements is
 kept, and very long READMEs are cut. An owner who has none sees a suggestion there, with an example to copy.
+It is on by default, and the owner can turn it off in "Edit profile". While it is off, GitHub is not asked for it.
 
 ### First steps
 

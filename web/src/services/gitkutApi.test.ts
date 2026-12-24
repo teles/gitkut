@@ -15,6 +15,7 @@ import {
   postScrap,
   removeFriendship,
   requestFriendship,
+  setShowReadme,
   setWhoCanWrite,
   toGitkutMe,
 } from "./gitkutApi";
@@ -78,6 +79,7 @@ describe("toGitkutMe", () => {
       scrapsSeenAt: null,
       friendRequests: 0,
       whoCanWrite: "anyone",
+      showReadme: true,
     });
   });
 
@@ -332,6 +334,16 @@ describe("friends", () => {
 
     expect(await setWhoCanWrite("friends", "https://api.test")).toBe("friends");
     expect(await requests[0]?.json()).toEqual({ whoCanWrite: "friends" });
+  });
+
+  it("saves whether the README shows on the page", async () => {
+    const requests = mockApi(
+      "/api/profile/readme",
+      Response.json({ showReadme: false }),
+    );
+
+    expect(await setShowReadme(false, "https://api.test")).toBe(false);
+    expect(await requests[0]?.json()).toEqual({ show: false });
   });
 });
 

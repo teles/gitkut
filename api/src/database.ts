@@ -30,6 +30,8 @@ export type GitkutProfileRecord = {
   scrapsSeenAt: string | null;
   /** Who may write on their scrapbook. */
   scrapsPolicy: ScrapsPolicy;
+  /** Whether the README of their .gitkut repository shows on their page. */
+  showReadme: boolean;
   /** The language they use Gitkut in; null until it is known. */
   locale: ProfileLocale | null;
 };
@@ -67,6 +69,7 @@ type GitkutProfileRow = {
   github_synced_at: string;
   scraps_seen_at: string | null;
   scraps_policy: string;
+  show_readme: number;
   locale: string | null;
 };
 
@@ -93,6 +96,7 @@ const PROFILE_COLUMNS = `
   profiles.is_public,
   profiles.scraps_seen_at,
   profiles.scraps_policy,
+  profiles.show_readme,
   profiles.locale,
   profiles.created_at AS profile_created_at,
   profiles.updated_at AS profile_updated_at
@@ -349,6 +353,7 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     githubSyncedAt: row.github_synced_at,
     scrapsSeenAt: row.scraps_seen_at,
     scrapsPolicy: row.scraps_policy === "friends" ? "friends" : "anyone",
+    showReadme: row.show_readme === 1,
     locale: isProfileLocale(row.locale) ? row.locale : null,
   };
 }
@@ -361,6 +366,17 @@ export async function setScrapsPolicy(
   await db
     .prepare("UPDATE profiles SET scraps_policy = ?2 WHERE user_id = ?1")
     .bind(userId, policy)
+    .run();
+}
+
+export async function setShowReadme(
+  db: D1Database,
+  userId: string,
+  show: boolean,
+): Promise<void> {
+  await db
+    .prepare("UPDATE profiles SET show_readme = ?2 WHERE user_id = ?1")
+    .bind(userId, show ? 1 : 0)
     .run();
 }
 

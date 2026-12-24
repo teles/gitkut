@@ -147,7 +147,7 @@ useSeoMeta({
     :featured-repos="profile.featuredRepos"
     :repo-stats="profile.repoStats"
     :readme="readmeRequest.data.value?.readme"
-    :readme-missing="readmeRequest.data.value?.missing"
+    :readme-missing="readmeRequest.data.value?.missing && me?.showReadme !== false"
     :me="me"
     :scrap-actions="scrapbook.actions"
     :posting="posting"

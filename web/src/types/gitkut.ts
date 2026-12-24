@@ -25,6 +25,8 @@ export type GitkutMe = GitkutUser & {
   /** Friend requests waiting for their answer. */
   friendRequests: number;
   whoCanWrite: WhoCanWrite;
+  /** Whether the README of their .gitkut repository shows on their page. */
+  showReadme: boolean;
   /**
    * The language the API remembers for them: null when it knows none yet, and
    * missing from an API one release behind.

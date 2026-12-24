@@ -36,6 +36,9 @@ const props = withDefaults(
     apiUrl: string;
     /** They have a README on their page. */
     hasReadme?: boolean;
+    savingReadme?: boolean;
+    /** An already translated message about turning the README on or off. */
+    readmeError?: string;
     /** Changes when the profile does, for the preview of the badges. */
     version: number;
     saving?: boolean;
@@ -43,7 +46,14 @@ const props = withDefaults(
     error?: string;
     loading?: boolean;
   }>(),
-  { hasReadme: false, saving: false, error: "", loading: false },
+  {
+    hasReadme: false,
+    savingReadme: false,
+    readmeError: "",
+    saving: false,
+    error: "",
+    loading: false,
+  },
 );
 
 const emit = defineEmits<{
@@ -51,6 +61,8 @@ const emit = defineEmits<{
   cancel: [];
   /** Whether leaving now would lose something. */
   dirty: [value: boolean];
+  /** Saved at once, apart from the rest of the page. */
+  setShowReadme: [value: boolean];
   logout: [];
 }>();
 
@@ -246,7 +258,14 @@ function save() {
         </aside>
 
         <div id="gitkut-readme" class="scroll-mt-24 lg:col-span-8">
-          <ReadmeSetup :username="profile.username" :exists="hasReadme" />
+          <ReadmeSetup
+            :username="profile.username"
+            :exists="hasReadme"
+            :shown="me.showReadme"
+            :saving="savingReadme"
+            :error="readmeError"
+            @set-shown="$emit('setShowReadme', $event)"
+          />
         </div>
 
         <div id="readme" class="scroll-mt-24 lg:col-span-8">

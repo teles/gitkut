@@ -9,6 +9,7 @@ import {
   getReadme,
   getRepos,
   saveProfile,
+  setShowReadme,
 } from "../../services/gitkutApi";
 import type { GitkutProfileDraft } from "../../types/gitkut";
 import { profileErrorKey } from "../../utils/profileEditor";
@@ -64,6 +65,42 @@ async function save(draft: GitkutProfileDraft) {
   }
 }
 
+const savingReadme = ref(false);
+const readmeError = ref("");
+
+async function changeShowReadme(show: boolean) {
+  savingReadme.value = true;
+  readmeError.value = "";
+
+  try {
+    const showReadme = await setShowReadme(show, session.apiUrl);
+    // While it was off, nobody looked for the README.
+    const readme = showReadme
+      ? await getReadme(me.value?.slug ?? "", {
+          apiUrl: session.apiUrl,
+          refresh: true,
+        }).catch(() => null)
+      : null;
+
+    if (data.value) {
+      data.value = { ...data.value, hasReadme: readme !== null };
+    }
+
+    if (me.value) {
+      me.value = { ...me.value, showReadme };
+    }
+  } catch {
+    readmeError.value = t("readmeSetup.error");
+
+    // Puts the box back as it was.
+    if (me.value) {
+      me.value = { ...me.value };
+    }
+  } finally {
+    savingReadme.value = false;
+  }
+}
+
 function leave() {
   dirty = false;
   window.location.href = `/${data.value?.profile.slug ?? ""}`;
@@ -93,6 +130,8 @@ useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
     :repos="data.repos"
     :api-url="session.apiUrl"
     :has-readme="data.hasReadme"
+    :saving-readme="savingReadme"
+    :readme-error="readmeError"
     :version="version"
     :saving="saving"
     :error="saveError"
@@ -100,6 +139,7 @@ useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
     @save="save"
     @cancel="leave"
     @dirty="dirty = $event"
+    @set-show-readme="changeShowReadme"
     @logout="signOut"
   />
 

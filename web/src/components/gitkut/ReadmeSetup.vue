@@ -10,7 +10,14 @@ defineProps<{
   username: string;
   /** They have one, and it is on their page. */
   exists: boolean;
+  /** They want it on their page. Off, Gitkut does not even look for it. */
+  shown: boolean;
+  saving?: boolean;
+  /** An already translated message about the last change. */
+  error?: string;
 }>();
+
+defineEmits<{ setShown: [value: boolean] }>();
 
 const { t } = useGitkutI18n();
 </script>
@@ -20,11 +27,32 @@ const { t } = useGitkutI18n();
     <template #icon>
       <BookOpen class="h-5 w-5 text-gitkut-primary" />
     </template>
-    <p class="text-sm leading-6 text-gitkut-muted">
-      {{ exists ? t("readmeSetup.exists") : t("readmeSetup.body") }}
+    <label class="flex w-fit items-center gap-2 text-sm font-bold">
+      <input
+        class="gitkut-focus h-4 w-4 accent-gitkut-primary"
+        type="checkbox"
+        :checked="shown"
+        :disabled="saving"
+        @change="$emit('setShown', ($event.target as HTMLInputElement).checked)"
+      />
+      {{ t("readmeSetup.show") }}
+    </label>
+    <p v-if="error" class="mt-2 text-sm text-gitkut-primaryDark" role="alert">
+      {{ error }}
     </p>
-    <p class="mt-1 text-xs text-gitkut-muted">{{ t("readmeSetup.delay") }}</p>
-    <div class="mt-3">
+    <p class="mt-2 text-sm leading-6 text-gitkut-muted" role="status">
+      {{
+        !shown
+          ? t("readmeSetup.off")
+          : exists
+            ? t("readmeSetup.exists")
+            : t("readmeSetup.body")
+      }}
+    </p>
+    <p v-if="shown" class="mt-1 text-xs text-gitkut-muted">
+      {{ t("readmeSetup.delay") }}
+    </p>
+    <div v-if="shown" class="mt-3">
       <RetroButton
         variant="secondary"
         size="sm"

@@ -34,6 +34,7 @@ import {
   isProfileLocale,
   setProfileLocale,
   setScrapsPolicy,
+  setShowReadme,
   syncGitHubUserWithD1,
   updateGitHubUser,
   type GitkutProfileRecord,
@@ -310,6 +311,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         "/api/me",
         "/api/profile",
         "/api/profile/language",
+        "/api/profile/readme",
         "/api/profiles/:slug",
         "/api/profiles/:slug/readme",
         "/api/profiles/:slug/card.png",
@@ -531,6 +533,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       scrapsSeenAt: profile.scrapsSeenAt,
       friendRequests,
       whoCanWrite: profile.scrapsPolicy,
+      showReadme: profile.showReadme,
       locale: profile.locale,
       moderator: isModerator(profile),
     });
@@ -683,6 +686,11 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
 
     if (asksFresh) {
       c.header("Cache-Control", "no-store");
+    }
+
+    // The owner turned it off: GitHub is not even asked.
+    if (!profile.showReadme) {
+      return c.json({ readme: null });
     }
 
     const readme = await loadReadme({
@@ -1214,6 +1222,28 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     await setScrapsPolicy(database(c), user.userId, whoCanWrite);
 
     return c.json({ whoCanWrite });
+  });
+
+  // Whether the README of the owner's .gitkut repository shows on their page.
+  app.post("/api/profile/readme", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const { show } = await readJsonBody(c);
+
+    if (typeof show !== "boolean") {
+      return c.json(
+        { error: "show must be true or false.", code: "invalid_setting" },
+        400,
+      );
+    }
+
+    await setShowReadme(database(c), user.userId, show);
+
+    return c.json({ showReadme: show });
   });
 
   // Remembers the language of the signed-in person, for the image of their page.

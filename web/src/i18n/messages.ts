@@ -548,6 +548,9 @@ Passing by? **Leave me a scrap!**
 
 export type Messages = typeof en;
 export type MessageKey = keyof Messages;
+  "readmeSetup.show": "Show the README of my .gitkut repository",
+  "readmeSetup.off": "It is off. Gitkut does not look for this README or show it.",
+  "readmeSetup.error": "The change was not saved. Try again.",
 export type MessageParams<K extends MessageKey> = Messages[K] extends (
   params: infer P,
 ) => string
@@ -1105,3 +1108,6 @@ export const messages = {
 } satisfies Record<string, Translation>;
 
 export type Locale = keyof typeof messages;
+  "readmeSetup.show": "Mostrar o README do meu repositório .gitkut",
+  "readmeSetup.off": "Está desligado. O Gitkut não busca nem mostra esse README.",
+  "readmeSetup.error": "A mudança não foi salva. Tente de novo.",

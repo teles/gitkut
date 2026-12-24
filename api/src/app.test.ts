@@ -84,6 +84,7 @@ const serializedMe = {
   scrapsSeenAt: null,
   friendRequests: 0,
   whoCanWrite: "anyone",
+  showReadme: true,
   locale: null,
   moderator: false,
 };

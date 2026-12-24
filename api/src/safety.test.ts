@@ -627,3 +627,47 @@ describe("replies to scraps", () => {
     expect(await list(null, "teles")).toEqual([]);
   });
 });
+
+describe("the README of the page", () => {
+  const readme = async () =>
+    (await (await call(null, "GET", "/api/profiles/teles/readme")).json()) as {
+      readme: { nodes: unknown[] } | null;
+    };
+  const setting = async () =>
+    ((await (await call("teles", "GET", "/api/me")).json()) as { showReadme: boolean })
+      .showReadme;
+
+  it("shows until its owner turns it off, and then GitHub is not asked", async () => {
+    const github = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("<p>Oi</p>"));
+
+    expect(await setting()).toBe(true);
+    expect((await readme()).readme?.nodes).toEqual([{ tag: "p", children: ["Oi"] }]);
+
+    const off = await call("teles", "POST", "/api/profile/readme", { show: false });
+
+    expect(await off.json()).toEqual({ showReadme: false });
+    expect(await setting()).toBe(false);
+
+    github.mockClear();
+    expect((await readme()).readme).toBeNull();
+    expect(github).not.toHaveBeenCalled();
+
+    await call("teles", "POST", "/api/profile/readme", { show: true });
+    expect((await readme()).readme).not.toBeNull();
+  });
+
+  it("changes only for who is signed in, and only to on or off", async () => {
+    expect(
+      (await call(null, "POST", "/api/profile/readme", { show: false })).status,
+    ).toBe(401);
+    expect(
+      (await call("mona", "POST", "/api/profile/readme", { show: "no" })).status,
+    ).toBe(400);
+    expect(
+      (await call("mona", "POST", "/api/profile/readme", { show: false })).status,
+    ).toBe(200);
+    expect(await setting()).toBe(true);
+  });
+});

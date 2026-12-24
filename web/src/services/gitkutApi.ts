@@ -385,6 +385,21 @@ export async function setWhoCanWrite(
   return data.whoCanWrite;
 }
 
+/** Shows the README of the signed-in person on their page, or takes it off. */
+export async function setShowReadme(show: boolean, apiUrl?: string): Promise<boolean> {
+  const data = await requestJson<unknown>("/api/profile/readme", {
+    apiUrl,
+    method: "POST",
+    body: { show },
+  });
+
+  if (!isRecord(data) || typeof data.showReadme !== "boolean") {
+    throw new GitkutApiError("Invalid response while saving the setting.");
+  }
+
+  return data.showReadme;
+}
+
 /** Remembers the signed-in person's language, for the image of their page. */
 export async function saveLanguage(locale: Locale, apiUrl?: string): Promise<void> {
   await requestJson<unknown>("/api/profile/language", {
@@ -705,6 +720,7 @@ export function toGitkutMe(value: unknown): GitkutMe | null {
     scrapsSeenAt: typeof extra.scrapsSeenAt === "string" ? extra.scrapsSeenAt : null,
     friendRequests: typeof extra.friendRequests === "number" ? extra.friendRequests : 0,
     whoCanWrite: isWhoCanWrite(extra.whoCanWrite) ? extra.whoCanWrite : "anyone",
+    showReadme: extra.showReadme !== false,
     locale: extra.locale === null || isLocale(extra.locale) ? extra.locale : undefined,
     moderator: extra.moderator === true,
   };

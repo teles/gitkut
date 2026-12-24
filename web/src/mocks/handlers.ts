@@ -156,6 +156,11 @@ export const handlers = [
 
     return HttpResponse.json({ whoCanWrite: body.whoCanWrite ?? "anyone" });
   }),
+  http.post("*/api/profile/readme", async ({ request }) => {
+    const body = (await request.json()) as { show?: boolean };
+
+    return HttpResponse.json({ showReadme: body.show !== false });
+  }),
   http.post("*/auth/logout", () => {
     return HttpResponse.json({ ok: true });
   }),

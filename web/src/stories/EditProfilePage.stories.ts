@@ -33,3 +33,8 @@ export const NothingChosen: Story = {
 export const GitHubUnavailable: Story = {
   args: { ...Default.args, repos: [] },
 };
+
+/** They keep the README of their .gitkut repository off their page. */
+export const ReadmeOff: Story = {
+  args: { ...Default.args, me: { ...gitkutMeFixture, showReadme: false } },
+};

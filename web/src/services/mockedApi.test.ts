@@ -33,6 +33,7 @@ import {
   saveProfile,
   setBlocked,
   setScrapOnReadme,
+  setShowReadme,
   setWhoCanWrite,
 } from "./gitkutApi";
 
@@ -65,6 +66,7 @@ describe("the mocked API", () => {
       "giveCompliments",
       () => giveCompliments(slug, { trusty: 3, cool: 0, sexy: 1 }, apiUrl),
     ],
+    ["setShowReadme", () => setShowReadme(true, apiUrl)],
     ["setWhoCanWrite", () => setWhoCanWrite("friends", apiUrl)],
   ])("answers %s", async (_name, call) => {
     expect(await call()).toBeTruthy();
