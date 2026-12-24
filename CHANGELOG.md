@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.23.0
+
+Released on 2026-12-24.
+
+### Features
+
+- let people show links to their other pages ([458be1c](https://github.com/teles/gitkut/commit/458be1c4a9aecbebdd187bb61246aa0627bc2284))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.22.0...v0.23.0)
+
 ## v0.22.0
 
 Released on 2026-12-24.
