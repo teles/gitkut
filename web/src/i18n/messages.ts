@@ -311,6 +311,31 @@ export const en = {
   "pagination.showing": (p: { from: number; to: number; total: number }) =>
     `showing ${p.from}-${p.to} of ${p.total}`,
 
+  "blog.title": "The Gitkut blog",
+  "blog.lead":
+    "What changed, why it changed and what comes next. No algorithm: newest first.",
+  "blog.read": "Read the post",
+  "blog.draft": "Draft",
+  "blog.empty": "Nothing here yet.",
+  "blog.error": "The blog could not be loaded. Try again in a moment.",
+  "blog.missing": "There is no such post",
+  "blog.missing.body": "It may have changed address. The blog has all the others.",
+  "blog.about": "About the blog",
+  "blog.about.body": "Where Gitkut tells its news, straight from who makes it.",
+  "blog.subjects": "Subjects",
+  "blog.subject.all": "Everything",
+  "blog.subject.news": "What's new",
+  "blog.subject.notices": "Announcements",
+  "blog.subject.backstage": "Behind the scenes",
+  "blog.follow": "Follow along",
+  "blog.code": "Code on GitHub",
+  "blog.breadcrumb": "Where you are",
+  "blog.author": "Makes Gitkut",
+  "blog.scrap": (p: { name: string }) => `Leave ${p.name} a scrap`,
+  "blog.others": "Other posts",
+  "blog.older": "Previous post",
+  "blog.newer": "Next post",
+  "home.blog": "From the blog:",
   "home.fortune": "Today's fortune:",
   "home.newScraps": (p: { count: number }) => `New scraps (${p.count})`,
   "home.latestScraps": "Latest scraps",
@@ -523,6 +548,9 @@ Passing by? **Leave me a scrap!**
   "readmeSetup.title": "A README on your page",
   "readmeSetup.body":
     "Create a public repository named .gitkut with a README.md in it. It shows on your page, below your bio, with pictures, lists and links.",
+  "readmeSetup.show": "Show the README of my .gitkut repository",
+  "readmeSetup.off": "It is off. Gitkut does not look for this README or show it.",
+  "readmeSetup.error": "The change was not saved. Try again.",
   "readmeSetup.exists": "The README of your .gitkut repository is on your page.",
   "readmeSetup.delay": "Changes on GitHub take up to 10 minutes to show here.",
   "readmeSetup.create": "Create it on GitHub",
@@ -548,9 +576,6 @@ Passing by? **Leave me a scrap!**
 
 export type Messages = typeof en;
 export type MessageKey = keyof Messages;
-  "readmeSetup.show": "Show the README of my .gitkut repository",
-  "readmeSetup.off": "It is off. Gitkut does not look for this README or show it.",
-  "readmeSetup.error": "The change was not saved. Try again.",
 export type MessageParams<K extends MessageKey> = Messages[K] extends (
   params: infer P,
 ) => string
@@ -868,6 +893,32 @@ export const ptBR: Translation = {
   "pagination.page": (p) => `página ${p.page} de ${p.pages}`,
   "pagination.showing": (p) => `mostrando ${p.from}-${p.to} de ${p.total}`,
 
+  "blog.title": "Blog do Gitkut",
+  "blog.lead":
+    "O que mudou, por que mudou e o que vem por aí. Sem algoritmo: do mais novo para o mais antigo.",
+  "blog.read": "Ler o post",
+  "blog.draft": "Rascunho",
+  "blog.empty": "Nada por aqui ainda.",
+  "blog.error": "Não deu para carregar o blog. Tente de novo daqui a pouco.",
+  "blog.missing": "Esse post não existe",
+  "blog.missing.body":
+    "Ele pode ter mudado de endereço. No blog estão todos os outros.",
+  "blog.about": "Sobre o blog",
+  "blog.about.body": "O espaço oficial do Gitkut, direto de quem faz.",
+  "blog.subjects": "Assuntos",
+  "blog.subject.all": "Tudo",
+  "blog.subject.news": "Novidades",
+  "blog.subject.notices": "Comunicados",
+  "blog.subject.backstage": "Bastidores",
+  "blog.follow": "Acompanhe",
+  "blog.code": "Código no GitHub",
+  "blog.breadcrumb": "Onde você está",
+  "blog.author": "Faz o Gitkut",
+  "blog.scrap": (p) => `Deixe um recado para ${p.name}`,
+  "blog.others": "Outros posts",
+  "blog.older": "Post anterior",
+  "blog.newer": "Próximo post",
+  "home.blog": "No blog:",
   "home.fortune": "Sorte de hoje:",
   "home.newScraps": (p) => `Recados novos (${p.count})`,
   "home.latestScraps": "Últimos recados",
@@ -1079,6 +1130,9 @@ Passou por aqui? **Deixa um recado!**
   "readmeSetup.title": "Um README na sua página",
   "readmeSetup.body":
     "Crie um repositório público chamado .gitkut com um README.md. Ele aparece na sua página, abaixo da bio, com imagens, listas e links.",
+  "readmeSetup.show": "Mostrar o README do meu repositório .gitkut",
+  "readmeSetup.off": "Está desligado. O Gitkut não busca nem mostra esse README.",
+  "readmeSetup.error": "A mudança não foi salva. Tente de novo.",
   "readmeSetup.exists": "O README do seu repositório .gitkut está na sua página.",
   "readmeSetup.delay":
     "O que você muda no GitHub leva até 10 minutos para aparecer aqui.",
@@ -1108,6 +1162,3 @@ export const messages = {
 } satisfies Record<string, Translation>;
 
 export type Locale = keyof typeof messages;
-  "readmeSetup.show": "Mostrar o README do meu repositório .gitkut",
-  "readmeSetup.off": "Está desligado. O Gitkut não busca nem mostra esse README.",
-  "readmeSetup.error": "A mudança não foi salva. Tente de novo.",

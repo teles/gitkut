@@ -66,7 +66,10 @@ const friendList = useFriendList({
   own: true,
 });
 
-await Promise.all([scrapbook.ready, statsRequest, friendList.ready]);
+// Without it the page is complete all the same.
+const blogRequest = useFetch("/api/blog", { query: { lang: locale } });
+
+await Promise.all([scrapbook.ready, statsRequest, friendList.ready, blogRequest]);
 
 const { data: scraps, failed: scrapsFailed } = scrapbook;
 const { data: friends, failed: friendsFailed } = friendList;
@@ -137,6 +140,7 @@ useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
     :reported="scrapbook.reported.value"
     :friends="friends ?? null"
     :friends-failed="friendsFailed"
+    :latest-post="blogRequest.data.value?.[0] ?? null"
     :loading="loading"
     @refresh="refreshHome"
     @logout="signOut"

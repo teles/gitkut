@@ -94,6 +94,13 @@ language. The scraps card is a quote with one scrap, a conversation with two or 
 to write with none. A scrap leaves the card when it is deleted or moderated, or when its author is
 blocked or deletes their account. GitHub keeps its own copy of images, so changes can take a while.
 
+## Blog
+
+News and announcements about Gitkut, at `/blog`, in both languages. Newest first, with three subjects: what's
+new, announcements and behind the scenes. There is an RSS feed for each language, and the home of whoever is
+signed in links to the latest post. A link with `?lang=` opens in that language. How to write a post is in
+[development.md](development.md#writing-a-blog-post).
+
 ## Safety
 
 - **Block:** the two people can no longer interact.

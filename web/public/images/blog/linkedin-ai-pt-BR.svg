@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="206" viewBox="0 0 480 206" font-family="Arial, Helvetica, sans-serif">
+<rect width="480" height="206" rx="10" fill="#ffffff"/>
+<text x="20" y="36" font-size="19" font-weight="700" fill="#111c2c">Mais posts do LinkedIn parecem de IA</text>
+<text x="20" y="60" font-size="15" fill="#535f70">Posts longos classificados como &quot;provável IA&quot;</text>
+<text x="20" y="100" font-size="16" fill="#111c2c">Outubro de 2024</text>
+<path d="M20 108h195.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-195.8z" fill="#8da3c4"/>
+<text x="228.8" y="125" font-size="17" font-weight="700" fill="#111c2c">54%</text>
+<text x="20" y="158" font-size="16" fill="#111c2c">Julho de 2026</text>
+<path d="M20 166h296.4a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-296.4z" fill="#a03b56"/>
+<text x="329.4" y="183" font-size="17" font-weight="700" fill="#111c2c">81%</text>
+</svg>

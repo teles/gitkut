@@ -9,6 +9,7 @@ import type {
   GitkutScrap,
   ScrapActions,
 } from "../../types/gitkut";
+import { blogPostPath, type BlogPostSummary } from "../../utils/blog";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import { scrapbookPath } from "../../utils/scraps";
 import RetroAvatar from "../retro/RetroAvatar.vue";
@@ -41,10 +42,13 @@ const props = withDefaults(
     /** The person's first friends, A to Z. */
     friends?: GitkutFriendPage | null;
     friendsFailed?: boolean;
+    /** The newest post of the blog. */
+    latestPost?: BlogPostSummary | null;
   }>(),
   {
     friends: null,
     friendsFailed: false,
+    latestPost: null,
     totalScraps: undefined,
     scrapsFailed: false,
     reported: false,
@@ -143,6 +147,16 @@ const scrapsTitle = computed(() =>
             <strong class="font-bold">{{ t("home.fortune") }}</strong>
             {{ fortune }}
           </span>
+        </p>
+
+        <p v-if="latestPost" class="px-1 text-sm text-gitkut-muted">
+          <strong class="font-bold">{{ t("home.blog") }}</strong>
+          {{ " " }}
+          <a
+            class="gitkut-focus rounded font-bold text-gitkut-primary hover:underline"
+            :href="blogPostPath(latestPost.slug)"
+            >{{ latestPost.title }}</a
+          >
         </p>
 
         <RetroCard :title="scrapsTitle">

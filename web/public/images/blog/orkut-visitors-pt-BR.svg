@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="264" viewBox="0 0 480 264" font-family="Arial, Helvetica, sans-serif">
+<rect width="480" height="264" rx="10" fill="#ffffff"/>
+<text x="20" y="36" font-size="19" font-weight="700" fill="#111c2c">O Orkut foi brasileiro até o fim</text>
+<text x="20" y="60" font-size="15" fill="#535f70">Parcela dos visitantes em 2014, por país</text>
+<text x="20" y="100" font-size="16" fill="#111c2c">Brasil</text>
+<path d="M20 108h314.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-314.8z" fill="#a03b56"/>
+<text x="347.8" y="125" font-size="17" font-weight="700" fill="#111c2c">51,7%</text>
+<text x="20" y="158" font-size="16" fill="#111c2c">Índia</text>
+<path d="M20 166h78.0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-78.0z" fill="#8da3c4"/>
+<text x="111.0" y="183" font-size="17" font-weight="700" fill="#111c2c">13,3%</text>
+<text x="20" y="216" font-size="16" fill="#111c2c">Resto do mundo</text>
+<path d="M20 224h211.8a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-211.8z" fill="#8da3c4"/>
+<text x="244.8" y="241" font-size="17" font-weight="700" fill="#111c2c">35,0%</text>
+</svg>

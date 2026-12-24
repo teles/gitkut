@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 export default defineNuxtConfig({
   ssr: true,
   srcDir: "src/",
@@ -25,6 +27,13 @@ export default defineNuxtConfig({
     // The mock service worker is only registered by the dev server and by
     // Storybook, so builds must not publish it.
     ignore: ["**/mockServiceWorker.js"],
+    // The posts of the blog, for the server to read.
+    serverAssets: [
+      {
+        baseName: "blog",
+        dir: fileURLToPath(new URL("./content/blog", import.meta.url)),
+      },
+    ],
   },
   postcss: {
     plugins: {

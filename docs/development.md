@@ -70,3 +70,26 @@ pnpm test
 
 Every text of the interface goes in `web/src/i18n/messages.ts`, in both languages, and is read with
 `useGitkutI18n()`.
+
+## Writing a blog post
+
+A post is a folder in `web/content/blog`, named with its date and address, with one Markdown file for each
+language: `2026-12-23-why-gitkut/pt-BR.md` and `en.md` are at `/blog/why-gitkut`. The details go at the top:
+
+```yaml
+---
+title: "Por que estou fazendo uma rede social old school"
+summary: "One sentence, for lists, shared links and RSS."
+subject: backstage # or news, notices
+cover: /images/blog/example.png # optional, from web/public
+coverAlt: "What the picture shows" # required with a cover
+draft: true # remove it to publish
+---
+```
+
+- Leave out the comments: they are only here to explain.
+- Only the dev server shows drafts. The files themselves are public, like the rest of the repository.
+- A quote (`>`) becomes a yellow note.
+- A line in italics right after a picture becomes its caption.
+- The tests check that every post is complete in both languages and that its pictures exist.
+- A `docs:` commit publishes a post without releasing a new version.
