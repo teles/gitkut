@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.22.0
+
+Released on 2026-12-24.
+
+### Features
+
+- let friends write testimonials, with optional help ([99e33e8](https://github.com/teles/gitkut/commit/99e33e88ffa2521d7ec86c82e6d463d4b15a937f))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.21.0...v0.22.0)
+
 ## v0.21.0
 
 Released on 2026-12-24.
