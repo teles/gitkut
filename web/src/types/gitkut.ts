@@ -60,6 +60,8 @@ export type GitkutProfile = {
   gitkutBio: string | null;
   mood: string;
   currentlyHackingOn: string | null;
+  /** Where else to find them. Missing from an API one release behind. */
+  links?: string[];
   theme: string;
   isPublic: boolean;
   /** Missing from an API one release behind, which means "anyone". */
@@ -103,6 +105,7 @@ export type GitkutEditableProfile = {
   mood: string;
   currentlyHackingOn: string | null;
   featuredRepos: { id: number; name: string }[];
+  links: string[];
 };
 
 /** What the edit page saves. An empty name or bio shows the GitHub one. */
@@ -112,6 +115,7 @@ export type GitkutProfileDraft = {
   mood: string;
   currentlyHackingOn: string;
   featuredRepoIds: number[];
+  links: string[];
 };
 
 export type GitkutScrap = {

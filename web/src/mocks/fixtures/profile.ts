@@ -6,6 +6,7 @@ export const gitkutProfileFixture: GitkutProfile = {
   gitkutBio: "Software Engineer / Frontend Developer",
   mood: "Hacking",
   currentlyHackingOn: "awesome-seo",
+  links: ["https://www.linkedin.com/in/telesdev/", "https://teles.dev.br/"],
   theme: "classic-blue",
   isPublic: true,
   createdAt: "2026-05-10T17:33:47.240Z",
@@ -29,4 +30,5 @@ export const gitkutEditableProfileFixture: GitkutEditableProfile = {
     { id: 43190948, name: "awesome-seo" },
     { id: 102418366, name: "array-mixer" },
   ],
+  links: ["https://www.linkedin.com/in/telesdev/", "https://teles.dev.br/"],
 };

@@ -134,6 +134,8 @@ export async function saveProfile(
   userId: string,
   texts: ProfileTexts,
   featuredRepos: FeaturedRepo[],
+  /** Undefined leaves the ones they have. */
+  links?: string[],
 ): Promise<void> {
   const now = new Date().toISOString();
 
@@ -146,7 +148,8 @@ export async function saveProfile(
             gitkut_bio = ?3,
             mood = ?4,
             currently_hacking_on = ?5,
-            updated_at = ?6
+            updated_at = ?6,
+            links = COALESCE(?7, links)
         WHERE user_id = ?1
       `,
       )
@@ -157,6 +160,7 @@ export async function saveProfile(
         texts.mood,
         texts.currentlyHackingOn,
         now,
+        links ? JSON.stringify(links) : null,
       ),
     db.prepare("DELETE FROM featured_repos WHERE user_id = ?1").bind(userId),
     ...featuredRepos.map((repo, position) =>

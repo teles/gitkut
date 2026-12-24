@@ -33,7 +33,7 @@ export const en = {
   "privacy.hint.link": "How we treat your data",
   "privacy.github": "What Gitkut sees on GitHub",
   "privacy.github.reads":
-    "Your public profile, your public repositories, and who you follow and who follows you. We ask GitHub for no extra permission.",
+    "Your public profile, with the links you show there, your public repositories, and who you follow and who follows you. We ask GitHub for no extra permission.",
   "privacy.github.never":
     "It cannot see private repositories, private code or your password, and it cannot change anything on your GitHub.",
   "privacy.github.token":
@@ -42,7 +42,7 @@ export const en = {
   "privacy.keeps.github":
     "From GitHub: your account number, username, name, photo, bio, location, when the account was created, and how many repositories, followers and people followed you have.",
   "privacy.keeps.page":
-    "From your page: name, bio, mood, featured repositories, language and settings.",
+    "From your page: name, bio, mood, links, featured repositories, language and settings.",
   "privacy.keeps.social":
     "What you do here: scraps and which one each reply answers, friendships and requests, compliments, testimonials, blocks and reports.",
   "privacy.keeps.invites":
@@ -205,6 +205,14 @@ export const en = {
   "editProfile.repos.removeNamed": (p: { name: string }) => `Remove ${p.name}`,
   "editProfile.repos.up": (p: { name: string }) => `Move ${p.name} up`,
   "editProfile.repos.down": (p: { name: string }) => `Move ${p.name} down`,
+  "links.title": "Around the web",
+  "links.hint":
+    "Your site, your blog, your profiles elsewhere. Any valid address works, and the best-known sites get an icon of their own.",
+  "links.address": "Address",
+  "links.invalid":
+    "This does not look like the address of a site. Try something like dev.to/ana.",
+  "links.suggestions": "Already on your GitHub profile:",
+  "links.count": (p: { count: number; max: number }) => `${p.count} of ${p.max}`,
   "editProfile.github": "From GitHub",
   "editProfile.github.followers": (p: { count: string }) => `${p.count} followers`,
   "editProfile.github.body":
@@ -754,7 +762,7 @@ export const ptBR: Translation = {
   "privacy.hint.link": "Como cuidamos dos seus dados",
   "privacy.github": "O que o Gitkut vê no GitHub",
   "privacy.github.reads":
-    "Seu perfil público, seus repositórios públicos, quem você segue e quem segue você. Não pedimos nenhuma permissão extra ao GitHub.",
+    "Seu perfil público, com os links que você mostra lá, seus repositórios públicos, quem você segue e quem segue você. Não pedimos nenhuma permissão extra ao GitHub.",
   "privacy.github.never":
     "Ele não vê repositórios privados, código privado nem sua senha, e não consegue mudar nada no seu GitHub.",
   "privacy.github.token":
@@ -763,7 +771,7 @@ export const ptBR: Translation = {
   "privacy.keeps.github":
     "Do GitHub: número da conta, usuário, nome, foto, bio, localização, data de criação da conta e quantos repositórios, seguidores e pessoas seguidas você tem.",
   "privacy.keeps.page":
-    "Da sua página: nome, bio, humor, repositórios em destaque, idioma e configurações.",
+    "Da sua página: nome, bio, humor, links, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
     "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, depoimentos, bloqueios e denúncias.",
   "privacy.keeps.invites":
@@ -927,6 +935,13 @@ export const ptBR: Translation = {
   "editProfile.repos.removeNamed": (p) => `Remover ${p.name}`,
   "editProfile.repos.up": (p) => `Mover ${p.name} para cima`,
   "editProfile.repos.down": (p) => `Mover ${p.name} para baixo`,
+  "links.title": "Pela web",
+  "links.hint":
+    "Seu site, seu blog, seus perfis por aí. Vale qualquer endereço válido, e os sites mais conhecidos ganham um ícone próprio.",
+  "links.address": "Endereço",
+  "links.invalid": "Isto não parece o endereço de um site. Tente algo como dev.to/ana.",
+  "links.suggestions": "Já estão no seu perfil do GitHub:",
+  "links.count": (p) => `${p.count} de ${p.max}`,
   "editProfile.github": "Do GitHub",
   "editProfile.github.followers": (p) => `${p.count} seguidores`,
   "editProfile.github.body":

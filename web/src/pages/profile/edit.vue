@@ -6,6 +6,7 @@ import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
 import {
   getEditableProfile,
+  getLinkSuggestions,
   getReadme,
   getRepos,
   saveProfile,
@@ -31,16 +32,17 @@ const request = useAsyncData("edit-profile", async () => {
   }
 
   const options = { apiUrl: session.apiUrl, headers: requestHeaders };
-  const [profile, repos, readme] = await Promise.all([
+  const [profile, repos, readme, suggestedLinks] = await Promise.all([
     getEditableProfile(options),
     // The texts can still be edited while the repositories cannot be listed.
     // Both ask GitHub again: whoever is here may have just made a repository, or
     // come back from writing their README.
     getRepos({ ...options, refresh: true }).catch(() => []),
     getReadme(me.value.slug, { ...options, refresh: true }).catch(() => null),
+    getLinkSuggestions(options).catch(() => []),
   ]);
 
-  return { profile, repos, hasReadme: readme !== null };
+  return { profile, repos, hasReadme: readme !== null, suggestedLinks };
 });
 
 await request;
@@ -128,6 +130,7 @@ useHead(() => ({ title: `${t("editProfile.title")} | Gitkut` }));
     :me="me"
     :profile="data.profile"
     :repos="data.repos"
+    :suggested-links="data.suggestedLinks"
     :api-url="session.apiUrl"
     :has-readme="data.hasReadme"
     :saving-readme="savingReadme"

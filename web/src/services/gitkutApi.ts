@@ -179,7 +179,25 @@ export async function getEditableProfile(
     mood: data.mood,
     currentlyHackingOn: data.currentlyHackingOn,
     featuredRepos: data.featuredRepos.map(({ id, name }) => ({ id, name })),
+    // An API one release behind sends none, and ignores the ones it is sent.
+    links: isStringList(data.links) ? data.links : [],
   };
+}
+
+/** The links the signed-in person shows on their GitHub profile. */
+export async function getLinkSuggestions(
+  options: SessionRequest = {},
+): Promise<string[]> {
+  const data = await requestJson<unknown>("/api/profile/links/suggestions", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (!isRecord(data) || !isStringList(data.links)) {
+    throw new GitkutApiError("Invalid response while loading your GitHub links.");
+  }
+
+  return data.links;
 }
 
 export async function saveProfile(
@@ -990,6 +1008,10 @@ function isGitkutPublicProfile(value: unknown): value is GitkutPublicProfile {
   );
 }
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
 function isGitkutProfile(value: unknown): value is GitkutProfile {
   if (!isRecord(value)) {
     return false;
@@ -1002,6 +1024,7 @@ function isGitkutProfile(value: unknown): value is GitkutProfile {
     typeof value.mood === "string" &&
     (typeof value.currentlyHackingOn === "string" ||
       value.currentlyHackingOn === null) &&
+    (value.links === undefined || isStringList(value.links)) &&
     typeof value.theme === "string" &&
     typeof value.isPublic === "boolean" &&
     (value.whoCanWrite === undefined || isWhoCanWrite(value.whoCanWrite)) &&

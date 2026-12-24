@@ -1,4 +1,5 @@
 import type { GitHubUser } from "./github.js";
+import { pickLinks } from "./links.js";
 import { hashSessionId } from "./sessions.js";
 import { profileSlugFromGitHubUsername } from "./slugs.js";
 
@@ -20,6 +21,8 @@ export type GitkutProfileRecord = {
   gitkutBio: string | null;
   mood: string;
   currentlyHackingOn: string | null;
+  /** Where else to find them: https addresses, in their order. */
+  links: string[];
   theme: string;
   isPublic: boolean;
   createdAt: string;
@@ -62,6 +65,7 @@ type GitkutProfileRow = {
   gitkut_bio: string | null;
   mood: string;
   currently_hacking_on: string | null;
+  links: string;
   theme: string;
   is_public: number;
   profile_created_at: string;
@@ -92,6 +96,7 @@ const PROFILE_COLUMNS = `
   profiles.gitkut_bio,
   profiles.mood,
   profiles.currently_hacking_on,
+  profiles.links,
   profiles.theme,
   profiles.is_public,
   profiles.scraps_seen_at,
@@ -346,6 +351,7 @@ function mapProfileRow(row: GitkutProfileRow): GitkutProfileRecord {
     gitkutBio: row.gitkut_bio,
     mood: row.mood,
     currentlyHackingOn: row.currently_hacking_on,
+    links: pickLinks(JSON.parse(row.links) as unknown[]),
     theme: row.theme,
     isPublic: row.is_public === 1,
     createdAt: row.profile_created_at,

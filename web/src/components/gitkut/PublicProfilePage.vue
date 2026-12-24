@@ -141,6 +141,7 @@ const canWrite = computed(() =>
           :user="user"
           :mood="profile?.mood"
           :currently-hacking-on="profile?.currentlyHackingOn ?? ''"
+          :links="profile?.links"
           :compliments="compliments"
           :profile-path="profilePath"
           :mine="isOwner"

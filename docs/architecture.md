@@ -42,7 +42,7 @@ One D1 database, `gitkut-db`, available to the Worker as `DB`.
 | Table | What it holds |
 | --- | --- |
 | `users` | The GitHub account: number, username, name, photo and public counts |
-| `profiles` | What the person wrote, their language and who may write scraps |
+| `profiles` | What the person wrote, their links, their language and who may write scraps |
 | `featured_repos` | Chosen repositories, in order |
 | `sessions` | One row per signed-in browser, with only the hash of its id |
 | `scraps` | Messages, the scrap each one answers, and whether they are on the README card |

@@ -15,6 +15,7 @@ const draft = {
   mood: "Hacking",
   currentlyHackingOn: "",
   featuredRepoIds: [1, 2],
+  links: ["https://dev.to/teles"],
 };
 
 describe("firstDraft", () => {
@@ -46,6 +47,7 @@ describe("isDraftValid", () => {
 
 describe("draftsDiffer", () => {
   it("notices text and the order of the repositories", () => {
+    expect(draftsDiffer(draft, { ...draft, links: [] })).toBe(true);
     expect(draftsDiffer(draft, { ...draft, featuredRepoIds: [1, 2] })).toBe(false);
     expect(draftsDiffer(draft, { ...draft, bio: "Oi" })).toBe(true);
     expect(draftsDiffer(draft, { ...draft, featuredRepoIds: [2, 1] })).toBe(true);

@@ -19,6 +19,7 @@ import {
   getPublicProfile,
   getReadme,
   getSentRequests,
+  getLinkSuggestions,
   getOwnTestimonials,
   getReports,
   getTestimonialDraft,
@@ -69,6 +70,7 @@ describe("the mocked API", () => {
     ["getBlocked", () => getBlocked({ apiUrl })],
     ["getReports", () => getReports({ apiUrl })],
     ["getTestimonials", () => getTestimonials(slug, { apiUrl })],
+    ["getLinkSuggestions", () => getLinkSuggestions({ apiUrl })],
     ["getOwnTestimonials", () => getOwnTestimonials({ apiUrl })],
     ["getTestimonialDraft", () => getTestimonialDraft(slug, { apiUrl })],
     ["postScrap", () => postScrap(slug, "Oi!", apiUrl)],
@@ -108,6 +110,7 @@ describe("the mocked API", () => {
         mood: "No embalo",
         currentlyHackingOn: "",
         featuredRepoIds: [],
+        links: [],
       },
       apiUrl,
     );

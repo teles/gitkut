@@ -1,4 +1,5 @@
 import type { GitkutEditableProfile, GitkutProfileDraft } from "../types/gitkut";
+import { MAX_LINKS } from "./links";
 import { countCharacters } from "./scraps";
 
 /** The same limits the API enforces. */
@@ -21,6 +22,7 @@ export function draftFromProfile(profile: GitkutEditableProfile): GitkutProfileD
     mood: profile.mood,
     currentlyHackingOn: profile.currentlyHackingOn ?? "",
     featuredRepoIds: profile.featuredRepos.map((repo) => repo.id),
+    links: [...profile.links],
   };
 }
 
@@ -40,7 +42,8 @@ export function isDraftValid(draft: GitkutProfileDraft): boolean {
     countCharacters(draft.bio) <= PROFILE_LIMITS.bio &&
     countCharacters(draft.mood) <= PROFILE_LIMITS.mood &&
     countCharacters(draft.currentlyHackingOn) <= PROFILE_LIMITS.currentlyHackingOn &&
-    draft.featuredRepoIds.length <= PROFILE_LIMITS.featuredRepos
+    draft.featuredRepoIds.length <= PROFILE_LIMITS.featuredRepos &&
+    draft.links.length <= MAX_LINKS
   );
 }
 
@@ -53,7 +56,8 @@ export function draftsDiffer(
     left.bio !== right.bio ||
     left.mood !== right.mood ||
     left.currentlyHackingOn !== right.currentlyHackingOn ||
-    left.featuredRepoIds.join() !== right.featuredRepoIds.join()
+    left.featuredRepoIds.join() !== right.featuredRepoIds.join() ||
+    left.links.join(" ") !== right.links.join(" ")
   );
 }
 

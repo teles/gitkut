@@ -6,6 +6,8 @@ export type GitHubUser = {
   html_url: string;
   bio: string | null;
   location: string | null;
+  /** The site they gave, as typed. */
+  blog?: string | null;
   followers: number;
   following: number;
   public_repos: number;
@@ -164,6 +166,31 @@ export async function fetchGitHubUserById(
   }
 
   return response.json() as Promise<GitHubUser>;
+}
+
+/**
+ * The addresses someone shows on their public GitHub profile, as they typed
+ * them: their site and their accounts elsewhere.
+ */
+export async function fetchGitHubLinks(
+  account: { id: number; username: string },
+  credentials?: GitHubAppCredentials,
+): Promise<string[]> {
+  const [user, response] = await Promise.all([
+    fetchGitHubUserById(account.id, credentials),
+    fetch(
+      `https://api.github.com/users/${encodeURIComponent(account.username)}/social_accounts`,
+      { headers: publicApiHeaders(credentials) },
+    ),
+  ]);
+
+  if (!response.ok) {
+    throw new GitHubRequestError("GitHub social accounts request", response);
+  }
+
+  const accounts = (await response.json()) as { url: string }[];
+
+  return [...(user.blog ? [user.blog] : []), ...accounts.map(({ url }) => url)];
 }
 
 /** What the public API tells about any account, a person's or not. */

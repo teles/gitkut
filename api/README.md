@@ -21,7 +21,8 @@ Setting it up is in [docs/development.md](../docs/development.md), publishing it
 | `GET /api/me` 🔒                                          | You, with `newScraps`, `friendRequests`, `newTestimonials` and `whoCanWrite` |
 | `GET /api/repos` 🔒                                       | Your public repositories (up to 300)                                         |
 | `GET /api/profile` 🔒                                     | Your profile, as saved                                                       |
-| `POST /api/profile` 🔒                                    | Saves name, bio, mood, "hacking on" and featured repositories                |
+| `POST /api/profile` 🔒                                    | Saves name, bio, mood, "hacking on", links and featured repositories         |
+| `GET /api/profile/links/suggestions` 🔒                   | Links on your public GitHub profile, to offer while editing                  |
 | `POST /api/profile/language` 🔒                           | Saves your language: `en` or `pt-BR`                                         |
 | `POST /api/profile/readme` 🔒                             | Shows the README of your `.gitkut` repository on your page, or takes it off  |
 | `GET /api/profiles/:slug`                                 | A public profile, with repositories and totals                               |

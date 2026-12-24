@@ -57,7 +57,11 @@ const canSave = computed(() => isDraftValid(draft) && !props.saving);
 
 function save() {
   if (canSave.value) {
-    emit("save", { ...draft, featuredRepoIds: [...draft.featuredRepoIds] });
+    emit("save", {
+      ...draft,
+      featuredRepoIds: [...draft.featuredRepoIds],
+      links: [...draft.links],
+    });
   }
 }
 </script>

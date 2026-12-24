@@ -9,6 +9,7 @@ import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
 import RetroCard from "../retro/RetroCard.vue";
 import ComplimentsRow from "./ComplimentsRow.vue";
 import ShareLink from "./ShareLink.vue";
+import ProfileLinks from "./ProfileLinks.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 
 const props = withDefaults(
@@ -16,6 +17,7 @@ const props = withDefaults(
     user: GitkutUser;
     mood?: string;
     currentlyHackingOn?: string;
+    links?: string[];
     /** What friends say about this person. */
     compliments?: GitkutCompliments;
     profilePath?: string;
@@ -25,6 +27,7 @@ const props = withDefaults(
   {
     mood: "",
     currentlyHackingOn: "",
+    links: () => [],
     compliments: () => NO_COMPLIMENTS,
     profilePath: "",
     mine: false,
@@ -72,6 +75,7 @@ const path = computed(() => props.profilePath || `/${props.user.username}`);
         </a>
       </p>
     </div>
+    <ProfileLinks class="mt-2" :links="links" />
 
     <div class="mt-6 space-y-3">
       <!-- What the reader can do here: edit their page, or be friends. -->

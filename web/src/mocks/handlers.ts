@@ -29,6 +29,9 @@ export const handlers = [
 
     return HttpResponse.json({ ...profile, name: githubName, gitkutBio: bio });
   }),
+  http.get("*/api/profile/links/suggestions", () => {
+    return HttpResponse.json({ links: ["https://dev.to/teles"] });
+  }),
   http.post("*/api/profile/language", async ({ request }) => {
     return HttpResponse.json((await request.json()) as { locale: string });
   }),

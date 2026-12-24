@@ -57,6 +57,7 @@ import {
   requestFriendship,
 } from "./friendships.js";
 import {
+  fetchGitHubLinks,
   exchangeCodeForToken,
   fetchGitHubAccount,
   fetchGitHubUser,
@@ -65,6 +66,7 @@ import {
   type GitHubRepo,
   revokeGitHubToken,
 } from "./github.js";
+import { MAX_LINKS, pickLinks, readLinks } from "./links.js";
 import { loadCardImage } from "./cardCache.js";
 import type { FontMetrics } from "./fontMetrics.js";
 import { loadGitHubFollows } from "./githubFollows.js";
@@ -179,7 +181,7 @@ const PRIVATE_ROUTES = [
   "/auth/*",
   "/api/me",
   "/api/profile",
-  "/api/profile/language",
+  "/api/profile/*",
   "/api/repos",
   "/api/scraps/*",
   "/api/scrapbook/*",
@@ -190,6 +192,10 @@ const PRIVATE_ROUTES = [
   "/api/profiles/:slug/friendship",
   // Public, but what a signed-in person blocked or reported is left out.
   "/api/profiles/:slug/scraps",
+  "/api/profiles/:slug/testimonials",
+  "/api/profiles/:slug/testimonial",
+  "/api/testimonials",
+  "/api/testimonials/*",
   "/api/account",
   "/api/blocks",
   "/api/blocks/*",
@@ -608,6 +614,19 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
+    // A site one release behind does not send them, which must not erase them.
+    const links = body.links === undefined ? undefined : readLinks(body.links);
+
+    if (links === null) {
+      return c.json(
+        {
+          error: `links must list up to ${MAX_LINKS} different https addresses.`,
+          code: "invalid_links",
+        },
+        400,
+      );
+    }
+
     const alreadyChosen = await listFeaturedRepos(database(c), user.userId);
     // GitHub is only needed to check repositories that were not chosen before.
     const needsGitHub = ids.some((id) => !alreadyChosen.some((repo) => repo.id === id));
@@ -638,9 +657,35 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
           );
     }
 
-    await saveProfile(database(c), user.userId, result.texts, featuredRepos);
+    await saveProfile(database(c), user.userId, result.texts, featuredRepos, links);
 
     return c.json({ ok: true });
+  });
+
+  // What they already show on GitHub, to offer while they edit. Nothing is kept:
+  // only what they choose and save goes on their page.
+  app.get("/api/profile/links/suggestions", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    try {
+      const found = await fetchGitHubLinks(
+        { id: user.githubId, username: user.username },
+        {
+          clientId: config.githubClientId,
+          clientSecret: config.githubClientSecret,
+        },
+      );
+
+      return c.json({ links: pickLinks(found) });
+    } catch (cause) {
+      console.error("Failed to read the links of a GitHub profile.", cause);
+
+      return c.json({ links: [] });
+    }
   });
 
   app.get("/api/profiles/:slug", async (c) => {
@@ -662,6 +707,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         gitkutBio: profile.gitkutBio,
         mood: profile.mood,
         currentlyHackingOn: profile.currentlyHackingOn,
+        links: profile.links,
         theme: profile.theme,
         isPublic: profile.isPublic,
         whoCanWrite: profile.scrapsPolicy,

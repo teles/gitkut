@@ -21,7 +21,9 @@ import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import FeaturedReposEditor from "./FeaturedReposEditor.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
+import LinksEditor from "./LinksEditor.vue";
 import MoodField from "./MoodField.vue";
+import ProfileLinks from "./ProfileLinks.vue";
 import ProfileSummary from "./ProfileSummary.vue";
 import ReadmeBadges from "./ReadmeBadges.vue";
 import ReadmeSetup from "./ReadmeSetup.vue";
@@ -33,6 +35,8 @@ const props = withDefaults(
     me: GitkutMe;
     profile: GitkutEditableProfile;
     repos: GitkutRepo[];
+    /** Links on their GitHub profile, to offer. */
+    suggestedLinks?: string[];
     apiUrl: string;
     /** They have a README on their page. */
     hasReadme?: boolean;
@@ -47,6 +51,7 @@ const props = withDefaults(
     loading?: boolean;
   }>(),
   {
+    suggestedLinks: () => [],
     hasReadme: false,
     savingReadme: false,
     readmeError: "",
@@ -83,7 +88,11 @@ watch(changed, (value) => emit("dirty", value));
 
 function save() {
   if (canSave.value) {
-    emit("save", { ...draft, featuredRepoIds: [...draft.featuredRepoIds] });
+    emit("save", {
+      ...draft,
+      featuredRepoIds: [...draft.featuredRepoIds],
+      links: [...draft.links],
+    });
   }
 }
 </script>
@@ -161,6 +170,12 @@ function save() {
               />
             </div>
           </RetroCard>
+
+          <LinksEditor
+            v-model="draft.links"
+            :suggestions="suggestedLinks"
+            :disabled="saving"
+          />
 
           <div id="repositories" class="scroll-mt-24">
             <FeaturedReposEditor
@@ -253,6 +268,7 @@ function save() {
                 :mood="draft.mood.trim()"
                 :currently-hacking-on="draft.currentlyHackingOn.trim()"
               />
+              <ProfileLinks class="mt-4" :links="draft.links" />
             </RetroCard>
           </div>
         </aside>

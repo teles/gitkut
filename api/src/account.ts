@@ -43,7 +43,7 @@ export async function exportAccount(db: D1Database, userId: string) {
     all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
         public_repos, followers, following, github_created_at, created_at, updated_at
       FROM users WHERE id = ?1`),
-    all(`SELECT slug, display_name, gitkut_bio, mood, currently_hacking_on, theme,
+    all(`SELECT slug, display_name, gitkut_bio, mood, currently_hacking_on, links, theme,
         is_public, scraps_policy, show_readme, scraps_seen_at, locale, created_at, updated_at
       FROM profiles WHERE user_id = ?1`),
     all(`SELECT repo_id, repo_name, repo_url, position

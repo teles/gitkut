@@ -22,6 +22,16 @@ minutes, or appear right away when the owner opens "Edit profile". Only a list o
 kept, and very long READMEs are cut. An owner who has none sees a suggestion there, with an example to copy.
 It is on by default, and the owner can turn it off in "Edit profile". While it is off, GitHub is not asked for it.
 
+### Links
+
+Up to 6 addresses on the page, in the order the owner chose.
+
+- Any valid `https` address works. The best-known sites, listed in `web/src/utils/linkSites.ts`, show their
+  icon and name. The others show their address and a globe.
+- The label comes from where the link leads and cannot be typed, so no link can pretend to be another site.
+- The edit page offers the links the person already shows on GitHub. None goes on the page by itself.
+- Gitkut does not check that an account belongs to the person, and does not say that it did.
+
 ### First steps
 
 The first sign-in leads to `/profile/welcome`: choose a mood and repositories, or skip, and see the card
