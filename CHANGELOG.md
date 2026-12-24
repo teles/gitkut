@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.23.1
+
+Released on 2026-12-24.
+
+### Bug Fixes
+
+- **web**: say when a page, a friendship or a setting could not be loaded or saved ([e09d429](https://github.com/teles/gitkut/commit/e09d429fdd6a8d05df5e67c1497a35ac454522ac))
+- make a quiet no hold, follow a GitHub account by its number, and wait less for GitHub ([0f6d008](https://github.com/teles/gitkut/commit/0f6d00805ce0a587bdc7415a7c92272898240dd4))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.23.0...v0.23.1)
+
 ## v0.23.0
 
 Released on 2026-12-24.
