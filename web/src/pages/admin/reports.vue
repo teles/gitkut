@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import ReportsPage from "../../components/gitkut/ReportsPage.vue";
 import { useGitkutI18n } from "../../i18n";
-import { getReportedScraps, resolveReportedScrap } from "../../services/gitkutApi";
+import { getReports, resolveReport } from "../../services/gitkutApi";
+import type { GitkutReport } from "../../types/gitkut";
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
@@ -15,8 +16,8 @@ if (!me.value?.moderator) {
 }
 
 const headers = useRequestHeaders(["cookie"]);
-const request = useAsyncData("reported-scraps", () =>
-  getReportedScraps({ apiUrl: session.apiUrl, headers }),
+const request = useAsyncData("reports", () =>
+  getReports({ apiUrl: session.apiUrl, headers }),
 );
 
 await request;
@@ -25,12 +26,12 @@ const { data: reports, error, refresh } = request;
 const resolving = ref("");
 const resolveFailed = ref(false);
 
-async function resolve(scrapId: string, action: "remove" | "keep") {
-  resolving.value = scrapId;
+async function resolve(report: GitkutReport, action: "remove" | "keep") {
+  resolving.value = report.id;
   resolveFailed.value = false;
 
   try {
-    await resolveReportedScrap(scrapId, action, session.apiUrl);
+    await resolveReport(report, action, session.apiUrl);
     await refresh();
   } catch {
     resolveFailed.value = true;

@@ -34,6 +34,7 @@ const RESERVED_PUBLIC_ROUTES = new Set([
   "signup",
   "support",
   "terms",
+  "testimonials",
   "users",
 ]);
 

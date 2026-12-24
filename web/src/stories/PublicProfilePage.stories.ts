@@ -8,6 +8,7 @@ import { gitkutReadmeFixture } from "../mocks/fixtures/readme";
 import { gitkutReposFixture } from "../mocks/fixtures/repos";
 import { gitkutScrapsFixture } from "../mocks/fixtures/scraps";
 import { gitkutMeFixture, gitkutUserFixture } from "../mocks/fixtures/user";
+import { gitkutTestimonialPageFixture } from "../mocks/fixtures/testimonials";
 import PublicProfilePage from "../components/gitkut/PublicProfilePage.vue";
 
 const meta: Meta<typeof PublicProfilePage> = {
@@ -28,6 +29,7 @@ export const Default: Story = {
     repoStats: { stars: 850, mainLanguage: "TypeScript" },
     friends: gitkutFriendPageFixture,
     compliments: { trusty: 3, cool: 2, sexy: 1 },
+    testimonials: gitkutTestimonialPageFixture,
     loading: false,
   },
 };

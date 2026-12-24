@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { Flag } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
-import type { GitkutMe, GitkutReportedScrap } from "../../types/gitkut";
+import type { GitkutMe, GitkutReport } from "../../types/gitkut";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
 import { ACCOUNT_PATH } from "../../utils/profileEditor";
 import { scrapbookPath } from "../../utils/scraps";
+import { testimonialsPath } from "../../utils/testimonials";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import GitkutFooter from "./GitkutFooter.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 
-// Where moderators look at the scraps people reported.
+// Where moderators look at the scraps and testimonials people reported.
 withDefaults(
   defineProps<{
     me: GitkutMe;
-    reports: GitkutReportedScrap[];
-    /** The scrap being decided on right now. */
+    reports: GitkutReport[];
+    /** The id of what is being decided on right now. */
     resolving?: string;
     failed?: boolean;
     loading?: boolean;
@@ -24,7 +25,7 @@ withDefaults(
 );
 
 defineEmits<{
-  resolve: [scrapId: string, action: "remove" | "keep"];
+  resolve: [report: GitkutReport, action: "remove" | "keep"];
   logout: [];
 }>();
 
@@ -54,7 +55,7 @@ const { t, locale } = useGitkutI18n();
         <p class="text-sm text-gitkut-muted">{{ t("reports.none") }}</p>
       </RetroCard>
 
-      <RetroCard v-for="report in reports" :key="report.scrapId">
+      <RetroCard v-for="report in reports" :key="`${report.id}-${report.message}`">
         <template #icon><Flag class="h-5 w-5 text-gitkut-primary" /></template>
         <template #header>
           <h2 class="min-w-0 flex-1 text-sm font-bold">
@@ -79,7 +80,11 @@ const { t, locale } = useGitkutI18n();
           }}
           <a
             class="font-bold text-gitkut-primary hover:underline"
-            :href="scrapbookPath(report.pageSlug)"
+            :href="
+              report.kind === 'scrap'
+                ? scrapbookPath(report.pageSlug)
+                : testimonialsPath(report.pageSlug)
+            "
           >
             {{ t("scraps.seeIt") }}
           </a>
@@ -91,7 +96,7 @@ const { t, locale } = useGitkutI18n();
               variant="ghost"
               size="sm"
               :disabled="resolving !== ''"
-              @click="$emit('resolve', report.scrapId, 'keep')"
+              @click="$emit('resolve', report, 'keep')"
             >
               {{ t("reports.close") }}
             </RetroButton>
@@ -100,7 +105,7 @@ const { t, locale } = useGitkutI18n();
             <RetroButton
               size="sm"
               :disabled="resolving !== ''"
-              @click="$emit('resolve', report.scrapId, 'remove')"
+              @click="$emit('resolve', report, 'remove')"
             >
               {{ t("reports.remove") }}
             </RetroButton>
@@ -108,7 +113,7 @@ const { t, locale } = useGitkutI18n();
               variant="ghost"
               size="sm"
               :disabled="resolving !== ''"
-              @click="$emit('resolve', report.scrapId, 'keep')"
+              @click="$emit('resolve', report, 'keep')"
             >
               {{ t("reports.keep") }}
             </RetroButton>

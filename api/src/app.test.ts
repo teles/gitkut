@@ -83,6 +83,7 @@ const serializedMe = {
   newScraps: 0,
   scrapsSeenAt: null,
   friendRequests: 0,
+  newTestimonials: 0,
   whoCanWrite: "anyone",
   showReadme: true,
   locale: null,

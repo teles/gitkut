@@ -26,9 +26,11 @@ gitkut/
 | `/profile/edit` · `/profile/welcome` · `/profile/account` | Editing, first steps, account and data |
 | `/friends` | Requests, invites, suggestions and friends |
 | `/invite/<slug>` | An invite |
+| `/testimonials` | Testimonials waiting for you, on your page and written by you |
 | `/privacy` | What is stored and why |
 | `/<slug>` · `/<slug>/scrapbook` · `/<slug>/friends` | Public profile, scraps and friends |
-| `/admin/reports` | Reported scraps, for moderators |
+| `/<slug>/testimonials` · `/<slug>/testimonials/write` | Their testimonials, and writing one |
+| `/admin/reports` | Reported scraps and testimonials, for moderators |
 
 Words the product uses, such as `friends` or `privacy`, cannot be a profile address. The list is in
 `api/src/slugs.ts`.
@@ -46,6 +48,8 @@ One D1 database, `gitkut-db`, available to the Worker as `DB`.
 | `scraps` | Messages, the scrap each one answers, and whether they are on the README card |
 | `friendships` | One row per pair: who asked, and pending, ignored or accepted |
 | `compliments` | What a friend thinks of someone, from 0 to 3 for each quality. Goes away with the friendship |
+| `testimonials` | What a friend wrote about someone: waiting, declined or accepted. Goes away with the friendship |
+| `testimonial_reports` | Reports of testimonials and their outcome. Outlive the testimonial |
 | `friend_request_log` | Requests of the last day, for the limit |
 | `blocks` | Who blocked whom |
 | `scrap_reports` | Reports and their outcome |

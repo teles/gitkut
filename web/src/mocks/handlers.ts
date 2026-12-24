@@ -9,10 +9,15 @@ import {
   gitkutSentRequestsFixture,
 } from "./fixtures/friends";
 import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
-import { gitkutBlockedFixture, gitkutReportedScrapsFixture } from "./fixtures/safety";
+import { gitkutBlockedFixture, gitkutReportsFixture } from "./fixtures/safety";
 import { gitkutReadmeFixture } from "./fixtures/readme";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
+import {
+  gitkutOwnTestimonialsFixture,
+  gitkutTestimonialDraftFixture,
+  gitkutTestimonialPageFixture,
+} from "./fixtures/testimonials";
 import { gitkutMeFixture, gitkutUserFixture } from "./fixtures/user";
 
 export const handlers = [
@@ -114,9 +119,32 @@ export const handlers = [
     return HttpResponse.json({ ok: true });
   }),
   http.get("*/api/moderation/reports", () => {
-    return HttpResponse.json({ reports: gitkutReportedScrapsFixture });
+    const [scrap, testimonial] = gitkutReportsFixture;
+
+    return HttpResponse.json({
+      reports: [{ ...scrap, scrapId: scrap?.id }],
+      testimonials: [{ ...testimonial, testimonialId: testimonial?.id }],
+    });
   }),
-  http.post("*/api/moderation/scraps/:id", () => {
+  http.post("*/api/moderation/:kind/:id", () => {
+    return HttpResponse.json({ ok: true });
+  }),
+  http.get("*/api/testimonials", () => {
+    return HttpResponse.json(gitkutOwnTestimonialsFixture);
+  }),
+  http.get("*/api/profiles/:slug/testimonials", () => {
+    return HttpResponse.json(gitkutTestimonialPageFixture);
+  }),
+  http.get("*/api/profiles/:slug/testimonial", () => {
+    return HttpResponse.json(gitkutTestimonialDraftFixture);
+  }),
+  http.post("*/api/profiles/:slug/testimonial", () => {
+    return HttpResponse.json({ ok: true }, { status: 201 });
+  }),
+  http.post("*/api/testimonials/:id/:action", () => {
+    return HttpResponse.json({ ok: true });
+  }),
+  http.delete("*/api/testimonials/:id", () => {
     return HttpResponse.json({ ok: true });
   }),
   http.post("*/api/scrapbook/seen", () => {

@@ -34,6 +34,7 @@ const RESERVED_PROFILE_SLUGS = new Set([
   "signup",
   "support",
   "terms",
+  "testimonials",
   "users",
 ]);
 

@@ -24,6 +24,8 @@ export type GitkutMe = GitkutUser & {
   scrapsSeenAt: string | null;
   /** Friend requests waiting for their answer. */
   friendRequests: number;
+  /** Testimonials waiting for their answer. */
+  newTestimonials: number;
   whoCanWrite: WhoCanWrite;
   /** Whether the README of their .gitkut repository shows on their page. */
   showReadme: boolean;
@@ -271,9 +273,10 @@ export type GitkutBlockedPerson = {
 
 export type ReportReason = "spam" | "abuse" | "other";
 
-/** A reported scrap waiting for a moderator. */
-export type GitkutReportedScrap = {
-  scrapId: string;
+/** A reported scrap or testimonial waiting for a moderator. */
+export type GitkutReport = {
+  kind: "scrap" | "testimonial";
+  id: string;
   message: string;
   reasons: ReportReason[];
   reports: number;
@@ -294,4 +297,50 @@ export type ScrapActions = {
   report?: (scrap: GitkutScrap, reason: ReportReason) => Promise<string>;
   /** Shows a scrap on the owner's README card, or takes it off. */
   readme?: (scrap: GitkutScrap, shown: boolean) => Promise<string>;
+};
+
+/** What a friend wrote about someone. */
+export type GitkutTestimonial = {
+  id: string;
+  message: string;
+  writtenAt: string;
+  /** Who wrote it or, in the list of what someone wrote, who it is about. */
+  person: GitkutFriend;
+  /** On the page, for everyone. */
+  accepted: boolean;
+};
+
+export type GitkutTestimonialPage = {
+  testimonials: GitkutTestimonial[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+export type GitkutOwnTestimonials = {
+  /** Waiting for the person's answer. */
+  waiting: GitkutTestimonial[];
+  shown: GitkutTestimonial[];
+  /** The ones they wrote about others. */
+  written: GitkutTestimonial[];
+};
+
+/** What helps someone write about a friend. */
+export type GitkutTestimonialDraft = {
+  /** What they had written before. */
+  testimonial: GitkutTestimonial | null;
+  lastScrap: { message: string; authorName: string } | null;
+};
+
+/**
+ * What can be done with a testimonial. Each action resolves to a message for the
+ * reader when it fails, and to an empty string when it worked.
+ */
+export type TestimonialActions = {
+  accept?: (testimonial: GitkutTestimonial) => Promise<string>;
+  /** Refuses one that waits, or takes one off the page. */
+  decline?: (testimonial: GitkutTestimonial) => Promise<string>;
+  /** Deletes one the person wrote. */
+  remove?: (testimonial: GitkutTestimonial) => Promise<string>;
+  report?: (testimonial: GitkutTestimonial, reason: ReportReason) => Promise<string>;
 };

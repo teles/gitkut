@@ -11,16 +11,20 @@ import type {
   GitkutFriendSuggestions,
   GitkutInvite,
   GitkutMe,
+  GitkutOwnTestimonials,
   GitkutProfile,
   GitkutProfileDraft,
   GitkutPublicProfile,
   GitkutReadme,
   GitkutRepo,
-  GitkutReportedScrap,
+  GitkutReport,
   GitkutRepoStats,
   GitkutScrap,
   GitkutSentRequests,
   GitkutScrapPage,
+  GitkutTestimonial,
+  GitkutTestimonialDraft,
+  GitkutTestimonialPage,
   GitkutUser,
   ReadmeNode,
   ReportReason,
@@ -320,43 +324,196 @@ export function getAccountExportUrl(apiUrl?: string): string {
   return `${resolveApiUrl(apiUrl)}/api/account/export`;
 }
 
-/** The reported scraps, for moderators. */
-export async function getReportedScraps(
+/** The reported scraps and testimonials, for moderators. */
+export async function getReports(
   options: SessionRequest = {},
-): Promise<GitkutReportedScrap[]> {
+): Promise<GitkutReport[]> {
   const data = await requestJson<unknown>("/api/moderation/reports", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+  // An API one release behind sends no testimonials.
+  const { reports, testimonials = [] } = isRecord(data) ? data : {};
+
+  if (!Array.isArray(reports) || !Array.isArray(testimonials)) {
+    throw new GitkutApiError("Invalid response while loading the reports.");
+  }
+
+  return [
+    ...reports.map((report) => toReport("scrap", report, "scrapId")),
+    ...testimonials.map((report) => toReport("testimonial", report, "testimonialId")),
+  ];
+}
+
+function toReport(
+  kind: GitkutReport["kind"],
+  value: unknown,
+  idField: string,
+): GitkutReport {
+  if (
+    !isRecord(value) ||
+    typeof value[idField] !== "string" ||
+    typeof value.message !== "string" ||
+    typeof value.pageSlug !== "string" ||
+    !Array.isArray(value.reasons)
+  ) {
+    throw new GitkutApiError("Invalid response while loading the reports.");
+  }
+
+  return { ...(value as Omit<GitkutReport, "kind" | "id">), kind, id: value[idField] };
+}
+
+export async function resolveReport(
+  report: Pick<GitkutReport, "kind" | "id">,
+  action: "remove" | "keep",
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(
+    `/api/moderation/${report.kind}s/${encodeURIComponent(report.id)}`,
+    { apiUrl, method: "POST", body: { action } },
+  );
+}
+
+/** The testimonials on someone's page, the last accepted first. */
+export async function getTestimonials(
+  slug: string,
+  options: SessionRequest & { page?: number; limit?: number } = {},
+): Promise<GitkutTestimonialPage> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/testimonials`,
+    {
+      apiUrl: options.apiUrl,
+      headers: options.headers,
+      query: { page: options.page, limit: options.limit },
+    },
+  );
+
+  if (
+    !isRecord(data) ||
+    !isTestimonialList(data.testimonials) ||
+    typeof data.page !== "number" ||
+    typeof data.pageSize !== "number" ||
+    typeof data.total !== "number"
+  ) {
+    throw new GitkutApiError("Invalid response while loading testimonials.");
+  }
+
+  return data as GitkutTestimonialPage;
+}
+
+/** What waits for the signed-in person, what is on their page, what they wrote. */
+export async function getOwnTestimonials(
+  options: SessionRequest = {},
+): Promise<GitkutOwnTestimonials> {
+  const data = await requestJson<unknown>("/api/testimonials", {
     apiUrl: options.apiUrl,
     headers: options.headers,
   });
 
   if (
     !isRecord(data) ||
-    !Array.isArray(data.reports) ||
-    !data.reports.every(
-      (report) =>
-        isRecord(report) &&
-        typeof report.scrapId === "string" &&
-        typeof report.message === "string" &&
-        typeof report.pageSlug === "string" &&
-        Array.isArray(report.reasons),
-    )
+    !isTestimonialList(data.waiting) ||
+    !isTestimonialList(data.shown) ||
+    !isTestimonialList(data.written)
   ) {
-    throw new GitkutApiError("Invalid response while loading the reports.");
+    throw new GitkutApiError("Invalid response while loading your testimonials.");
   }
 
-  return data.reports as GitkutReportedScrap[];
+  return { waiting: data.waiting, shown: data.shown, written: data.written };
 }
 
-export async function resolveReportedScrap(
-  scrapId: string,
-  action: "remove" | "keep",
+/** What the signed-in person had written about someone, and what may help. */
+export async function getTestimonialDraft(
+  slug: string,
+  options: SessionRequest = {},
+): Promise<GitkutTestimonialDraft> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/testimonial`,
+    { apiUrl: options.apiUrl, headers: options.headers },
+  );
+
+  if (
+    !isRecord(data) ||
+    !(data.testimonial === null || isTestimonial(data.testimonial))
+  ) {
+    throw new GitkutApiError("Invalid response while loading your testimonial.");
+  }
+
+  const { lastScrap } = data;
+
+  return {
+    testimonial: data.testimonial,
+    lastScrap:
+      isRecord(lastScrap) &&
+      typeof lastScrap.message === "string" &&
+      typeof lastScrap.authorName === "string"
+        ? { message: lastScrap.message, authorName: lastScrap.authorName }
+        : null,
+  };
+}
+
+export async function writeTestimonial(
+  slug: string,
+  message: string,
   apiUrl?: string,
 ): Promise<void> {
-  await requestJson<unknown>(`/api/moderation/scraps/${encodeURIComponent(scrapId)}`, {
+  await requestJson<unknown>(`/api/profiles/${encodeURIComponent(slug)}/testimonial`, {
     apiUrl,
     method: "POST",
-    body: { action },
+    body: { message },
   });
+}
+
+/** Accepts the text that was read: one changed since then is refused. */
+export async function acceptTestimonial(
+  testimonial: Pick<GitkutTestimonial, "id" | "writtenAt">,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(
+    `/api/testimonials/${encodeURIComponent(testimonial.id)}/accept`,
+    { apiUrl, method: "POST", body: { writtenAt: testimonial.writtenAt } },
+  );
+}
+
+export async function declineTestimonial(id: string, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>(`/api/testimonials/${encodeURIComponent(id)}/decline`, {
+    apiUrl,
+    method: "POST",
+  });
+}
+
+export async function deleteTestimonial(id: string, apiUrl?: string): Promise<void> {
+  await requestJson<unknown>(`/api/testimonials/${encodeURIComponent(id)}`, {
+    apiUrl,
+    method: "DELETE",
+  });
+}
+
+export async function reportTestimonial(
+  id: string,
+  reason: ReportReason,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/testimonials/${encodeURIComponent(id)}/report`, {
+    apiUrl,
+    method: "POST",
+    body: { reason },
+  });
+}
+
+function isTestimonialList(value: unknown): value is GitkutTestimonial[] {
+  return Array.isArray(value) && value.every(isTestimonial);
+}
+
+function isTestimonial(value: unknown): value is GitkutTestimonial {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.message === "string" &&
+    typeof value.writtenAt === "string" &&
+    typeof value.accepted === "boolean" &&
+    isGitkutFriend(value.person)
+  );
 }
 
 /** Tells the API the owner has opened their scrapbook, which resets the counter. */
@@ -719,6 +876,8 @@ export function toGitkutMe(value: unknown): GitkutMe | null {
     newScraps: typeof extra.newScraps === "number" ? extra.newScraps : 0,
     scrapsSeenAt: typeof extra.scrapsSeenAt === "string" ? extra.scrapsSeenAt : null,
     friendRequests: typeof extra.friendRequests === "number" ? extra.friendRequests : 0,
+    newTestimonials:
+      typeof extra.newTestimonials === "number" ? extra.newTestimonials : 0,
     whoCanWrite: isWhoCanWrite(extra.whoCanWrite) ? extra.whoCanWrite : "anyone",
     showReadme: extra.showReadme !== false,
     locale: extra.locale === null || isLocale(extra.locale) ? extra.locale : undefined,

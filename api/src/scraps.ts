@@ -100,6 +100,11 @@ export const UNSAFE_CHARACTERS =
  * is empty or longer than a scrap may be.
  */
 export function normalizeScrapMessage(value: unknown): string | null {
+  return normalizeMessage(value, SCRAP_MAX_LENGTH);
+}
+
+/** The same cleaning, for any text of several lines. */
+export function normalizeMessage(value: unknown, maxLength: number): string | null {
   if (typeof value !== "string") {
     return null;
   }
@@ -115,7 +120,7 @@ export function normalizeScrapMessage(value: unknown): string | null {
   // Count characters as people see them, so an emoji is not worth two.
   const length = [...message].length;
 
-  return length > 0 && length <= SCRAP_MAX_LENGTH ? message : null;
+  return length > 0 && length <= maxLength ? message : null;
 }
 
 // Which scraps of a page (?1) a viewer (?2, null when signed out) gets to see.

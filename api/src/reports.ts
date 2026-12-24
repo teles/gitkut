@@ -1,7 +1,8 @@
 const DAY = 24 * 60 * 60 * 1000;
 /** How many scraps one person may report in a day. */
 export const REPORTS_PER_DAY = 30;
-const OPEN_REPORTS_LIMIT = 50;
+/** How many a moderator sees at a time. */
+export const REPORTS_LIMIT = 50;
 
 const REPORT_REASONS = ["spam", "abuse", "other"] as const;
 
@@ -120,7 +121,7 @@ export async function listReportedScraps(db: D1Database): Promise<ReportedScrap[
       LIMIT ?1
     `,
     )
-    .bind(OPEN_REPORTS_LIMIT)
+    .bind(REPORTS_LIMIT)
     .all<{
       scrap_id: string;
       message: string;

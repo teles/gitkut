@@ -36,6 +36,9 @@ export async function exportAccount(db: D1Database, userId: string) {
     sessions,
     complimentsGiven,
     complimentsReceived,
+    testimonialsWritten,
+    testimonialsReceived,
+    testimonialReportsMade,
   ] = await Promise.all([
     all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
         public_repos, followers, following, github_created_at, created_at, updated_at
@@ -85,6 +88,16 @@ export async function exportAccount(db: D1Database, userId: string) {
       WHERE compliments.from_user_id = ?1 ORDER BY users.username`),
     // As their page shows it: who gave what is told to nobody.
     averageCompliments(db, userId),
+    // A declined one reads as waiting: its author is not told.
+    all(`SELECT users.username AS "to", message, written_at,
+        CASE WHEN status = 'accepted' THEN 'on_the_page' ELSE 'waiting' END AS status
+      FROM testimonials INNER JOIN users ON users.id = testimonials.to_user_id
+      WHERE testimonials.from_user_id = ?1 ORDER BY written_at`),
+    all(`SELECT users.username AS "from", message, written_at, status, accepted_at
+      FROM testimonials INNER JOIN users ON users.id = testimonials.from_user_id
+      WHERE testimonials.to_user_id = ?1 ORDER BY written_at`),
+    all(`SELECT reason, message, created_at
+      FROM testimonial_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
   ]);
 
   return {
@@ -100,5 +113,8 @@ export async function exportAccount(db: D1Database, userId: string) {
     sessions,
     complimentsGiven,
     complimentsReceived,
+    testimonialsWritten,
+    testimonialsReceived,
+    testimonialReportsMade,
   };
 }

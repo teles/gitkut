@@ -11,6 +11,7 @@ import storeLessMigration from "../../migrations/0009_store_less.sql?raw";
 import complimentsMigration from "../../migrations/0010_compliments.sql?raw";
 import scrapRepliesMigration from "../../migrations/0011_scrap_replies.sql?raw";
 import showReadmeMigration from "../../migrations/0012_show_readme.sql?raw";
+import testimonialsMigration from "../../migrations/0013_testimonials.sql?raw";
 
 // Every migration, in order. Add new files here so tests run on the same
 // schema production has.
@@ -27,6 +28,7 @@ const MIGRATIONS = [
   complimentsMigration,
   scrapRepliesMigration,
   showReadmeMigration,
+  testimonialsMigration,
 ];
 
 export type TestDatabase = {
@@ -52,6 +54,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     db,
     async reset() {
       await db.batch([
+        db.prepare("DELETE FROM testimonial_reports"),
         db.prepare("DELETE FROM scrap_reports"),
         db.prepare("DELETE FROM blocks"),
         db.prepare("DELETE FROM sessions"),

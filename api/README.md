@@ -12,49 +12,57 @@ Setting it up is in [docs/development.md](../docs/development.md), publishing it
 
 "You" is the signed-in person. Routes marked with 🔒 need a session.
 
-| Route                                      | What it does                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------- |
-| `GET /health`                              | Answers `{ "ok": true }`                                                    |
-| `GET /auth/github`                         | Starts the sign-in. `?invite=<slug>` remembers who invited                  |
-| `GET /auth/github/callback`                | Finishes it and starts a session                                            |
-| `POST /auth/logout`                        | Ends the session                                                            |
-| `GET /api/me` 🔒                           | You, with `newScraps`, `friendRequests` and `whoCanWrite`                   |
-| `GET /api/repos` 🔒                        | Your public repositories (up to 300)                                        |
-| `GET /api/profile` 🔒                      | Your profile, as saved                                                      |
-| `POST /api/profile` 🔒                     | Saves name, bio, mood, "hacking on" and featured repositories               |
-| `POST /api/profile/language` 🔒            | Saves your language: `en` or `pt-BR`                                        |
-| `POST /api/profile/readme` 🔒              | Shows the README of your `.gitkut` repository on your page, or takes it off |
-| `GET /api/profiles/:slug`                  | A public profile, with repositories and totals                              |
-| `GET /api/profiles/:slug/readme`           | The README of their `.gitkut` repository, already filtered                  |
-| `GET /api/profiles/:slug/card.png`         | Image of the shared profile                                                 |
-| `GET /api/profiles/:slug/invite.png`       | Image of the shared invite                                                  |
-| `GET /api/profiles/:slug/badge.svg`        | Small README badge. Takes `?lang=`                                          |
-| `GET /api/profiles/:slug/badge-card.svg`   | README profile card. Takes `?lang=`                                         |
-| `GET /api/profiles/:slug/badge-scraps.svg` | README card with chosen scraps. Takes `?lang=`                              |
-| `GET /api/profiles/:slug/scraps`           | Scraps, newest first                                                        |
-| `POST /api/profiles/:slug/scraps` 🔒       | Writes a scrap                                                              |
-| `DELETE /api/scraps/:id` 🔒                | Deletes a scrap you wrote or received                                       |
-| `POST /api/scraps/:id/report` 🔒           | Reports it: `spam`, `abuse` or `other`                                      |
-| `POST`, `DELETE /api/scraps/:id/readme` 🔒 | Puts it on your README card, or takes it off                                |
-| `POST /api/scrapbook/seen` 🔒              | Marks your scraps as seen                                                   |
-| `POST /api/scrapbook/settings` 🔒          | Who can write to you: `anyone` or `friends`                                 |
-| `GET /api/profiles/:slug/friends`          | Their friends, A to Z                                                       |
-| `GET /api/profiles/:slug/friendship` 🔒    | Where you stand with them                                                   |
-| `POST /api/profiles/:slug/friendship` 🔒   | Asks, or accepts                                                            |
-| `DELETE /api/profiles/:slug/friendship` 🔒 | Cancels, ignores or ends                                                    |
-| `POST /api/profiles/:slug/compliments` 🔒  | What you think of a friend: `trusty`, `cool` and `sexy`, from 0 to 3        |
-| `GET /api/friends` 🔒                      | Your friends                                                                |
-| `GET /api/friends/requests` 🔒             | Requests you received                                                       |
-| `GET /api/friends/requests/sent` 🔒        | Requests you sent                                                           |
-| `GET /api/friends/suggestions` 🔒          | People from your GitHub                                                     |
-| `GET`, `POST /api/invites` 🔒              | Your open invites; invites `{ "username": "..." }`                          |
-| `DELETE /api/invites/:username` 🔒         | Cancels an invite                                                           |
-| `GET /api/blocks` 🔒                       | People you blocked                                                          |
-| `POST`, `DELETE /api/blocks/:username` 🔒  | Blocks or unblocks                                                          |
-| `GET /api/account/export` 🔒               | A file with everything stored about you                                     |
-| `DELETE /api/account` 🔒                   | Deletes your account; `confirm` must be your username                       |
-| `GET /api/moderation/reports` 🔒           | Open reports, for `MODERATOR_GITHUB_IDS` only                               |
-| `POST /api/moderation/scraps/:id` 🔒       | `remove` or `keep`, for moderators                                          |
+| Route                                                     | What it does                                                                 |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /health`                                             | Answers `{ "ok": true }`                                                     |
+| `GET /auth/github`                                        | Starts the sign-in. `?invite=<slug>` remembers who invited                   |
+| `GET /auth/github/callback`                               | Finishes it and starts a session                                             |
+| `POST /auth/logout`                                       | Ends the session                                                             |
+| `GET /api/me` 🔒                                          | You, with `newScraps`, `friendRequests`, `newTestimonials` and `whoCanWrite` |
+| `GET /api/repos` 🔒                                       | Your public repositories (up to 300)                                         |
+| `GET /api/profile` 🔒                                     | Your profile, as saved                                                       |
+| `POST /api/profile` 🔒                                    | Saves name, bio, mood, "hacking on" and featured repositories                |
+| `POST /api/profile/language` 🔒                           | Saves your language: `en` or `pt-BR`                                         |
+| `POST /api/profile/readme` 🔒                             | Shows the README of your `.gitkut` repository on your page, or takes it off  |
+| `GET /api/profiles/:slug`                                 | A public profile, with repositories and totals                               |
+| `GET /api/profiles/:slug/readme`                          | The README of their `.gitkut` repository, already filtered                   |
+| `GET /api/profiles/:slug/card.png`                        | Image of the shared profile                                                  |
+| `GET /api/profiles/:slug/invite.png`                      | Image of the shared invite                                                   |
+| `GET /api/profiles/:slug/badge.svg`                       | Small README badge. Takes `?lang=`                                           |
+| `GET /api/profiles/:slug/badge-card.svg`                  | README profile card. Takes `?lang=`                                          |
+| `GET /api/profiles/:slug/badge-scraps.svg`                | README card with chosen scraps. Takes `?lang=`                               |
+| `GET /api/profiles/:slug/scraps`                          | Scraps, newest first                                                         |
+| `POST /api/profiles/:slug/scraps` 🔒                      | Writes a scrap                                                               |
+| `DELETE /api/scraps/:id` 🔒                               | Deletes a scrap you wrote or received                                        |
+| `POST /api/scraps/:id/report` 🔒                          | Reports it: `spam`, `abuse` or `other`                                       |
+| `POST`, `DELETE /api/scraps/:id/readme` 🔒                | Puts it on your README card, or takes it off                                 |
+| `POST /api/scrapbook/seen` 🔒                             | Marks your scraps as seen                                                    |
+| `POST /api/scrapbook/settings` 🔒                         | Who can write to you: `anyone` or `friends`                                  |
+| `GET /api/profiles/:slug/friends`                         | Their friends, A to Z                                                        |
+| `GET /api/profiles/:slug/friendship` 🔒                   | Where you stand with them                                                    |
+| `POST /api/profiles/:slug/friendship` 🔒                  | Asks, or accepts                                                             |
+| `DELETE /api/profiles/:slug/friendship` 🔒                | Cancels, ignores or ends                                                     |
+| `POST /api/profiles/:slug/compliments` 🔒                 | What you think of a friend: `trusty`, `cool` and `sexy`, from 0 to 3         |
+| `GET /api/profiles/:slug/testimonials`                    | The testimonials they accepted, the last accepted first                      |
+| `GET /api/profiles/:slug/testimonial` 🔒                  | What you wrote about them, and the last scrap between you                    |
+| `POST /api/profiles/:slug/testimonial` 🔒                 | Writes yours, or a new one in its place. Friends only                        |
+| `GET /api/testimonials` 🔒                                | `waiting` for you, `shown` on your page and `written` by you                 |
+| `POST /api/testimonials/:id/accept` 🔒                    | Accepts the text written at `writtenAt`; 409 if it changed since             |
+| `POST /api/testimonials/:id/decline` 🔒                   | Declines it, or takes it off your page                                       |
+| `DELETE /api/testimonials/:id` 🔒                         | Deletes one you wrote                                                        |
+| `POST /api/testimonials/:id/report` 🔒                    | Reports it: `spam`, `abuse` or `other`                                       |
+| `GET /api/friends` 🔒                                     | Your friends                                                                 |
+| `GET /api/friends/requests` 🔒                            | Requests you received                                                        |
+| `GET /api/friends/requests/sent` 🔒                       | Requests you sent                                                            |
+| `GET /api/friends/suggestions` 🔒                         | People from your GitHub                                                      |
+| `GET`, `POST /api/invites` 🔒                             | Your open invites; invites `{ "username": "..." }`                           |
+| `DELETE /api/invites/:username` 🔒                        | Cancels an invite                                                            |
+| `GET /api/blocks` 🔒                                      | People you blocked                                                           |
+| `POST`, `DELETE /api/blocks/:username` 🔒                 | Blocks or unblocks                                                           |
+| `GET /api/account/export` 🔒                              | A file with everything stored about you                                      |
+| `DELETE /api/account` 🔒                                  | Deletes your account; `confirm` must be your username                        |
+| `GET /api/moderation/reports` 🔒                          | Open reports, for `MODERATOR_GITHUB_IDS` only                                |
+| `POST /api/moderation/scraps/:id`, `/testimonials/:id` 🔒 | `remove` or `keep`, for moderators                                           |
 
 ## Sessions
 

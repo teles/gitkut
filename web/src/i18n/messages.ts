@@ -44,16 +44,16 @@ export const en = {
   "privacy.keeps.page":
     "From your page: name, bio, mood, featured repositories, language and settings.",
   "privacy.keeps.social":
-    "What you do here: scraps and which one each reply answers, friendships and requests, compliments, blocks and reports.",
+    "What you do here: scraps and which one each reply answers, friendships and requests, compliments, testimonials, blocks and reports.",
   "privacy.keeps.invites":
     "If someone invites you before you join: your GitHub number, username, name and photo, until you join or they cancel the invite.",
   "privacy.keeps.session":
     "When you signed in, so you stay signed in for up to 30 days. Cookies are only for signing in and for your language.",
   "privacy.who": "Who can see it",
   "privacy.who.everyone":
-    "Everyone: your page, your friends list, the scraps, with their replies, and the average of the compliments you got. Scraps are not private messages.",
+    "Everyone: your page, your friends list, the scraps, with their replies, the testimonials you accepted, and the average of the compliments you got. Scraps are not private messages.",
   "privacy.who.you":
-    "Only you, on the site: requests, invites, the people you blocked and the compliments you gave. Whoever gets a compliment is not told who gave it, but can guess when they have few friends here. Moderators see reported scraps.",
+    "Only you, on the site: testimonials waiting for your answer, which whoever wrote them also sees, requests, invites, the people you blocked and the compliments you gave. Whoever gets a compliment is not told who gave it, but can guess when they have few friends here. Moderators see reported scraps and testimonials.",
   "privacy.who.admin":
     "Whoever runs Gitkut, today only Teles, has access to the database and so could read everything in it. That is why it keeps little.",
   "privacy.others": "Who else takes part",
@@ -67,7 +67,7 @@ export const en = {
   "privacy.leave.export":
     "You can download everything Gitkut keeps about you in one file.",
   "privacy.leave.delete":
-    "You can delete your account yourself. Your page, your friendships and the scraps you wrote are deleted right away.",
+    "You can delete your account yourself. Your page, your friendships and the scraps and testimonials you wrote are deleted right away.",
   "privacy.leave.traces":
     "What stays: if someone blocked you, your GitHub account number, so the block keeps working; and reports you made, without your name. Database backups can take up to 30 days to expire.",
   "privacy.contact": "The code is open, so you can check all of this. Questions:",
@@ -389,13 +389,13 @@ export const en = {
   "account.delete.yes": "Delete my account",
   "account.delete.working": "Deleting...",
   "account.delete.error": "The account could not be deleted. Try again in a moment.",
-  "reports.title": "Reported scraps",
+  "reports.title": "Reports",
   "reports.none": "Nothing to review. All quiet.",
   "reports.count": (p: { count: number }) =>
     p.count === 1 ? "1 report" : `${p.count} reports`,
   "reports.where": (p: { name: string; slug: string }) =>
     `By ${p.name}, on gitkut.com/${p.slug}.`,
-  "reports.remove": "Remove scrap",
+  "reports.remove": "Remove",
   "reports.keep": "Keep it",
   "reports.deleted": "Already deleted from the page.",
   "reports.close": "Close",
@@ -562,6 +562,141 @@ Passing by? **Leave me a scrap!**
   "friendsPage.how.silent": "Ignoring a request or removing a friend is silent.",
   "friendsPage.how.public": "Friends lists are public, A to Z. Nothing is ranked.",
 
+  "testimonials.title": "Testimonials",
+  "testimonials.of": (p: { name: string }) => `Testimonials about ${p.name}`,
+  "testimonials.yours": "Your testimonials",
+  "testimonials.write": "Write a testimonial",
+  "testimonials.manage": "See and answer",
+  "testimonials.empty": "No testimonials yet. Good ones take time.",
+  "testimonials.empty.owner":
+    "Your friends can write one from your page. It only shows after you accept it.",
+  "testimonials.loadError": "The testimonials could not be loaded right now.",
+  "testimonials.readAll": "Read it all",
+  "testimonials.waiting": (p: { count: number }) => `Waiting for you (${p.count})`,
+  "testimonials.waiting.private": "Only you and whoever wrote it can read it here.",
+  "testimonials.waiting.none": "Nothing is waiting for you.",
+  "testimonials.shown": (p: { count: number }) => `On your page (${p.count})`,
+  "testimonials.written": (p: { count: number }) => `You wrote (${p.count})`,
+  "testimonials.written.none":
+    "You have not written any yet. Open a friend's page to start.",
+  "testimonials.about": (p: { name: string }) => `About ${p.name}`,
+  "testimonials.status.waiting": (p: { name: string }) => `Waiting for ${p.name}`,
+  "testimonials.status.shown": (p: { name: string }) => `On ${p.name}'s page`,
+  "testimonials.accept": "Accept",
+  "testimonials.accept.confirm":
+    "Everyone will be able to read this on your page. Is it not a secret?",
+  "testimonials.accept.yes": "Yes, show it",
+  "testimonials.decline": "Decline",
+  "testimonials.decline.confirm": "Decline it? Whoever wrote it is not told.",
+  "testimonials.takeOff": "Take off my page",
+  "testimonials.takeOff.confirm": "Take it off your page?",
+  "testimonials.edit": "Edit",
+  "testimonials.delete.confirm": "Delete this testimonial?",
+  "testimonials.report.why": "What is wrong with this testimonial?",
+  "testimonials.report.hint":
+    "You stop seeing it, and we review it. Nobody is told you reported it.",
+  "testimonials.reported": "Thank you. The testimonial is hidden and will be reviewed.",
+  "testimonial.title": (p: { name: string }) => `A testimonial for ${p.name}`,
+  "testimonial.start": "How do you want to write it?",
+  "testimonial.start.own": "In my own way",
+  "testimonial.start.own.hint": "An empty box, all yours. No format to follow.",
+  "testimonial.start.help": "With a little help",
+  "testimonial.start.help.hint":
+    "Five quick questions to bring back memories. The words are still yours.",
+  "testimonial.start.switch": "You can change your mind at any time and lose nothing.",
+  "testimonial.yours": "Your testimonial",
+  "testimonial.placeholder": (p: { name: string }) =>
+    `What would you like people to know about ${p.name}?`,
+  "testimonial.draft.empty": "Your answers show up here, as you write them.",
+  "testimonial.toHelp": "I could use a little help",
+  "testimonial.toOwn": "I know what to say, let me just write",
+  "testimonial.step": (p: { page: number; pages: number }) =>
+    `Question ${p.page} of ${p.pages}`,
+  "testimonial.back": "Back",
+  "testimonial.skip": "Skip",
+  "testimonial.next": "Next",
+  "testimonial.finish": "See how it looks",
+  "testimonial.opener.label": "If you want a way to start:",
+  "testimonial.opener.none": "My own start",
+  "testimonial.answer": "Your answer",
+  "testimonial.place": (p: { name: string }) => `Where do you know ${p.name} from?`,
+  "testimonial.place.work": "Work",
+  "testimonial.place.code": "Open source",
+  "testimonial.place.study": "School or university",
+  "testimonial.place.life": "Life",
+  "testimonial.met": "How did you two meet?",
+  "testimonial.trait": (p: { name: string }) => `Which one is most like ${p.name}?`,
+  "testimonial.trait.friday": "Fixes it on a Friday night",
+  "testimonial.trait.explains": "Explains without making you feel dumb",
+  "testimonial.trait.bug": "Finds the bug nobody saw",
+  "testimonial.trait.meeting": "Makes the meeting funnier",
+  "testimonial.trait.review": "Reviews your code with patience",
+  "testimonial.trait.docs": "Writes the docs nobody writes",
+  "testimonial.trait.answers": "Answers the question from three years ago",
+  "testimonial.trait.alive": "Keeps the project alive",
+  "testimonial.trait.notes": "Shares the notes before the exam",
+  "testimonial.trait.group": "Carries the group project",
+  "testimonial.trait.deadline": "Finishes one minute before the deadline",
+  "testimonial.trait.laugh": "Makes everybody laugh",
+  "testimonial.trait.listens": "Always has time to listen",
+  "testimonial.trait.late": "Arrives late, with the best story",
+  "testimonial.trait.food": "Knows where to eat",
+  "testimonial.trait.other": "None of these",
+  "testimonial.story": "Tell us about one time that happened",
+  "testimonial.story.any": "Tell a story only you can tell",
+  "testimonial.story.hint": "A small story says more than a big compliment.",
+  "testimonial.last": "How do you want to finish?",
+  "testimonial.memory": "To jog your memory",
+  "testimonial.memory.since": (p: { date: string }) =>
+    `Friends on Gitkut since ${p.date}.`,
+  "testimonial.memory.scrap": (p: { name: string }) =>
+    `The last scrap, from ${p.name}:`,
+  "testimonial.opener.met": (p: { name: string }) => `I met ${p.name} when`,
+  "testimonial.opener.firstTime": (p: { name: string }) =>
+    `The first time I talked to ${p.name},`,
+  "testimonial.opener.neverForget": (p: { name: string }) =>
+    `I will never forget the day ${p.name}`,
+  "testimonial.opener.stuck": (p: { name: string }) =>
+    `Nobody knew what to do, and ${p.name}`,
+  "testimonial.opener.workWith": (p: { name: string }) =>
+    `If you ever get to work with ${p.name},`,
+  "testimonial.opener.everybody": (p: { name: string }) =>
+    `Everybody should have someone like ${p.name},`,
+  "testimonial.opener.thanks": (p: { name: string }) => `Thank you, ${p.name}, for`,
+  "testimonial.cliche": (p: { label: string }) =>
+    `"${p.label}" how? One example says it better.`,
+  "testimonial.cliche.ignore": "Leave it",
+  "testimonial.preview": "How it will look",
+  "testimonial.reads": (p: { name: string }) =>
+    `${p.name} reads it first. It only shows on the page after a yes.`,
+  "testimonial.rewrites": (p: { name: string }) =>
+    `This one is on ${p.name}'s page. If you change it, it leaves the page until ${p.name} accepts it again.`,
+  "testimonial.shy": "Feeling shy? People enjoy these more than the writer expects.",
+  "testimonial.send": (p: { name: string }) => `Send to ${p.name}`,
+  "testimonial.sending": "Sending...",
+  "testimonial.copy": "Copy text",
+  "testimonial.copied": "Copied",
+  "testimonial.copy.hint":
+    "To use it on LinkedIn too, paste it in a recommendation there.",
+  "testimonial.sent": (p: { name: string }) => `Sent! Now it is up to ${p.name}.`,
+  "testimonial.sent.hint":
+    "It shows on the page after it is accepted. You can edit or delete it at any time.",
+  "testimonial.sent.back": (p: { name: string }) => `Back to ${p.name}'s page`,
+  "testimonial.friendsOnly": (p: { name: string }) =>
+    `Only friends of ${p.name} can write a testimonial`,
+  "testimonial.friendsOnly.hint": "Once you are friends, you can write one.",
+  "testimonial.signIn": "Sign in to write a testimonial",
+  "testimonial.error.signedOut":
+    "Your session has ended. Copy your text, sign in again and paste it here.",
+  "testimonial.error.friendsOnly": "Only friends can write testimonials.",
+  "testimonial.error.changed":
+    "The text has changed. Read the new one before you accept it.",
+  "testimonial.error.generic": "That did not work. Try again in a moment.",
+  "home.testimonials": (p: { count: number }) =>
+    p.count === 1
+      ? "1 testimonial is waiting for you."
+      : `${p.count} testimonials are waiting for you.`,
+
   "profilePage.eyebrow": "public profile",
   "profilePage.loading": "Loading Gitkut profile...",
   "profilePage.notFound": "Profile not found",
@@ -630,16 +765,16 @@ export const ptBR: Translation = {
   "privacy.keeps.page":
     "Da sua página: nome, bio, humor, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
-    "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, bloqueios e denúncias.",
+    "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, depoimentos, bloqueios e denúncias.",
   "privacy.keeps.invites":
     "Se alguém convidar você antes de você entrar: seu número, usuário, nome e foto do GitHub, até você entrar ou a pessoa cancelar o convite.",
   "privacy.keeps.session":
     "Quando você entrou, para manter o login por até 30 dias. Os cookies servem só para o login e para o idioma.",
   "privacy.who": "Quem pode ver",
   "privacy.who.everyone":
-    "Todo mundo: sua página, sua lista de amigos, os recados, com as respostas, e a média dos elogios que você recebeu. Recado não é mensagem privada.",
+    "Todo mundo: sua página, sua lista de amigos, os recados, com as respostas, os depoimentos que você aceitou e a média dos elogios que você recebeu. Recado não é mensagem privada.",
   "privacy.who.you":
-    "Só você, no site: pedidos, convites, as pessoas que você bloqueou e os elogios que você deu. Quem recebe um elogio não fica sabendo de quem veio, mas pode adivinhar quando tem poucos amigos aqui. Moderadores veem os recados denunciados.",
+    "Só você, no site: depoimentos esperando sua resposta, que quem escreveu também vê, pedidos, convites, as pessoas que você bloqueou e os elogios que você deu. Quem recebe um elogio não fica sabendo de quem veio, mas pode adivinhar quando tem poucos amigos aqui. Moderadores veem os recados e depoimentos denunciados.",
   "privacy.who.admin":
     "Quem administra o Gitkut, hoje só Teles, tem acesso ao banco de dados e poderia ler tudo o que está nele. Por isso guardamos pouco.",
   "privacy.others": "Quem mais participa",
@@ -653,7 +788,7 @@ export const ptBR: Translation = {
   "privacy.leave.export":
     "Você pode baixar num arquivo tudo o que o Gitkut guarda sobre você.",
   "privacy.leave.delete":
-    "Você mesmo pode excluir sua conta. Sua página, suas amizades e os recados que você escreveu são apagados na hora.",
+    "Você mesmo pode excluir sua conta. Sua página, suas amizades e os recados e depoimentos que você escreveu são apagados na hora.",
   "privacy.leave.traces":
     "O que fica: se alguém bloqueou você, o número da sua conta do GitHub, para o bloqueio continuar valendo; e as denúncias que você fez, sem o seu nome. As cópias de segurança do banco podem levar até 30 dias para expirar.",
   "privacy.contact": "O código é aberto, então dá para conferir tudo isto. Dúvidas:",
@@ -974,11 +1109,11 @@ export const ptBR: Translation = {
   "account.delete.yes": "Excluir minha conta",
   "account.delete.working": "Excluindo...",
   "account.delete.error": "Não deu para excluir a conta. Tente de novo daqui a pouco.",
-  "reports.title": "Recados denunciados",
+  "reports.title": "Denúncias",
   "reports.none": "Nada para revisar. Tudo tranquilo.",
   "reports.count": (p) => (p.count === 1 ? "1 denúncia" : `${p.count} denúncias`),
   "reports.where": (p) => `De ${p.name}, em gitkut.com/${p.slug}.`,
-  "reports.remove": "Remover recado",
+  "reports.remove": "Remover",
   "reports.keep": "Manter",
   "reports.deleted": "Já foi apagado da página.",
   "reports.close": "Encerrar",
@@ -1144,6 +1279,134 @@ Passou por aqui? **Deixa um recado!**
   "friendsPage.how.silent": "Ignorar um pedido ou desfazer uma amizade é silencioso.",
   "friendsPage.how.public":
     "As listas de amigos são públicas, de A a Z. Nada é ranqueado.",
+
+  "testimonials.title": "Depoimentos",
+  "testimonials.of": (p) => `Depoimentos sobre ${p.name}`,
+  "testimonials.yours": "Seus depoimentos",
+  "testimonials.write": "Escrever um depoimento",
+  "testimonials.manage": "Ver e responder",
+  "testimonials.empty": "Nenhum depoimento ainda. Os bons levam tempo.",
+  "testimonials.empty.owner":
+    "Seus amigos podem escrever na sua página. Só aparece depois que você aceita.",
+  "testimonials.loadError": "Não deu para carregar os depoimentos agora.",
+  "testimonials.readAll": "Ler tudo",
+  "testimonials.waiting": (p) => `Esperando você (${p.count})`,
+  "testimonials.waiting.private": "Só você e quem escreveu podem ler aqui.",
+  "testimonials.waiting.none": "Nada esperando você.",
+  "testimonials.shown": (p) => `Na sua página (${p.count})`,
+  "testimonials.written": (p) => `Você escreveu (${p.count})`,
+  "testimonials.written.none":
+    "Você ainda não escreveu nenhum. Abra a página de um amigo para começar.",
+  "testimonials.about": (p) => `Sobre ${p.name}`,
+  "testimonials.status.waiting": (p) => `Esperando ${p.name}`,
+  "testimonials.status.shown": (p) => `Na página de ${p.name}`,
+  "testimonials.accept": "Aceitar",
+  "testimonials.accept.confirm":
+    "Todo mundo vai poder ler isto na sua página. Não é segredo?",
+  "testimonials.accept.yes": "Pode mostrar",
+  "testimonials.decline": "Recusar",
+  "testimonials.decline.confirm": "Recusar? Quem escreveu não fica sabendo.",
+  "testimonials.takeOff": "Tirar da minha página",
+  "testimonials.takeOff.confirm": "Tirar da sua página?",
+  "testimonials.edit": "Editar",
+  "testimonials.delete.confirm": "Apagar este depoimento?",
+  "testimonials.report.why": "O que há de errado com este depoimento?",
+  "testimonials.report.hint":
+    "Você deixa de ver, e nós vamos revisar. Ninguém fica sabendo que foi você.",
+  "testimonials.reported": "Obrigado. O depoimento foi escondido e vai ser revisado.",
+  "testimonial.title": (p) => `Um depoimento para ${p.name}`,
+  "testimonial.start": "Como você quer escrever?",
+  "testimonial.start.own": "Do meu jeito",
+  "testimonial.start.own.hint": "Uma caixa em branco, só sua. Sem formato para seguir.",
+  "testimonial.start.help": "Com uma ajudinha",
+  "testimonial.start.help.hint":
+    "Cinco perguntas rápidas para puxar pela memória. As palavras continuam suas.",
+  "testimonial.start.switch":
+    "Dá para mudar de ideia a qualquer momento, sem perder nada.",
+  "testimonial.yours": "Seu depoimento",
+  "testimonial.placeholder": (p) => `O que você quer que saibam sobre ${p.name}?`,
+  "testimonial.draft.empty":
+    "Suas respostas aparecem aqui, do jeito que você escrever.",
+  "testimonial.toHelp": "Quero uma ajudinha",
+  "testimonial.toOwn": "Já sei o que dizer, quero só escrever",
+  "testimonial.step": (p) => `Pergunta ${p.page} de ${p.pages}`,
+  "testimonial.back": "Voltar",
+  "testimonial.skip": "Pular",
+  "testimonial.next": "Próxima",
+  "testimonial.finish": "Ver como ficou",
+  "testimonial.opener.label": "Se quiser um começo:",
+  "testimonial.opener.none": "Começar do meu jeito",
+  "testimonial.answer": "Sua resposta",
+  "testimonial.place": (p) => `De onde você conhece ${p.name}?`,
+  "testimonial.place.work": "Trabalho",
+  "testimonial.place.code": "Open source, código aberto",
+  "testimonial.place.study": "Escola ou faculdade",
+  "testimonial.place.life": "Da vida",
+  "testimonial.met": "Como vocês se conheceram?",
+  "testimonial.trait": (p) => `Qual destas é a cara de ${p.name}?`,
+  "testimonial.trait.friday": "Resolve na sexta à noite",
+  "testimonial.trait.explains": "Explica sem fazer você se sentir burro",
+  "testimonial.trait.bug": "Acha o bug que ninguém viu",
+  "testimonial.trait.meeting": "Deixa a reunião mais engraçada",
+  "testimonial.trait.review": "Revisa seu código com paciência",
+  "testimonial.trait.docs": "Escreve a documentação que ninguém escreve",
+  "testimonial.trait.answers": "Responde a pergunta de três anos atrás",
+  "testimonial.trait.alive": "Mantém o projeto vivo",
+  "testimonial.trait.notes": "Passa o resumo antes da prova",
+  "testimonial.trait.group": "Carrega o trabalho em grupo",
+  "testimonial.trait.deadline": "Entrega um minuto antes do prazo",
+  "testimonial.trait.laugh": "Faz todo mundo rir",
+  "testimonial.trait.listens": "Sempre tem tempo para ouvir",
+  "testimonial.trait.late": "Chega depois, com a melhor história",
+  "testimonial.trait.food": "Sabe onde comer bem",
+  "testimonial.trait.other": "Nenhuma destas",
+  "testimonial.story": "Conte uma vez em que isso aconteceu",
+  "testimonial.story.any": "Conte uma história que só você conta",
+  "testimonial.story.hint": "Uma história pequena diz mais do que um elogio grande.",
+  "testimonial.last": "Como você quer terminar?",
+  "testimonial.memory": "Para puxar pela memória",
+  "testimonial.memory.since": (p) => `Vocês são amigos no Gitkut desde ${p.date}.`,
+  "testimonial.memory.scrap": (p) => `O último recado, de ${p.name}:`,
+  "testimonial.opener.met": (p) => `Conheci ${p.name} quando`,
+  "testimonial.opener.firstTime": (p) => `Na primeira vez que falei com ${p.name},`,
+  "testimonial.opener.neverForget": (p) => `Nunca vou esquecer o dia em que ${p.name}`,
+  "testimonial.opener.stuck": (p) => `Ninguém sabia o que fazer, e ${p.name}`,
+  "testimonial.opener.workWith": (p) => `Se um dia você puder trabalhar com ${p.name},`,
+  "testimonial.opener.everybody": (p) =>
+    `Todo mundo deveria ter alguém como ${p.name},`,
+  "testimonial.opener.thanks": (p) => `Valeu, ${p.name}, por`,
+  "testimonial.cliche": (p) => `"${p.label}" como? Um exemplo diz melhor.`,
+  "testimonial.cliche.ignore": "Deixa assim",
+  "testimonial.preview": "Como vai aparecer",
+  "testimonial.reads": (p) =>
+    `${p.name} lê primeiro. Só aparece na página depois de aceitar.`,
+  "testimonial.rewrites": (p) =>
+    `Este está na página de ${p.name}. Se você mudar, ele sai de lá até ${p.name} aceitar de novo.`,
+  "testimonial.shy":
+    "Deu vergonha? Quem recebe gosta mais do que quem escreve imagina.",
+  "testimonial.send": (p) => `Enviar para ${p.name}`,
+  "testimonial.sending": "Enviando...",
+  "testimonial.copy": "Copiar texto",
+  "testimonial.copied": "Copiado",
+  "testimonial.copy.hint":
+    "Para usar no LinkedIn também, cole numa recomendação por lá.",
+  "testimonial.sent": (p) => `Enviado! Agora é com ${p.name}.`,
+  "testimonial.sent.hint":
+    "Ele aparece na página depois de aceito. Dá para editar ou apagar quando quiser.",
+  "testimonial.sent.back": (p) => `Voltar para a página de ${p.name}`,
+  "testimonial.friendsOnly": (p) =>
+    `Só amigos de ${p.name} podem escrever um depoimento`,
+  "testimonial.friendsOnly.hint": "Quando vocês forem amigos, você pode escrever.",
+  "testimonial.signIn": "Entre para escrever um depoimento",
+  "testimonial.error.signedOut":
+    "Sua sessão terminou. Copie o texto, entre de novo e cole aqui.",
+  "testimonial.error.friendsOnly": "Só amigos podem escrever depoimentos.",
+  "testimonial.error.changed": "O texto mudou. Leia o novo antes de aceitar.",
+  "testimonial.error.generic": "Não deu certo. Tente de novo daqui a pouco.",
+  "home.testimonials": (p) =>
+    p.count === 1
+      ? "1 depoimento está esperando você."
+      : `${p.count} depoimentos estão esperando você.`,
 
   "profilePage.eyebrow": "perfil público",
   "profilePage.loading": "Carregando o perfil...",

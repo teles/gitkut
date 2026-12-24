@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
 import {
+  acceptTestimonial,
   cancelInvite,
+  declineTestimonial,
   deleteAccount,
   deleteScrap,
+  deleteTestimonial,
   getBlocked,
   getEditableProfile,
   getFriendRequests,
@@ -16,7 +19,10 @@ import {
   getPublicProfile,
   getReadme,
   getSentRequests,
-  getReportedScraps,
+  getOwnTestimonials,
+  getReports,
+  getTestimonialDraft,
+  getTestimonials,
   getRepos,
   getScraps,
   giveCompliments,
@@ -27,14 +33,16 @@ import {
   postScrap,
   removeFriendship,
   reportScrap,
+  reportTestimonial,
   requestFriendship,
-  resolveReportedScrap,
+  resolveReport,
   saveLanguage,
   saveProfile,
   setBlocked,
   setScrapOnReadme,
   setShowReadme,
   setWhoCanWrite,
+  writeTestimonial,
 } from "./gitkutApi";
 
 const apiUrl = "https://api.test";
@@ -59,7 +67,10 @@ describe("the mocked API", () => {
     ["invitePerson", () => invitePerson("ada", apiUrl)],
     ["getReadme", () => getReadme(slug, { apiUrl })],
     ["getBlocked", () => getBlocked({ apiUrl })],
-    ["getReportedScraps", () => getReportedScraps({ apiUrl })],
+    ["getReports", () => getReports({ apiUrl })],
+    ["getTestimonials", () => getTestimonials(slug, { apiUrl })],
+    ["getOwnTestimonials", () => getOwnTestimonials({ apiUrl })],
+    ["getTestimonialDraft", () => getTestimonialDraft(slug, { apiUrl })],
     ["postScrap", () => postScrap(slug, "Oi!", apiUrl)],
     ["requestFriendship", () => requestFriendship(slug, apiUrl)],
     [
@@ -81,7 +92,12 @@ describe("the mocked API", () => {
     await cancelInvite("ada", apiUrl);
     await setBlocked("mona", true, apiUrl);
     await setBlocked("mona", false, apiUrl);
-    await resolveReportedScrap("scrap-1", "keep", apiUrl);
+    await resolveReport({ kind: "scrap", id: "scrap-1" }, "keep", apiUrl);
+    await writeTestimonial(slug, "Good people.", apiUrl);
+    await acceptTestimonial({ id: "testimonial-1", writtenAt: "now" }, apiUrl);
+    await declineTestimonial("testimonial-1", apiUrl);
+    await reportTestimonial("testimonial-1", "spam", apiUrl);
+    await deleteTestimonial("testimonial-1", apiUrl);
     await deleteAccount("teles", apiUrl);
     await removeFriendship(slug, apiUrl);
     await saveLanguage("pt-BR", apiUrl);

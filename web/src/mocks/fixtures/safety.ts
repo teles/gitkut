@@ -1,4 +1,4 @@
-import type { GitkutBlockedPerson, GitkutReportedScrap } from "../../types/gitkut";
+import type { GitkutBlockedPerson, GitkutReport } from "../../types/gitkut";
 
 export const gitkutBlockedFixture: GitkutBlockedPerson[] = [
   {
@@ -9,9 +9,10 @@ export const gitkutBlockedFixture: GitkutBlockedPerson[] = [
   },
 ];
 
-export const gitkutReportedScrapsFixture: GitkutReportedScrap[] = [
+export const gitkutReportsFixture: GitkutReport[] = [
   {
-    scrapId: "scrap-9",
+    kind: "scrap",
+    id: "scrap-9",
     message: "Buy 10,000 followers now!!!",
     reasons: ["spam"],
     reports: 3,
@@ -21,12 +22,13 @@ export const gitkutReportedScrapsFixture: GitkutReportedScrap[] = [
     deleted: false,
   },
   {
-    scrapId: "scrap-10",
+    kind: "testimonial",
+    id: "testimonial-10",
     message: "Something unkind.",
     reasons: ["abuse", "other"],
     reports: 1,
     firstReportedAt: "2026-12-22T15:30:00.000Z",
-    authorUsername: null,
+    authorUsername: "spammer",
     pageSlug: "teles",
     deleted: true,
   },

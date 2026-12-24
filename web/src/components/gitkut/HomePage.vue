@@ -12,6 +12,7 @@ import type {
 import { blogPostPath, type BlogPostSummary } from "../../utils/blog";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import { scrapbookPath } from "../../utils/scraps";
+import { TESTIMONIALS_PATH } from "../../utils/testimonials";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import ShareLink from "./ShareLink.vue";
@@ -136,6 +137,19 @@ const scrapsTitle = computed(() =>
           </span>
           <a class="text-gitkut-primary underline" href="/friends">
             {{ t("home.friendRequests.see") }}
+          </a>
+        </p>
+
+        <p
+          v-if="me.newTestimonials > 0"
+          class="flex flex-wrap items-center gap-3 rounded-lg border border-gitkut-pink bg-gitkut-pinkSoft p-4 text-sm font-bold text-gitkut-primaryDark"
+        >
+          <SilkIcon name="heart" :size="24" />
+          <span class="flex-1">
+            {{ t("home.testimonials", { count: me.newTestimonials }) }}
+          </span>
+          <a class="text-gitkut-primary underline" :href="TESTIMONIALS_PATH">
+            {{ t("testimonials.manage") }}
           </a>
         </p>
 

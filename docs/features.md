@@ -65,6 +65,27 @@ for the code).
 - Nobody is told who said what, not even the owner. With very few friends it can still be guessed.
 - They go away with the friendship: when it ends, on a block or when an account is deleted.
 
+## Testimonials
+
+What a friend writes about someone, as on Orkut. Up to 1000 characters, one from each friend.
+
+- It shows on the page only after the owner accepts it, and accepting asks for a confirmation: until then
+  only the two of them can read it, and people used that to exchange secrets on Orkut.
+- Declining is silent. Whoever wrote it still sees it as waiting.
+- A changed text leaves the page and waits for a new yes. The owner only accepts the text they have read.
+- The page shows the last 3 accepted. The others are at `/<slug>/testimonials`.
+- They go away with the friendship, like compliments.
+
+The writing page first asks how the person wants to write: in their own way, in an empty box, or with a
+little help. Neither is the default, and changing between them keeps the text.
+
+- The help is five questions, one at a time, and any of them can be skipped. **It asks and does not
+  write:** the options only choose the next question, and the only ready words are ways to start a sentence.
+- To jog the memory, it shows since when the two are friends and the last scrap between them.
+- A tip points out worn-out words such as "dedicated". It runs in the browser, and the text goes nowhere
+  until it is sent.
+- "Copy text" is there for whoever wants to use it on LinkedIn too. No account is connected.
+
 ## Invites
 
 For someone who has a GitHub account and is not on Gitkut yet.
@@ -104,7 +125,7 @@ signed in links to the latest post. A link with `?lang=` opens in that language.
 ## Safety
 
 - **Block:** the two people can no longer interact.
-- **Report:** a scrap can be reported as spam, abuse or other, up to 30 a day. A moderator removes or
+- **Report:** a scrap or a testimonial can be reported as spam, abuse or other, up to 30 a day of each. A moderator removes or
   keeps it.
 - **Download your data:** one file with everything stored about you, except what others did in silence,
   such as blocking you.

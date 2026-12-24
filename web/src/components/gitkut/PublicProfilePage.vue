@@ -15,6 +15,7 @@ import ReadmeCard from "./ReadmeCard.vue";
 import ReadmeInvite from "./ReadmeInvite.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
+import TestimonialsCard from "./TestimonialsCard.vue";
 import { canWriteOnScrapbook, friendsPath } from "../../utils/friends";
 import { getDisplayName } from "../../utils/gitkutDisplay";
 import { EDIT_PROFILE_PATH } from "../../utils/profileEditor";
@@ -30,6 +31,7 @@ import type {
   GitkutRepo,
   GitkutRepoStats,
   GitkutScrap,
+  GitkutTestimonialPage,
   GitkutUser,
   ScrapActions,
 } from "../../types/gitkut";
@@ -70,6 +72,8 @@ const props = withDefaults(
     compliments?: GitkutCompliments;
     /** For the viewer to say it too, when they are friends. */
     complimentsControl?: ComplimentsControl | null;
+    /** The last testimonials the owner accepted, or null when they did not load. */
+    testimonials?: GitkutTestimonialPage | null;
   }>(),
   {
     featuredRepos: () => [],
@@ -82,6 +86,7 @@ const props = withDefaults(
     inCommon: null,
     compliments: undefined,
     complimentsControl: null,
+    testimonials: null,
     totalScraps: undefined,
     scrapsFailed: false,
     me: null,
@@ -105,6 +110,9 @@ const slug = computed(() => props.profile?.slug ?? props.user.username);
 const profilePath = computed(() => `/${slug.value}`);
 const isOwner = computed(
   () => props.me?.username.toLowerCase() === props.user.username.toLowerCase(),
+);
+const isFriend = computed(
+  () => !isOwner.value && props.friendship?.relation === "friends",
 );
 const name = computed(() => props.profile?.displayName || getDisplayName(props.user));
 const canWrite = computed(() =>
@@ -173,6 +181,13 @@ const canWrite = computed(() =>
             :edit-path="isOwner ? `${EDIT_PROFILE_PATH}#repositories` : undefined"
           />
         </div>
+        <TestimonialsCard
+          v-if="isOwner || isFriend || testimonials?.total"
+          :testimonials="testimonials"
+          :slug="slug"
+          :mine="isOwner"
+          :can-write="isFriend"
+        />
         <div id="scrapbook">
           <ScrapsCard
             :scraps="scraps"

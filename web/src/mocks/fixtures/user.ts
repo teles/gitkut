@@ -20,6 +20,7 @@ export const gitkutMeFixture: GitkutMe = {
   newScraps: 2,
   scrapsSeenAt: "2026-05-09T12:00:00Z",
   friendRequests: 1,
+  newTestimonials: 1,
   whoCanWrite: "anyone",
   showReadme: true,
   moderator: false,

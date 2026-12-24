@@ -5,13 +5,14 @@ import GitkutProfilePageSkeleton from "../../components/gitkut/GitkutProfilePage
 import PublicProfilePage from "../../components/gitkut/PublicProfilePage.vue";
 import RetroButton from "../../components/retro/RetroButton.vue";
 import { useGitkutI18n } from "../../i18n";
-import { getReadme } from "../../services/gitkutApi";
+import { getReadme, getTestimonials } from "../../services/gitkutApi";
 import { profileShareMeta } from "../../utils/share";
 
 // The profile shows the latest few scraps and friends; their own pages have
 // them all.
 const PROFILE_SCRAPS = 5;
 const PROFILE_FRIENDS = 9;
+const PROFILE_TESTIMONIALS = 3;
 
 const { t } = useGitkutI18n();
 const session = useGitkutSession();
@@ -41,8 +42,22 @@ const readmeRequest = useAsyncData(
       : Promise.resolve(null),
 );
 
+const requestHeaders = useRequestHeaders(["cookie"]);
+const testimonialsRequest = useAsyncData(
+  `profile-testimonials-${publicProfile.slug ?? "none"}`,
+  () =>
+    publicProfile.slug
+      ? getTestimonials(publicProfile.slug, {
+          apiUrl: session.apiUrl,
+          headers: requestHeaders,
+          limit: PROFILE_TESTIMONIALS,
+        }).catch(() => null)
+      : Promise.resolve(null),
+);
+
 await Promise.all([
   readmeRequest,
+  testimonialsRequest,
   session.ready,
   publicProfile.ready,
   scrapbook.ready,
@@ -75,7 +90,8 @@ const friendship = useFriendship({
 
     if (before === "friends" || after === "friends") {
       friendList.refresh();
-      // Whoever is no longer a friend takes their compliments along.
+      // Whoever is no longer a friend takes compliments and testimonials along.
+      testimonialsRequest.refresh();
       publicProfile.refresh().then(compliments.forget);
     }
 
@@ -158,6 +174,7 @@ useSeoMeta({
     :friendship="friendship.control.value"
     :in-common="friendship.inCommon.value"
     :compliments="compliments.received.value"
+    :testimonials="testimonialsRequest.data.value ?? null"
     :compliments-control="compliments.control.value"
     :loading="signingOut"
     @login="signIn"

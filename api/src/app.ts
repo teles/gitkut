@@ -113,6 +113,24 @@ import {
 } from "./scraps.js";
 import { createSession, deleteSession, SESSION_MAX_AGE_SECONDS } from "./sessions.js";
 import { isReservedProfileSlug, normalizeProfileSlug } from "./slugs.js";
+import {
+  acceptTestimonial,
+  countWaitingTestimonials,
+  declineTestimonial,
+  deleteTestimonial,
+  findLastScrapBetween,
+  findWrittenTestimonial,
+  listOwnTestimonials,
+  listReportedTestimonials,
+  listTestimonials,
+  normalizeTestimonial,
+  reportTestimonial,
+  resolveTestimonialReports,
+  TESTIMONIAL_MAX_LENGTH,
+  TESTIMONIALS_MAX_PAGE_SIZE,
+  TESTIMONIALS_PAGE_SIZE,
+  writeTestimonial,
+} from "./testimonials.js";
 
 type AppVariables = {
   config: GitkutConfig;
@@ -512,9 +530,10 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
     }
 
     const profile = await withFreshGitHubData(c, session);
-    const [newScraps, friendRequests] = await Promise.all([
+    const [newScraps, friendRequests, newTestimonials] = await Promise.all([
       countNewScraps(database(c), profile.userId, profile.scrapsSeenAt),
       countIncomingRequests(database(c), profile.userId),
+      countWaitingTestimonials(database(c), profile.userId),
     ]);
 
     return c.json({
@@ -532,6 +551,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       newScraps,
       scrapsSeenAt: profile.scrapsSeenAt,
       friendRequests,
+      newTestimonials,
       whoCanWrite: profile.scrapsPolicy,
       showReadme: profile.showReadme,
       locale: profile.locale,
@@ -1156,10 +1176,15 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return moderator;
     }
 
-    return c.json({ reports: await listReportedScraps(database(c)) });
+    const [reports, testimonials] = await Promise.all([
+      listReportedScraps(database(c)),
+      listReportedTestimonials(database(c)),
+    ]);
+
+    return c.json({ reports, testimonials });
   });
 
-  app.post("/api/moderation/scraps/:id", async (c) => {
+  app.post("/api/moderation/:kind{scraps|testimonials}/:id", async (c) => {
     const moderator = await authenticateModerator(c);
 
     if (moderator instanceof Response) {
@@ -1175,10 +1200,12 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
-    const resolved = await resolveReports(database(c), c.req.param("id"), action);
+    const resolve =
+      c.req.param("kind") === "scraps" ? resolveReports : resolveTestimonialReports;
+    const resolved = await resolve(database(c), c.req.param("id"), action);
 
     if (!resolved) {
-      return c.json({ error: "There is no open report about this scrap." }, 404);
+      return c.json({ error: "There is no open report about this." }, 404);
     }
 
     logSecurityEvent("report_resolved", { action });
@@ -1443,6 +1470,192 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       given,
       received: await averageCompliments(database(c), owner.userId),
     });
+  });
+
+  // Only what the owner accepted: the others are between the two people.
+  app.get("/api/profiles/:slug/testimonials", async (c) => {
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const page = positiveInteger(c.req.query("page")) ?? 1;
+    const pageSize = Math.min(
+      positiveInteger(c.req.query("limit")) ?? TESTIMONIALS_PAGE_SIZE,
+      TESTIMONIALS_MAX_PAGE_SIZE,
+    );
+    const { testimonials, total } = await listTestimonials(database(c), owner.userId, {
+      page,
+      pageSize,
+      viewerId: (await findViewer(c))?.userId,
+    });
+
+    return c.json({ testimonials, page, pageSize, total });
+  });
+
+  // What someone needs to write about a friend: what they had written before and
+  // the last scrap between the two.
+  app.get("/api/profiles/:slug/testimonial", async (c) => {
+    const viewer = await authenticate(c);
+
+    if (viewer instanceof Response) {
+      return viewer;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const [testimonial, lastScrap] = await Promise.all([
+      findWrittenTestimonial(database(c), viewer.userId, owner.userId),
+      findLastScrapBetween(database(c), viewer.userId, owner.userId),
+    ]);
+
+    return c.json({ testimonial, lastScrap });
+  });
+
+  app.post("/api/profiles/:slug/testimonial", async (c) => {
+    const author = await authenticate(c);
+
+    if (author instanceof Response) {
+      return author;
+    }
+
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const message = normalizeTestimonial((await readJsonBody(c)).message);
+
+    if (!message) {
+      return c.json(
+        {
+          error: `A testimonial needs between 1 and ${TESTIMONIAL_MAX_LENGTH} characters.`,
+          code: "invalid_message",
+        },
+        400,
+      );
+    }
+
+    if (!(await writeTestimonial(database(c), author.userId, owner.userId, message))) {
+      return c.json(
+        { error: "Only friends can write testimonials.", code: "friends_only" },
+        403,
+      );
+    }
+
+    return c.json({ ok: true }, 201);
+  });
+
+  app.get("/api/testimonials", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json(await listOwnTestimonials(database(c), user.userId));
+  });
+
+  // Accepting says which text was read, through when it was written.
+  app.post("/api/testimonials/:id/accept", async (c) => {
+    const owner = await authenticate(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const { writtenAt } = await readJsonBody(c);
+    const outcome = await acceptTestimonial(database(c), {
+      id: c.req.param("id"),
+      ownerId: owner.userId,
+      writtenAt: typeof writtenAt === "string" ? writtenAt : "",
+    });
+
+    if (outcome === "changed") {
+      return c.json(
+        { error: "The text has changed. Read it again.", code: "changed" },
+        409,
+      );
+    }
+
+    return outcome === "accepted"
+      ? c.json({ ok: true })
+      : c.json({ error: "Testimonial was not found." }, 404);
+  });
+
+  // The owner of the page declines it; the author deletes it.
+  app.post("/api/testimonials/:id/decline", async (c) => {
+    const owner = await authenticate(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    return (await declineTestimonial(database(c), c.req.param("id"), owner.userId))
+      ? c.json({ ok: true })
+      : c.json({ error: "Testimonial was not found." }, 404);
+  });
+
+  app.delete("/api/testimonials/:id", async (c) => {
+    const author = await authenticate(c);
+
+    if (author instanceof Response) {
+      return author;
+    }
+
+    return (await deleteTestimonial(database(c), c.req.param("id"), author.userId))
+      ? c.json({ ok: true })
+      : c.json({ error: "Testimonial was not found." }, 404);
+  });
+
+  app.post("/api/testimonials/:id/report", async (c) => {
+    const reporter = await authenticate(c);
+
+    if (reporter instanceof Response) {
+      return reporter;
+    }
+
+    const { reason } = await readJsonBody(c);
+
+    if (!isReportReason(reason)) {
+      return c.json(
+        { error: 'reason must be "spam", "abuse" or "other".', code: "invalid_reason" },
+        400,
+      );
+    }
+
+    const outcome = await reportTestimonial(database(c), {
+      id: c.req.param("id"),
+      reporterId: reporter.userId,
+      reason,
+    });
+
+    switch (outcome) {
+      case "not_found":
+        return c.json({ error: "Testimonial was not found." }, 404);
+      case "own":
+        return c.json({ error: "You can delete your own instead.", code: "own" }, 400);
+      case "rate_limited":
+        c.header("Retry-After", "3600");
+
+        return c.json(
+          {
+            error: "You have sent many reports today. Try again later.",
+            code: "rate_limited",
+          },
+          429,
+        );
+      case "reported":
+        logSecurityEvent("testimonial_reported", { reason });
+
+        return c.json({ ok: true }, 201);
+    }
   });
 
   app.get("/api/friends", async (c) => {
