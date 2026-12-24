@@ -19,6 +19,7 @@ export const Default: Story = {
         title: "Compliments: trusty, cool and sexy code",
         summary: "Your friends can now say what they think of you, as on Orkut.",
         cover: { src: "/og.png", alt: "Super trusty" },
+        image: null,
         draft: false,
       },
       {
@@ -28,6 +29,7 @@ export const Default: Story = {
         title: "We keep less data about you",
         summary: "What Gitkut sees on your GitHub, and what it keeps.",
         cover: null,
+        image: null,
         draft: true,
       },
     ],

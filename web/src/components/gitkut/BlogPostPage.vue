@@ -2,7 +2,8 @@
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutMe } from "../../types/gitkut";
 import {
-  BLOG_PATH,
+  BLOG_AUTHOR,
+  blogPath,
   blogPostPath,
   blogSubjectPath,
   type BlogPost,
@@ -22,12 +23,7 @@ withDefaults(
 defineEmits<{ login: []; logout: [] }>();
 
 const { t, locale } = useGitkutI18n();
-// Everything here is written by whoever makes Gitkut.
-const author = {
-  name: "Teles",
-  slug: "teles",
-  avatarUrl: "https://avatars.githubusercontent.com/u/762639?v=4",
-};
+const author = BLOG_AUTHOR;
 const linkClass = "gitkut-focus rounded font-bold text-gitkut-primary hover:underline";
 </script>
 
@@ -42,9 +38,9 @@ const linkClass = "gitkut-focus rounded font-bold text-gitkut-primary hover:unde
 
     <main class="mx-auto w-full max-w-3xl flex-grow px-4 py-6 md:px-6">
       <nav class="text-sm text-gitkut-muted" :aria-label="t('blog.breadcrumb')">
-        <a :class="linkClass" :href="BLOG_PATH">Blog</a>
+        <a :class="linkClass" :href="blogPath(locale)">Blog</a>
         <span aria-hidden="true"> / </span>
-        <a :class="linkClass" :href="blogSubjectPath(post.subject)">{{
+        <a :class="linkClass" :href="blogSubjectPath(post.subject, locale)">{{
           t(`blog.subject.${post.subject}`)
         }}</a>
       </nav>
@@ -86,7 +82,7 @@ const linkClass = "gitkut-focus rounded font-bold text-gitkut-primary hover:unde
             v-if="post[side]"
             class="gitkut-card-frame gitkut-focus block p-4 hover:underline"
             :class="{ 'md:col-start-2 md:text-right': side === 'newer' }"
-            :href="blogPostPath(post[side].slug)"
+            :href="blogPostPath(post[side].slug, locale)"
           >
             <span
               class="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-gitkut-muted"
@@ -135,8 +131,7 @@ const linkClass = "gitkut-focus rounded font-bold text-gitkut-primary hover:unde
   @apply my-4 overflow-x-auto rounded-lg border border-gitkut-line bg-gitkut-cardSoft p-3;
 }
 .blog-body :deep(img) {
-  @apply mx-auto h-auto w-auto max-w-full;
-  max-height: 26rem;
+  @apply mx-auto h-auto max-w-full;
 }
 .blog-body :deep(em) {
   @apply italic;

@@ -6,7 +6,7 @@ import BlogPostMeta from "./BlogPostMeta.vue";
 // The latest post opens the page with its picture; the others are smaller.
 defineProps<{ post: BlogPostSummary; featured?: boolean }>();
 
-const { t } = useGitkutI18n();
+const { t, locale } = useGitkutI18n();
 </script>
 
 <template>
@@ -16,7 +16,10 @@ const { t } = useGitkutI18n();
       class="mt-2 break-words font-bold text-gitkut-ink"
       :class="featured ? 'text-2xl leading-8' : 'text-lg leading-6'"
     >
-      <a class="gitkut-focus rounded hover:underline" :href="blogPostPath(post.slug)">
+      <a
+        class="gitkut-focus rounded hover:underline"
+        :href="blogPostPath(post.slug, locale)"
+      >
         {{ post.title }}
       </a>
     </h2>
@@ -35,7 +38,7 @@ const { t } = useGitkutI18n();
       <p class="mt-4">
         <a
           class="gitkut-focus rounded font-bold text-gitkut-primary hover:underline"
-          :href="blogPostPath(post.slug)"
+          :href="blogPostPath(post.slug, locale)"
         >
           {{ t("blog.read") }}
         </a>

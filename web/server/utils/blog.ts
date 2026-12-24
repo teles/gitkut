@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import { marked } from "marked";
+import { Marked } from "marked";
 import { isLocale, DEFAULT_LOCALE, type Locale } from "../../src/i18n";
 import { listBlogEntries, parseBlogEntry, type BlogEntry } from "../../src/utils/blog";
 
@@ -30,7 +30,22 @@ export function blogLocale(event: H3Event): Locale {
   return isLocale(lang) ? lang : DEFAULT_LOCALE;
 }
 
+// A picture says its size after a # (/images/a.svg#480x206), so the text around
+// it does not jump when it loads.
+const markdown = new Marked({
+  renderer: {
+    image({ href, text }) {
+      const [src = "", size = ""] = href.split("#");
+      const [, width, height] = /^(\d+)x(\d+)$/.exec(size) ?? [];
+      const alt = text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+      const dimensions = width ? ` width="${width}" height="${height}"` : "";
+
+      return `<img src="${src}" alt="${alt}"${dimensions} loading="lazy">`;
+    },
+  },
+});
+
 /** Only for the posts of this repository: their HTML is trusted as it is. */
 export function renderBlogBody(body: string): string {
-  return marked.parse(body, { async: false });
+  return markdown.parse(body, { async: false });
 }

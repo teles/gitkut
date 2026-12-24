@@ -1,8 +1,15 @@
-import { isLocale, LOCALES, type Locale } from "../i18n";
+import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from "../i18n";
 import { SITE_URL } from "./share";
 
 export const BLOG_PATH = "/blog";
 export const BLOG_SUBJECTS = ["news", "notices", "backstage"] as const;
+
+/** Everything here is written by whoever makes Gitkut. */
+export const BLOG_AUTHOR = {
+  name: "Teles",
+  slug: "teles",
+  avatarUrl: "https://avatars.githubusercontent.com/u/762639?v=4",
+};
 
 export type BlogSubject = (typeof BLOG_SUBJECTS)[number];
 
@@ -16,6 +23,8 @@ export type BlogPostSummary = {
   summary: string;
   /** A small picture that opens the post, with what it shows in words. */
   cover: { src: string; alt: string } | null;
+  /** What apps show with a shared link, 1200 by 630. Null uses the one of the site. */
+  image: string | null;
   /** Only the dev server shows drafts. */
   draft: boolean;
 };
@@ -94,6 +103,7 @@ export function parseBlogEntry(path: string, source: string): BlogEntry {
     title: required("title"),
     summary: required("summary"),
     cover: cover ? { src: cover, alt: required("coverAlt") } : null,
+    image: details.get("image") || null,
     draft: details.get("draft") === "true",
     body: body.trim(),
   };
@@ -121,9 +131,9 @@ export function listBlogEntries(
 }
 
 export function toBlogSummary(entry: BlogEntry): BlogPostSummary {
-  const { slug, date, subject, title, summary, cover, draft } = entry;
+  const { slug, date, subject, title, summary, cover, image, draft } = entry;
 
-  return { slug, date, subject, title, summary, cover, draft };
+  return { slug, date, subject, title, summary, cover, image, draft };
 }
 
 /**
@@ -134,8 +144,70 @@ export function blogPostPath(slug: string, locale?: Locale): string {
   return `${BLOG_PATH}/${slug}${locale ? `?lang=${locale}` : ""}`;
 }
 
-export function blogSubjectPath(subject: BlogSubject): string {
-  return `${BLOG_PATH}?subject=${subject}`;
+export function blogPath(locale: Locale): string {
+  return `${BLOG_PATH}?lang=${locale}`;
+}
+
+export function blogSubjectPath(subject: BlogSubject, locale: Locale): string {
+  return `${blogPath(locale)}&subject=${subject}`;
+}
+
+/**
+ * The address search engines keep for a page of the blog, and the ones of its
+ * other languages. Without them the languages look like copies of each other.
+ */
+export function blogSearchLinks(path: (locale: Locale) => string, locale: Locale) {
+  const url = (language: Locale) => `${SITE_URL}${path(language)}`;
+
+  return [
+    { rel: "canonical" as const, href: url(locale) },
+    ...LOCALES.map((language) => ({
+      rel: "alternate" as const,
+      hreflang: language,
+      href: url(language),
+    })),
+    { rel: "alternate" as const, hreflang: "x-default", href: url(DEFAULT_LOCALE) },
+  ];
+}
+
+/** What a post is, for search engines, as JSON-LD that is safe inside a page. */
+export function blogPostingJson(
+  post: BlogPostSummary,
+  options: { locale: Locale; image: string; author: { name: string; url: string } },
+): string {
+  const url = `${SITE_URL}${blogPostPath(post.slug, options.locale)}`;
+
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.summary,
+    datePublished: post.date,
+    inLanguage: options.locale,
+    url,
+    mainEntityOfPage: url,
+    image: options.image,
+    author: { "@type": "Person", ...options.author },
+    publisher: { "@type": "Organization", name: "Gitkut", url: SITE_URL },
+  }).replaceAll("<", "\\u003c");
+}
+
+/** The pages worth finding, with every published post in each language. */
+export function buildSitemap(entries: BlogEntry[]): string {
+  const urls = [
+    `${SITE_URL}/`,
+    `${SITE_URL}/privacy`,
+    ...LOCALES.map((locale) => `${SITE_URL}${blogPath(locale)}`),
+  ].map((url) => `  <url><loc>${escapeXml(url)}</loc></url>\n`);
+  const posts = entries.map(
+    ({ slug, locale, date }) =>
+      `  <url><loc>${escapeXml(`${SITE_URL}${blogPostPath(slug, locale)}`)}</loc><lastmod>${date}</lastmod></url>\n`,
+  );
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[...urls, ...posts].join("")}</urlset>
+`;
 }
 
 export function blogFeedPath(locale: Locale): string {

@@ -1,6 +1,7 @@
 ---
 title: "Por que estou fazendo uma rede social old school"
-summary: "Rede social já foi divertida. O Gitkut é meu experimento para descobrir o que deu errado."
+summary: "Rede social já foi divertida. Por que estou fazendo o Gitkut, uma rede sem algoritmo opaco nem anúncios, para quem usa o GitHub."
+image: /images/blog/why-gitkut-pt-BR.png
 subject: backstage
 ---
 
@@ -12,7 +13,7 @@ Também sinto falta dos álbuns de fotos. O espaço era limitado, então era pre
 
 Anos depois, abri a tela de tempo de uso do Instagram. Duas, às vezes três horas por dia. Tentei lembrar de uma coisa que eu tinha visto naquelas horas e não consegui.
 
-O Gitkut começou em algum ponto entre essas duas lembranças.
+O Gitkut começou em algum ponto entre essas duas lembranças. É uma rede social pequena e de código aberto que dá ao seu perfil do GitHub uma página como as que a gente tinha em 2004, com humor, recados, amigos e elogios.
 
 ## O Orkut era coisa nossa
 
@@ -20,7 +21,7 @@ Quem não é do Brasil ou da Índia talvez nunca tenha usado o Orkut. Aqui, ele 
 
 Ele foi feito na Califórnia por um engenheiro turco, e a gente se mudou para lá como se tivesse sido construído para nós. O Facebook passou na frente por aqui em 2011, e o Google desligou o Orkut em 2014. Mesmo então, mais da metade de quem ainda visitava era do Brasil.
 
-![Gráfico de barras. Visitantes do Orkut em 2014: Brasil 51,7%, Índia 13,3%, resto do mundo 35,0%.](/images/blog/orkut-visitors-pt-BR.svg)
+![Gráfico de barras. Visitantes do Orkut em 2014: Brasil 51,7%, Índia 13,3%, resto do mundo 35,0%.](/images/blog/orkut-visitors-pt-BR.svg#480x264)
 
 _Dados: [TecMundo](https://www.tecmundo.com.br/internet/290146-dez-anos-orkut-decada-fim-rede-social-favorita-do-brasil.htm)._
 
@@ -34,7 +35,7 @@ Eu não tenho a resposta. Tenho um suspeito: o jeito como essas empresas ganham 
 
 Em 2025, cerca de 98% da [receita da Meta](https://s21.q4cdn.com/399680738/files/doc_news/Meta-Reports-Fourth-Quarter-and-Full-Year-2025-Results-2026.pdf) veio de anúncios. Anúncio precisa de atenção, e atenção se mede em tempo. Naquele ano, a Meta [contou aos investidores](https://s21.q4cdn.com/399680738/files/doc_financials/2025/q1/META-Q1-2025-Earnings-Call-Transcript1.pdf) que seis meses de recomendações melhores tinham aumentado o tempo das pessoas no Facebook em 7%, e no Instagram em 6%. Foi apresentado como boa notícia. Para esse negócio, é.
 
-![Barra dividida em duas. Receita da Meta em 2025: 98% de anúncios, US$ 196,2 bilhões, e US$ 4,8 bilhões de todo o resto.](/images/blog/meta-revenue-pt-BR.svg)
+![Barra dividida em duas. Receita da Meta em 2025: 98% de anúncios, US$ 196,2 bilhões, e US$ 4,8 bilhões de todo o resto.](/images/blog/meta-revenue-pt-BR.svg#480x188)
 
 _Dados: resultados da Meta em 2025._
 
@@ -62,13 +63,13 @@ Porque programador também é gente, e nossos perfis de trabalho raramente mostr
 
 O LinkedIn é onde a gente deveria falar de trabalho, e ele ficou muito sério e estranhamente igual. [Um estudo](https://originality.ai/blog/ai-content-published-linkedin) classificou 81% de 5 mil posts longos do LinkedIn, de julho de 2026, como provavelmente escritos com IA. Em outubro de 2024, [eram 54%](https://www.wired.com/story/linkedin-ai-generated-influencers/). A empresa que fez o estudo vende detector de IA, e detectores erram, então leia o número com cuidado. Mesmo assim, duvido que surpreenda quem passou por lá ultimamente.
 
-![Gráfico de barras. Posts longos do LinkedIn classificados como provável IA: 54% em outubro de 2024, 81% em julho de 2026.](/images/blog/linkedin-ai-pt-BR.svg)
+![Gráfico de barras. Posts longos do LinkedIn classificados como provável IA: 54% em outubro de 2024, 81% em julho de 2026.](/images/blog/linkedin-ai-pt-BR.svg#480x206)
 
 _Dados: Originality.ai. Posts públicos com 100 palavras ou mais, encontrados por busca._
 
 Eu queria um lugar em que seus repositórios ficassem ao lado do seu humor, e em que um amigo pudesse dizer que seu código é sexy.
 
-![Elogios num perfil do Gitkut: três carinhas, super confiável; dois cubos de gelo, muito legal; dois corações, código muito sexy.](/images/blog/compliments-pt-BR.png)
+![Elogios num perfil do Gitkut: três carinhas, super confiável; dois cubos de gelo, muito legal; dois corações, código muito sexy.](/images/blog/compliments-pt-BR.png#390x168)
 
 _Os elogios do Gitkut, emprestados do Orkut com carinho._
 

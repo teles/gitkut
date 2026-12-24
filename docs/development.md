@@ -83,12 +83,14 @@ summary: "One sentence, for lists, shared links and RSS."
 subject: backstage # or news, notices
 cover: /images/blog/example.png # optional, from web/public
 coverAlt: "What the picture shows" # required with a cover
+image: /images/blog/example-card.png # optional, 1200x630, for shared links
 draft: true # remove it to publish
 ---
 ```
 
 - Leave out the comments: they are only here to explain.
 - Only the dev server shows drafts. The files themselves are public, like the rest of the repository.
+- Put the size of a picture after its address, `/images/blog/a.svg#480x206`, so the page does not jump.
 - A quote (`>`) becomes a yellow note.
 - A line in italics right after a picture becomes its caption.
 - The tests check that every post is complete in both languages and that its pictures exist.

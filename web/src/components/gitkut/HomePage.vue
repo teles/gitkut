@@ -62,7 +62,7 @@ defineEmits<{
   logout: [];
 }>();
 
-const { t } = useGitkutI18n();
+const { t, locale } = useGitkutI18n();
 
 const name = computed(() => getDisplayName(props.me));
 const total = computed(() => props.totalScraps ?? props.scraps.length);
@@ -154,7 +154,7 @@ const scrapsTitle = computed(() =>
           {{ " " }}
           <a
             class="gitkut-focus rounded font-bold text-gitkut-primary hover:underline"
-            :href="blogPostPath(latestPost.slug)"
+            :href="blogPostPath(latestPost.slug, locale)"
             >{{ latestPost.title }}</a
           >
         </p>

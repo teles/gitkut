@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import BlogPage from "../../components/gitkut/BlogPage.vue";
 import { useGitkutI18n } from "../../i18n";
-import { BLOG_PATH, blogFeedPath, isBlogSubject } from "../../utils/blog";
+import {
+  blogFeedPath,
+  blogPath,
+  blogSearchLinks,
+  isBlogSubject,
+} from "../../utils/blog";
 import { SITE_URL } from "../../utils/share";
 
 const { t } = useGitkutI18n();
@@ -18,6 +23,7 @@ await ready;
 useHead(() => ({
   title: `${t("blog.title")} | Gitkut`,
   link: [
+    ...blogSearchLinks(blogPath, locale.value),
     {
       rel: "alternate",
       type: "application/rss+xml",
@@ -30,7 +36,7 @@ useSeoMeta({
   description: () => t("blog.lead"),
   ogTitle: () => t("blog.title"),
   ogDescription: () => t("blog.lead"),
-  ogUrl: `${SITE_URL}${BLOG_PATH}`,
+  ogUrl: () => `${SITE_URL}${blogPath(locale.value)}`,
 });
 </script>
 

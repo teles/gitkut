@@ -2,7 +2,13 @@
 import BlogPostPage from "../../components/gitkut/BlogPostPage.vue";
 import GitkutNotice from "../../components/gitkut/GitkutNotice.vue";
 import { useGitkutI18n } from "../../i18n";
-import { blogFeedPath, blogPostPath } from "../../utils/blog";
+import {
+  BLOG_AUTHOR,
+  blogFeedPath,
+  blogPostingJson,
+  blogPostPath,
+  blogSearchLinks,
+} from "../../utils/blog";
 import { SITE_URL } from "../../utils/share";
 
 const { t } = useGitkutI18n();
@@ -24,9 +30,14 @@ if (event && error.value) {
   setResponseStatus(event, missing.value ? 404 : 503);
 }
 
+const image = computed(() => `${SITE_URL}${post.value?.image ?? "/og.png?v=2"}`);
+
 useHead(() => ({
   title: `${post.value?.title ?? t("blog.title")} | Gitkut`,
   link: [
+    ...(post.value
+      ? blogSearchLinks((language) => blogPostPath(slug, language), locale.value)
+      : []),
     {
       rel: "alternate",
       type: "application/rss+xml",
@@ -34,6 +45,21 @@ useHead(() => ({
       href: blogFeedPath(locale.value),
     },
   ],
+  script: post.value
+    ? [
+        {
+          type: "application/ld+json",
+          innerHTML: blogPostingJson(post.value, {
+            locale: locale.value,
+            image: image.value,
+            author: {
+              name: BLOG_AUTHOR.name,
+              url: `${SITE_URL}/${BLOG_AUTHOR.slug}`,
+            },
+          }),
+        },
+      ]
+    : [],
 }));
 // Left undefined, a tag keeps what every other page has.
 useSeoMeta({
@@ -41,6 +67,8 @@ useSeoMeta({
   ogType: () => (post.value ? "article" : undefined),
   ogTitle: () => post.value?.title,
   ogDescription: () => post.value?.summary,
+  ogImage: () => (post.value ? image.value : undefined),
+  articlePublishedTime: () => post.value?.date,
   ogUrl: () =>
     post.value ? `${SITE_URL}${blogPostPath(slug, locale.value)}` : undefined,
   ogLocale: () => (locale.value === "pt-BR" ? "pt_BR" : "en_US"),

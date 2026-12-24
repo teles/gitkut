@@ -4,7 +4,7 @@ import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutMe } from "../../types/gitkut";
 import {
-  BLOG_PATH,
+  blogPath,
   BLOG_SUBJECTS,
   blogFeedPath,
   blogSubjectPath,
@@ -82,7 +82,7 @@ const linkClass = "gitkut-focus rounded text-gitkut-primary hover:underline";
               <li>
                 <a
                   :class="[linkClass, { underline: !subject }]"
-                  :href="BLOG_PATH"
+                  :href="blogPath(locale)"
                   :aria-current="subject ? undefined : 'true'"
                   >{{ t("blog.subject.all") }}</a
                 >
@@ -90,7 +90,7 @@ const linkClass = "gitkut-focus rounded text-gitkut-primary hover:underline";
               <li v-for="option in BLOG_SUBJECTS" :key="option">
                 <a
                   :class="[linkClass, { underline: option === subject }]"
-                  :href="blogSubjectPath(option)"
+                  :href="blogSubjectPath(option, locale)"
                   :aria-current="option === subject ? 'true' : undefined"
                   >{{ t(`blog.subject.${option}`) }}</a
                 >

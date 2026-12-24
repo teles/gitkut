@@ -3,8 +3,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "../i18n";
 import {
+  blogPostingJson,
   blogPostPath,
+  blogSearchLinks,
   buildBlogFeed,
+  buildSitemap,
   listBlogEntries,
   parseBlogEntry,
   toBlogSummary,
@@ -24,6 +27,7 @@ describe("parseBlogEntry", () => {
       title: "Olá: mundo",
       summary: "Um resumo",
       cover: null,
+      image: null,
       draft: false,
       body: "Texto\n\n---\n\nFim",
     });
@@ -63,6 +67,51 @@ describe("listBlogEntries", () => {
   });
 });
 
+describe("what search engines read", () => {
+  const entry = parseBlogEntry(
+    "2026-12-23-oi/pt-BR.md",
+    head.replace("Olá: mundo", "</script>"),
+  );
+
+  it("points each language to itself and to the others", () => {
+    const links = blogSearchLinks((locale) => blogPostPath("oi", locale), "pt-BR");
+    const url = (locale: string) => `https://gitkut.com/blog/oi?lang=${locale}`;
+
+    expect(links).toEqual([
+      { rel: "canonical", href: url("pt-BR") },
+      { rel: "alternate", hreflang: "en", href: url("en") },
+      { rel: "alternate", hreflang: "pt-BR", href: url("pt-BR") },
+      { rel: "alternate", hreflang: "x-default", href: url("en") },
+    ]);
+  });
+
+  it("describes a post without letting its text close the script", () => {
+    const json = blogPostingJson(entry, {
+      locale: "pt-BR",
+      image: "https://gitkut.com/og.png",
+      author: { name: "Teles", url: "https://gitkut.com/teles" },
+    });
+
+    expect(json).not.toContain("</script>");
+    expect(JSON.parse(json)).toMatchObject({
+      "@type": "BlogPosting",
+      headline: "</script>",
+      datePublished: "2026-12-23",
+      inLanguage: "pt-BR",
+      author: { name: "Teles" },
+    });
+  });
+
+  it("lists the site and the posts in the sitemap", () => {
+    const sitemap = buildSitemap([entry]);
+
+    expect(sitemap).toContain("<loc>https://gitkut.com/</loc>");
+    expect(sitemap).toContain(
+      "<loc>https://gitkut.com/blog/oi?lang=pt-BR</loc><lastmod>2026-12-23</lastmod>",
+    );
+  });
+});
+
 describe("buildBlogFeed", () => {
   it("escapes what people write and links to the language of the feed", () => {
     const entry = parseBlogEntry(
@@ -99,16 +148,16 @@ describe("the posts in content/blog", () => {
     expect(new Set(entries.map(({ draft }) => draft)).size).toBe(1);
     expect(new Set(entries.map(({ subject }) => subject)).size).toBe(1);
 
-    for (const { cover, body } of entries) {
+    for (const { cover, image, body } of entries) {
       expect(body).not.toBe("");
 
-      const images = [...body.matchAll(/!\[[^\]]*\]\((\/[^)\s]+)/g)].map(
+      const images = [...body.matchAll(/!\[[^\]]*\]\((\/[^)\s#]+)/g)].map(
         ([, path]) => path,
       );
 
-      for (const image of [cover?.src, ...images]) {
-        if (image) {
-          expect(existsSync(`${folder}/../../public${image}`), image).toBe(true);
+      for (const file of [cover?.src, image, ...images]) {
+        if (file) {
+          expect(existsSync(`${folder}/../../public${file}`), file).toBe(true);
         }
       }
     }
