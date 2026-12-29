@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.24.0
+
+Released on 2026-12-29.
+
+### Features
+
+- let people tell friends about their projects, and open their sites ([5d89049](https://github.com/teles/gitkut/commit/5d8904904a768ea99b44c26e4da7548d2f3af3d6))
+
+### Other Changes
+
+- docs: say that the blog posts are the only HTML shown as it is ([9e9747a](https://github.com/teles/gitkut/commit/9e9747a900e1a66094d2eb1c4834fbb8bf8e0c7d))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.23.1...v0.24.0)
+
 ## v0.23.1
 
 Released on 2026-12-24.
