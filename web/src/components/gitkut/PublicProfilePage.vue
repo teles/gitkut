@@ -16,6 +16,7 @@ import ReadmeCard from "./ReadmeCard.vue";
 import ReadmeInvite from "./ReadmeInvite.vue";
 import ScrapsCard from "./ScrapsCard.vue";
 import StatsCard from "./StatsCard.vue";
+import StickyColumn from "./StickyColumn.vue";
 import TestimonialsCard from "./TestimonialsCard.vue";
 import {
   canWriteOnScrapbook,
@@ -155,7 +156,7 @@ const mayWriteUnknown = computed(() =>
     <main
       class="mx-auto w-full grid max-w-gitkut grid-cols-1 gap-4 px-4 py-5 md:px-6 lg:grid-cols-12"
     >
-      <aside class="space-y-4 lg:col-span-3">
+      <StickyColumn class="space-y-4 lg:col-span-3">
         <ProfileCard
           :user="user"
           :mood="profile?.mood"
@@ -188,7 +189,7 @@ const mayWriteUnknown = computed(() =>
           :control="complimentsControl"
           :name="name"
         />
-      </aside>
+      </StickyColumn>
 
       <section class="space-y-4 lg:col-span-6">
         <AboutCard :user="user" :edit-path="isOwner ? EDIT_PROFILE_PATH : undefined" />
