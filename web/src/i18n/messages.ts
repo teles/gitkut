@@ -168,6 +168,11 @@ export const en = {
   "repos.openSiteOf": (p: { name: string }) => `Open site: ${p.name}`,
 
   "news.title": "News from friends",
+  "news.profileTitle": "News",
+  "news.edit": "Edit",
+  "news.edit.save": "Save",
+  "news.edit.hint":
+    "Only the text changes. To tell about another project, delete this one.",
   "news.invite": "Launched something? Your friends will want to see it.",
   "news.tell": "Tell friends",
   "news.telling": "Telling...",
@@ -193,6 +198,7 @@ export const en = {
   "news.error.tooSoon": "You already told your friends something this week.",
   "news.error.github": "GitHub did not answer. Try again in a moment.",
   "news.error.generic": "Your friends could not be told. Try again in a moment.",
+  "news.error.edit": "The change could not be saved. Try again in a moment.",
   "news.error.delete": "It could not be deleted. Try again in a moment.",
 
   "stats.title": "GitHub stats",
@@ -938,6 +944,11 @@ export const ptBR: Translation = {
   "repos.openSiteOf": (p) => `Abrir o site: ${p.name}`,
 
   "news.title": "Novidades dos amigos",
+  "news.profileTitle": "Novidade",
+  "news.edit": "Editar",
+  "news.edit.save": "Salvar",
+  "news.edit.hint":
+    "Só o texto muda. Para contar sobre outro projeto, apague esta novidade.",
   "news.invite": "Lançou alguma coisa? Seus amigos vão querer ver.",
   "news.tell": "Contar para os amigos",
   "news.telling": "Contando...",
@@ -963,6 +974,7 @@ export const ptBR: Translation = {
   "news.error.tooSoon": "Você já contou uma novidade para os amigos nesta semana.",
   "news.error.github": "O GitHub não respondeu. Tente de novo daqui a pouco.",
   "news.error.generic": "Não deu para contar aos amigos. Tente de novo daqui a pouco.",
+  "news.error.edit": "Não deu para salvar a mudança. Tente de novo daqui a pouco.",
   "news.error.delete": "Não deu para apagar. Tente de novo daqui a pouco.",
 
   "stats.title": "Números do GitHub",

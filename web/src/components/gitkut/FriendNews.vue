@@ -1,21 +1,13 @@
 <script setup lang="ts">
-import { CornerUpLeft, Flag, Megaphone, Trash2 } from "lucide-vue-next";
+import { Megaphone } from "lucide-vue-next";
 import { computed, ref, useId } from "vue";
 import { useGitkutI18n } from "../../i18n";
-import type {
-  FriendNewsActions,
-  GitkutNews,
-  GitkutNewsItem,
-  GitkutRepo,
-  ReportReason,
-} from "../../types/gitkut";
-import { formatGitkutDate } from "../../utils/gitkutDisplay";
+import type { FriendNewsActions, GitkutNews, GitkutRepo } from "../../types/gitkut";
 import { newestFirst, NEWS_MAX_LENGTH } from "../../utils/news";
-import { countCharacters, scrapbookPath } from "../../utils/scraps";
-import RetroAvatar from "../retro/RetroAvatar.vue";
+import { countCharacters } from "../../utils/scraps";
 import RetroButton from "../retro/RetroButton.vue";
 import RetroCard from "../retro/RetroCard.vue";
-import OpenSiteLink from "./OpenSiteLink.vue";
+import NewsItem from "./NewsItem.vue";
 import SilkIcon from "./SilkIcon.vue";
 import TextField from "./TextField.vue";
 
@@ -31,16 +23,11 @@ const props = withDefaults(
   { hasFriends: true, actions: () => ({}) },
 );
 
-const REPORT_REASONS: ReportReason[] = ["spam", "abuse", "other"];
-
-const { t, locale } = useGitkutI18n();
+const { t } = useGitkutI18n();
 const repoFieldId = useId();
 
 const items = computed(() => (props.news ? newestFirst(props.news) : []));
 const writing = ref(false);
-const confirming = ref(false);
-/** The id of the news being reported. */
-const reporting = ref("");
 /** Something was reported on this visit, and is gone from the list. */
 const reported = ref(false);
 const busy = ref(false);
@@ -87,32 +74,6 @@ async function submit() {
     writing.value = false;
     message.value = "";
     repoId.value = null;
-  }
-}
-
-function askReport(item: GitkutNewsItem) {
-  reporting.value = reporting.value === item.id ? "" : item.id;
-  error.value = "";
-}
-
-async function report(item: GitkutNewsItem, reason: ReportReason) {
-  busy.value = true;
-  error.value = (await props.actions.report?.(item, reason)) ?? "";
-  busy.value = false;
-
-  if (!error.value) {
-    reporting.value = "";
-    reported.value = true;
-  }
-}
-
-async function remove() {
-  busy.value = true;
-  error.value = (await props.actions.remove?.()) ?? "";
-  busy.value = false;
-
-  if (!error.value) {
-    confirming.value = false;
   }
 }
 </script>
@@ -208,152 +169,14 @@ async function remove() {
     </p>
 
     <ul v-if="items.length" class="space-y-4">
-      <li
-        v-for="item in items"
-        :key="item.id"
-        class="flex gap-3 rounded-lg border border-gitkut-lineSoft bg-gitkut-cardSoft p-3 shadow-inset"
-      >
-        <RetroAvatar
-          class="shrink-0"
-          :src="item.person.avatarUrl"
-          alt=""
-          :name="item.person.name"
-          size="sm"
+      <li v-for="item in items" :key="item.id">
+        <NewsItem
+          :item="item"
+          :mine="item.mine"
+          :next-at="news?.nextAt"
+          :actions="actions"
+          @reported="reported = true"
         />
-        <div class="min-w-0 flex-1">
-          <p
-            class="flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] font-bold text-gitkut-muted"
-          >
-            <a
-              v-if="item.person.slug"
-              class="text-gitkut-primary hover:underline"
-              :href="`/${item.person.slug}`"
-              >{{ item.person.name }}</a
-            >
-            <span v-else class="text-gitkut-ink">{{ item.person.name }}</span>
-            <span aria-hidden="true">·</span>
-            <time class="font-sans font-normal italic" :datetime="item.createdAt">
-              {{ formatGitkutDate(item.createdAt, locale) }}
-            </time>
-          </p>
-
-          <p
-            class="mt-1 whitespace-pre-line break-words text-sm leading-5 text-gitkut-ink"
-          >
-            {{ item.message }}
-          </p>
-
-          <div
-            class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gitkut-line bg-white px-3 py-2"
-          >
-            <a
-              class="gitkut-focus min-w-0 break-all rounded font-mono text-sm font-bold text-gitkut-primary hover:underline"
-              :href="item.repo.url"
-              target="_blank"
-              rel="noreferrer"
-              >{{ item.repo.name }}</a
-            >
-            <OpenSiteLink
-              v-if="item.repo.siteUrl"
-              :href="item.repo.siteUrl"
-              :name="item.repo.name"
-            />
-          </div>
-
-          <div
-            v-if="item.mine"
-            class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gitkut-muted"
-          >
-            <span>
-              {{ t("news.mine") }}
-              <template v-if="news?.nextAt">
-                {{ t("news.next", { date: formatGitkutDate(news.nextAt, locale) }) }}
-              </template>
-            </span>
-            <button
-              v-if="actions.remove && !confirming"
-              class="gitkut-focus inline-flex items-center gap-1 rounded font-mono text-[11px] font-bold hover:text-gitkut-primaryDark hover:underline"
-              type="button"
-              @click="confirming = true"
-            >
-              <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-              {{ t("scraps.delete") }}
-            </button>
-            <span
-              v-else-if="confirming"
-              class="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold"
-            >
-              {{ t("news.deleteConfirm") }}
-              <button
-                class="gitkut-focus rounded text-gitkut-primaryDark hover:underline"
-                type="button"
-                :disabled="busy"
-                @click="remove"
-              >
-                {{ t("scraps.deleteYes") }}
-              </button>
-              <button
-                class="gitkut-focus rounded hover:underline"
-                type="button"
-                :disabled="busy"
-                @click="confirming = false"
-              >
-                {{ t("scraps.cancel") }}
-              </button>
-            </span>
-          </div>
-          <div
-            v-else
-            class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[11px] font-bold"
-          >
-            <a
-              v-if="item.person.slug"
-              class="gitkut-focus inline-flex items-center gap-1 rounded text-gitkut-primary hover:underline"
-              :href="scrapbookPath(item.person.slug)"
-            >
-              <CornerUpLeft class="h-3.5 w-3.5" aria-hidden="true" />
-              {{ t("news.scrap") }}
-            </a>
-            <button
-              v-if="actions.report"
-              class="gitkut-focus inline-flex items-center gap-1 rounded text-gitkut-muted hover:text-gitkut-primaryDark hover:underline"
-              type="button"
-              :aria-expanded="reporting === item.id"
-              @click="askReport(item)"
-            >
-              <Flag class="h-3.5 w-3.5" aria-hidden="true" />
-              {{ t("report.action") }}
-            </button>
-          </div>
-
-          <div
-            v-if="reporting === item.id"
-            class="mt-3 rounded-lg border border-gitkut-line bg-white p-3 text-sm"
-          >
-            <p class="font-bold">{{ t("news.report.why") }}</p>
-            <p class="mt-1 text-xs text-gitkut-muted">{{ t("news.report.hint") }}</p>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <RetroButton
-                v-for="reason in REPORT_REASONS"
-                :key="reason"
-                variant="secondary"
-                size="sm"
-                :disabled="busy"
-                @click="report(item, reason)"
-              >
-                {{ t(`report.${reason}`) }}
-              </RetroButton>
-              <RetroButton
-                variant="ghost"
-                size="sm"
-                :disabled="busy"
-                @click="reporting = ''"
-              >
-                {{ t("scraps.cancel") }}
-              </RetroButton>
-            </div>
-          </div>
-        </div>
       </li>
     </ul>
 

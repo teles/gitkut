@@ -333,12 +333,16 @@ export type GitkutNews = {
   nextAt: string | null;
 };
 
-/** Like the scrap actions, all but `loadRepos` resolve to an error, or to "". */
-export type FriendNewsActions = {
-  loadRepos?: () => Promise<GitkutRepo[]>;
-  tell?: (repoId: number, message: string) => Promise<string>;
+/** Like the scrap actions, each resolves to an error, or to "". */
+export type NewsItemActions = {
+  edit?: (news: GitkutNewsItem, message: string) => Promise<string>;
   remove?: () => Promise<string>;
   report?: (news: GitkutNewsItem, reason: ReportReason) => Promise<string>;
+};
+
+export type FriendNewsActions = NewsItemActions & {
+  loadRepos?: () => Promise<GitkutRepo[]>;
+  tell?: (repoId: number, message: string) => Promise<string>;
 };
 
 /** What a friend wrote about someone. */

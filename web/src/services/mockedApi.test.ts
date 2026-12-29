@@ -8,6 +8,7 @@ import {
   deleteNews,
   deleteScrap,
   deleteTestimonial,
+  editNews,
   getBlocked,
   getEditableProfile,
   getFriendRequests,
@@ -18,6 +19,7 @@ import {
   getMe,
   getMyFriends,
   getNews,
+  getProfileNews,
   getPublicProfile,
   getReadme,
   getSentRequests,
@@ -69,6 +71,7 @@ describe("the mocked API", () => {
     ["getSentRequests", () => getSentRequests({ apiUrl })],
     ["getFriendSuggestions", () => getFriendSuggestions({ apiUrl })],
     ["getNews", () => getNews({ apiUrl })],
+    ["getProfileNews", () => getProfileNews(slug, { apiUrl })],
     ["getInvites", () => getInvites({ apiUrl })],
     ["invitePerson", () => invitePerson("ada", apiUrl)],
     ["getReadme", () => getReadme(slug, { apiUrl })],
@@ -99,6 +102,7 @@ describe("the mocked API", () => {
     await tellNews(1, "It is out!", apiUrl);
     await reportNews("news-1", "spam", apiUrl);
     await resolveReport({ kind: "news", id: "news-9" }, "keep", apiUrl);
+    await editNews("news-1", "It is out now!", apiUrl);
     await deleteNews(apiUrl);
     await cancelInvite("ada", apiUrl);
     await setBlocked("mona", true, apiUrl);

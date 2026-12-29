@@ -276,3 +276,85 @@ describe("reports", () => {
     expect((await read("teles")).mine).toMatchObject({ message: "Something nice" });
   });
 });
+
+describe("on someone's page", () => {
+  const onPage = async (who: Person | null) =>
+    (
+      (await (await call(who, "GET", "/api/profiles/teles/news")).json()) as {
+        news: News | null;
+      }
+    ).news;
+
+  it("shows to them and their friends, and tells nobody else it exists", async () => {
+    expect(await onPage("mona")).toBeNull();
+    await tell("teles");
+
+    expect(await onPage("teles")).toMatchObject({ message: "It is out!" });
+    expect(await onPage("mona")).toMatchObject({ message: "It is out!" });
+    expect(await onPage("hubot")).toBeNull();
+    expect(await onPage(null)).toBeNull();
+  });
+
+  it("goes with the friendship, and hides from whoever reported it", async () => {
+    await tell("teles");
+    const { id } = (await onPage("mona"))!;
+    await call("mona", "POST", `/api/news/${id}/report`, { reason: "spam" });
+    expect(await onPage("mona")).toBeNull();
+    expect(await onPage("teles")).not.toBeNull();
+
+    await database.db.prepare("DELETE FROM news_reports").run();
+    expect(await onPage("mona")).not.toBeNull();
+    await call("mona", "DELETE", "/api/profiles/teles/friendship");
+    expect(await onPage("mona")).toBeNull();
+  });
+});
+
+describe("editing", () => {
+  const edit = (who: Person | null, id: string, message: unknown) =>
+    call(who, "POST", `/api/news/${id}`, { message });
+
+  it("changes the text, and neither the date nor the wait for another", async () => {
+    await tell("teles", "Tpyo");
+    const before = await read("teles");
+
+    expect((await edit("teles", before.mine!.id, "Typo")).status).toBe(200);
+    expect(await read("teles")).toEqual({
+      ...before,
+      mine: { ...before.mine, message: "Typo" },
+    });
+    expect((await read("mona")).news).toMatchObject([{ message: "Typo" }]);
+    expect((await tell("teles", "Another")).status).toBe(429);
+  });
+
+  it("is only for who told it, with a text that fits", async () => {
+    await tell("teles", "Mine");
+    const { id } = (await read("teles")).mine!;
+
+    expect((await edit(null, id, "Yours")).status).toBe(401);
+    expect((await edit("mona", id, "Yours")).status).toBe(404);
+    expect((await edit("teles", id, " ")).status).toBe(400);
+    expect((await edit("teles", id, "a".repeat(201))).status).toBe(400);
+    expect((await read("teles")).mine).toMatchObject({ message: "Mine" });
+  });
+
+  it("does not hide what was reported, from the moderator or its reporter", async () => {
+    await tell("teles", "Awful");
+    const { id } = (await read("teles")).mine!;
+    await call("hubot", "POST", "/api/profiles/teles/friendship");
+    await call("teles", "POST", "/api/profiles/hubot/friendship");
+    await call("mona", "POST", `/api/news/${id}/report`, { reason: "abuse" });
+    await edit("teles", id, "Also awful");
+    await call("hubot", "POST", `/api/news/${id}/report`, { reason: "abuse" });
+
+    expect((await read("mona")).news).toEqual([]);
+
+    const { news } = (await (
+      await call("hubot", "GET", "/api/moderation/reports")
+    ).json()) as { news: { message: string }[] };
+
+    expect(news.map(({ message }) => message.split("\n")[0]).sort()).toEqual([
+      "Also awful",
+      "Awful",
+    ]);
+  });
+});

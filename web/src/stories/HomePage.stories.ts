@@ -29,6 +29,7 @@ export const Default: Story = {
       loadRepos: async () => gitkutReposFixture,
       tell: async () => "",
       remove: async () => "",
+      edit: async () => "",
       report: async () => "",
     },
   },

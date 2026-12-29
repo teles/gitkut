@@ -159,6 +159,56 @@ export async function tellNews(
   return meta.changes > 0;
 }
 
+/**
+ * What one person told, for someone who opened their page. Null for anyone who
+ * is not a friend, exactly as when there is nothing to show.
+ */
+export async function findNewsOf(
+  db: D1Database,
+  ownerId: string,
+  viewerId: string,
+): Promise<NewsRecord | null> {
+  if (viewerId !== ownerId && !(await areFriends(db, viewerId, ownerId))) {
+    return null;
+  }
+
+  const row = await db
+    .prepare(
+      `
+      SELECT ${NEWS_COLUMNS}
+      FROM news
+      INNER JOIN users ON users.id = news.user_id
+      INNER JOIN profiles ON profiles.user_id = users.id
+      WHERE news.user_id = ?1
+        AND NOT EXISTS (
+          SELECT 1 FROM news_reports
+          WHERE news_reports.news_id = news.id
+            AND news_reports.reporter_user_id = ?2
+        )
+    `,
+    )
+    .bind(ownerId, viewerId)
+    .first<NewsRow>();
+
+  return row ? mapNews(row) : null;
+}
+
+/**
+ * Changes the text and nothing else: it keeps its date, so it does not go back
+ * to the top, and its id, so whoever reported it still does not see it.
+ */
+export async function editNews(
+  db: D1Database,
+  input: { id: string; userId: string; message: string },
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare("UPDATE news SET message = ?3 WHERE id = ?1 AND user_id = ?2")
+    .bind(input.id, input.userId, input.message)
+    .run();
+
+  return meta.changes > 0;
+}
+
 export async function deleteNews(db: D1Database, userId: string): Promise<void> {
   await db.prepare("DELETE FROM news WHERE user_id = ?1").bind(userId).run();
 }
@@ -231,14 +281,17 @@ export async function reportNews(
   return "reported";
 }
 
-/** The news with open reports, the oldest report first. */
+/**
+ * The news with open reports, the oldest report first. Each text that was
+ * reported shows apart, since its author can edit it between two reports.
+ */
 export async function listReportedNews(db: D1Database): Promise<ReportedNews[]> {
   const { results } = await db
     .prepare(
       `
       SELECT
         reports.news_id,
-        MIN(reports.message) AS message,
+        reports.message,
         GROUP_CONCAT(DISTINCT reports.reason) AS reasons,
         COUNT(*) AS reports,
         MIN(reports.created_at) AS first_reported_at,
@@ -250,7 +303,7 @@ export async function listReportedNews(db: D1Database): Promise<ReportedNews[]> 
       INNER JOIN profiles AS pages ON pages.user_id = reports.author_user_id
       LEFT JOIN news ON news.id = reports.news_id
       WHERE reports.resolved_at IS NULL
-      GROUP BY reports.news_id
+      GROUP BY reports.news_id, reports.message
       ORDER BY first_reported_at
       LIMIT ?1
     `,

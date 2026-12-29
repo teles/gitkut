@@ -797,6 +797,36 @@ export async function getNews(options: SessionRequest = {}): Promise<GitkutNews>
   return { news: data.news, mine: data.mine, nextAt: data.nextAt };
 }
 
+/** What the owner of a page told, or null when the reader may not see any. */
+export async function getProfileNews(
+  slug: string,
+  options: SessionRequest = {},
+): Promise<GitkutNewsItem | null> {
+  const data = await requestJson<unknown>(
+    `/api/profiles/${encodeURIComponent(slug)}/news`,
+    { apiUrl: options.apiUrl, headers: options.headers },
+  );
+
+  if (!isRecord(data) || !(data.news === null || isGitkutNewsItem(data.news))) {
+    throw new GitkutApiError("Invalid response while loading the news.");
+  }
+
+  return data.news;
+}
+
+/** Changes the text of what the signed-in user told. */
+export async function editNews(
+  id: string,
+  message: string,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/news/${encodeURIComponent(id)}`, {
+    apiUrl,
+    method: "POST",
+    body: { message },
+  });
+}
+
 export async function tellNews(
   repoId: number,
   message: string,

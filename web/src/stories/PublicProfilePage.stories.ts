@@ -3,6 +3,7 @@ import {
   gitkutFriendPageFixture,
   gitkutFriendshipFixture,
 } from "../mocks/fixtures/friends";
+import { gitkutNewsFixture } from "../mocks/fixtures/news";
 import { gitkutProfileFixture } from "../mocks/fixtures/profile";
 import { gitkutReadmeFixture } from "../mocks/fixtures/readme";
 import { gitkutReposFixture } from "../mocks/fixtures/repos";
@@ -112,6 +113,25 @@ export const SignedInFriend: Story = {
       give: async () => {},
     },
   },
+};
+
+const news = {
+  ...gitkutNewsFixture.news[0]!,
+  person: { ...gitkutMeFixture, name: "Teles" },
+};
+
+/** The owner told their friends something, and can change or delete it. */
+export const OwnerWithNews: Story = {
+  args: {
+    ...SignedInOwner.args,
+    news,
+    newsActions: { edit: async () => "", remove: async () => "" },
+  },
+};
+
+/** A friend sees it too. Nobody else does. */
+export const FriendWithNews: Story = {
+  args: { ...SignedInFriend.args, news, newsActions: { report: async () => "" } },
 };
 
 /** The owner has no README yet, and learns that they can have one. */

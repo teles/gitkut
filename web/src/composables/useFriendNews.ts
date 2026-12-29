@@ -1,14 +1,9 @@
 import { computed } from "vue";
 import { useGitkutI18n } from "../i18n";
-import {
-  deleteNews,
-  getNews,
-  getRepos,
-  reportNews,
-  tellNews,
-} from "../services/gitkutApi";
+import { getNews, getRepos, tellNews } from "../services/gitkutApi";
 import type { FriendNewsActions, GitkutNews } from "../types/gitkut";
 import { newsErrorKey } from "../utils/news";
+import { useNewsActions } from "./useNewsActions";
 
 /** What the signed-in person's friends told, and the actions to tell them. */
 export function useFriendNews(options: { key: string; enabled: () => boolean }) {
@@ -21,6 +16,8 @@ export function useFriendNews(options: { key: string; enabled: () => boolean }) 
   );
 
   const actions: FriendNewsActions = {
+    ...useNewsActions(request.refresh),
+
     // Only when the form opens: the list is long, and few visits need it.
     async loadRepos() {
       try {
@@ -35,34 +32,6 @@ export function useFriendNews(options: { key: string; enabled: () => boolean }) 
         await tellNews(repoId, message, apiUrl);
       } catch (cause) {
         return t(newsErrorKey(cause));
-      }
-
-      await request.refresh();
-
-      return "";
-    },
-
-    async remove() {
-      try {
-        await deleteNews(apiUrl);
-      } catch (cause) {
-        const key = newsErrorKey(cause);
-
-        return t(key === "news.error.signedOut" ? key : "news.error.delete");
-      }
-
-      await request.refresh();
-
-      return "";
-    },
-
-    async report(news, reason) {
-      try {
-        await reportNews(news.id, reason, apiUrl);
-      } catch (cause) {
-        const key = newsErrorKey(cause);
-
-        return t(key === "news.error.signedOut" ? key : "report.error");
       }
 
       await request.refresh();

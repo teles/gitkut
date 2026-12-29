@@ -92,6 +92,7 @@ const friendship = useFriendship({
       friendList.refresh();
       // Whoever is no longer a friend takes compliments and testimonials along.
       testimonialsRequest.refresh();
+      news.refresh();
       publicProfile.refresh().then(compliments.forget);
     }
 
@@ -109,7 +110,13 @@ const compliments = useCompliments({
   friends: () => friendship.relation.value === "friends",
 });
 
-await friendship.ready;
+const news = useProfileNews({
+  key: `profile-news-${slug ?? "none"}`,
+  slug: slug ?? "",
+  enabled: () => Boolean(me.value && profile.value),
+});
+
+await Promise.all([friendship.ready, news.ready]);
 
 async function postScrap(message: string, done: (posted: boolean) => void) {
   done(await scrapbook.post(message));
@@ -174,6 +181,8 @@ useSeoMeta({
     :friendship="friendship.control.value"
     :friendship-failure="friendship.failure.value"
     :in-common="friendship.inCommon.value"
+    :news="news.data.value"
+    :news-actions="news.actions"
     :compliments="compliments.received.value"
     :testimonials="testimonialsRequest.data.value ?? null"
     :compliments-control="compliments.control.value"

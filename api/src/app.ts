@@ -75,6 +75,8 @@ import {
 import { MAX_LINKS, normalizeLink, pickLinks, readLinks } from "./links.js";
 import {
   deleteNews,
+  editNews,
+  findNewsOf,
   listNews,
   listReportedNews,
   NEWS_MAX_LENGTH,
@@ -214,6 +216,7 @@ const PRIVATE_ROUTES = [
   "/api/invites",
   "/api/invites/*",
   "/api/profiles/:slug/friendship",
+  "/api/profiles/:slug/news",
   // Public, but what a signed-in person blocked or reported is left out.
   "/api/profiles/:slug/scraps",
   "/api/profiles/:slug/testimonials",
@@ -1939,6 +1942,53 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
           { error: "You can tell your friends one thing a week.", code: "too_soon" },
           429,
         );
+  });
+
+  // Only the text can change.
+  app.post("/api/news/:id", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const message = normalizeNewsMessage((await readJsonBody(c)).message);
+
+    if (!message) {
+      return c.json(
+        {
+          error: `News need between 1 and ${NEWS_MAX_LENGTH} characters.`,
+          code: "invalid_message",
+        },
+        400,
+      );
+    }
+
+    const edited = await editNews(database(c), {
+      id: c.req.param("id"),
+      userId: user.userId,
+      message,
+    });
+
+    return edited
+      ? c.json({ ok: true })
+      : c.json({ error: "News was not found." }, 404);
+  });
+
+  // On someone's page, for them and their friends. Anyone else gets the same
+  // answer as when there is none.
+  app.get("/api/profiles/:slug/news", async (c) => {
+    const owner = await findPublicProfile(c);
+
+    if (owner instanceof Response) {
+      return owner;
+    }
+
+    const viewer = await findViewer(c);
+
+    return c.json({
+      news: viewer ? await findNewsOf(database(c), owner.userId, viewer.userId) : null,
+    });
   });
 
   app.delete("/api/news", async (c) => {

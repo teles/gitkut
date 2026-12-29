@@ -104,7 +104,10 @@ little help. Neither is the default, and changing between them keeps the text.
 
 On their home, a person can pick one of their public repositories and tell their friends about it.
 
-- Only friends see it, on their own home: the 5 latest, newest first. Nothing is posted by itself.
+- Only friends see it: on their own home, with the 5 latest, newest first, and on the page of whoever told it.
+  Anyone else who opens that page sees nothing there. Nothing is posted by itself.
+- The text can be edited. The project, the date and the wait for another stay the same, and a report keeps the
+  text that was reported.
 - Up to 200 characters. The repository comes with it, and its site when GitHub has one.
 - One for each person, and one a week: a new one takes the place of the last. Deleting it makes room for another.
 - The answer is a scrap. There are no likes and no view counter.

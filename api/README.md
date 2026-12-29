@@ -59,6 +59,8 @@ Setting it up is in [docs/development.md](../docs/development.md), publishing it
 | `GET /api/news` 🔒                                                     | What your friends told about their projects, newest first, and yours         |
 | `POST /api/news` 🔒                                                    | Tells your friends about one: `{ "repoId", "message" }`. One a week          |
 | `DELETE /api/news` 🔒                                                  | Deletes yours                                                                |
+| `POST /api/news/:id` 🔒                                                | Changes the text of yours                                                    |
+| `GET /api/profiles/:slug/news`                                         | What they told, for them and their friends. Null for anyone else             |
 | `POST /api/news/:id/report` 🔒                                         | Reports it: `spam`, `abuse` or `other`                                       |
 | `GET`, `POST /api/invites` 🔒                                          | Your open invites; invites `{ "username": "..." }`                           |
 | `DELETE /api/invites/:username` 🔒                                     | Cancels an invite                                                            |

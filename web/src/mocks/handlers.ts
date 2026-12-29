@@ -72,6 +72,12 @@ export const handlers = [
   http.post("*/api/news", () => {
     return HttpResponse.json({ ok: true }, { status: 201 });
   }),
+  http.get("*/api/profiles/:slug/news", () => {
+    return HttpResponse.json({ news: gitkutNewsFixture.news[0] });
+  }),
+  http.post("*/api/news/:id", () => {
+    return HttpResponse.json({ ok: true });
+  }),
   http.post("*/api/news/:id/report", () => {
     return HttpResponse.json({ ok: true }, { status: 201 });
   }),

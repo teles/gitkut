@@ -11,6 +11,7 @@ import FriendsCard from "./FriendsCard.vue";
 import FriendshipButton from "./FriendshipButton.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ProfileCard from "./ProfileCard.vue";
+import ProfileNewsCard from "./ProfileNewsCard.vue";
 import ReadmeCard from "./ReadmeCard.vue";
 import ReadmeInvite from "./ReadmeInvite.vue";
 import ScrapsCard from "./ScrapsCard.vue";
@@ -31,6 +32,7 @@ import type {
   GitkutFriend,
   GitkutFriendPage,
   GitkutMe,
+  GitkutNewsItem,
   GitkutProfile,
   GitkutReadme,
   GitkutRepo,
@@ -38,6 +40,7 @@ import type {
   GitkutScrap,
   GitkutTestimonialPage,
   GitkutUser,
+  NewsItemActions,
   ScrapActions,
 } from "../../types/gitkut";
 import GitkutFooter from "./GitkutFooter.vue";
@@ -75,6 +78,9 @@ const props = withDefaults(
     /** That friendship could not be looked up, which is not "not friends". */
     friendshipFailure?: FriendshipFailure | null;
     inCommon?: { total: number; friends: GitkutFriend[] } | null;
+    /** What the owner told their friends, when the viewer may see it. */
+    news?: GitkutNewsItem | null;
+    newsActions?: NewsItemActions;
     /** What friends say about the owner. */
     compliments?: GitkutCompliments;
     /** For the viewer to say it too, when they are friends. */
@@ -92,6 +98,8 @@ const props = withDefaults(
     friendship: null,
     friendshipFailure: null,
     inCommon: null,
+    news: null,
+    newsActions: () => ({}),
     compliments: undefined,
     complimentsControl: null,
     testimonials: null,
@@ -186,6 +194,7 @@ const mayWriteUnknown = computed(() =>
         <AboutCard :user="user" :edit-path="isOwner ? EDIT_PROFILE_PATH : undefined" />
         <ReadmeCard v-if="readme" :readme="readme" :username="user.username" />
         <ReadmeInvite v-else-if="isOwner && readmeMissing" />
+        <ProfileNewsCard :news="news" :mine="isOwner" :actions="newsActions" />
         <div id="repositories">
           <FeaturedReposCard
             :repos="repos"
