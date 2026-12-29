@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.25.0
+
+Released on 2026-12-29.
+
+### Features
+
+- **web**: keep the left column of a profile in sight while scrolling ([e4d9799](https://github.com/teles/gitkut/commit/e4d97998b0fd1eaa60f521a413cd2a06e1ce4fcc))
+- let people edit their news, and show it on their page to friends ([c4cbea8](https://github.com/teles/gitkut/commit/c4cbea8c6d4761850b8eac2fb7ad190bc7c4afd3))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.24.0...v0.25.0)
+
 ## v0.24.0
 
 Released on 2026-12-29.
