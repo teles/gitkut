@@ -3,6 +3,7 @@ import { Clock3, GitFork, Star } from "lucide-vue-next";
 import { useGitkutI18n } from "../../i18n";
 import type { GitkutRepo } from "../../types/gitkut";
 import { formatGitkutDate } from "../../utils/gitkutDisplay";
+import OpenSiteLink from "./OpenSiteLink.vue";
 import RetroBadge from "../retro/RetroBadge.vue";
 
 defineProps<{
@@ -48,6 +49,12 @@ const { t, locale } = useGitkutI18n();
         <Clock3 class="h-3.5 w-3.5" />
         {{ formatGitkutDate(repo.updatedAt, locale) }}
       </span>
+      <OpenSiteLink
+        v-if="repo.siteUrl"
+        class="ml-auto"
+        :href="repo.siteUrl"
+        :name="repo.name"
+      />
     </footer>
   </article>
 </template>

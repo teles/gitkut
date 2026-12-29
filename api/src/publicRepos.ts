@@ -54,7 +54,7 @@ export async function loadPublicRepos(options: {
   const now = options.now ?? Date.now();
   const freshForMs = options.freshForMs ?? GITHUB_DATA_FRESH_FOR_MS;
   const cache = options.cache ?? null;
-  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v3/${options.githubId}`;
+  const cacheKey = `${options.cacheOrigin}/__cache/github/public-repos/v4/${options.githubId}`;
   const cached = cache ? await readCachedRepos(cache, cacheKey) : null;
 
   if (cached && now - cached.fetchedAt < freshForMs) {
@@ -143,6 +143,7 @@ function pickRepoFields(repo: GitHubRepo): GitHubRepo {
     name: repo.name,
     full_name: repo.full_name,
     html_url: repo.html_url,
+    homepage: repo.homepage,
     description: repo.description,
     language: repo.language,
     stargazers_count: repo.stargazers_count,

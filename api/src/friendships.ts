@@ -60,7 +60,7 @@ type CardRow = {
 };
 
 // A person's card, with the name they use on Gitkut now.
-function cardColumns(users: string, profiles: string): string {
+export function cardColumns(users: string, profiles: string): string {
   return `
     ${users}.username AS username,
     COALESCE(${profiles}.display_name, ${users}.name, ${users}.username) AS name,
@@ -70,7 +70,7 @@ function cardColumns(users: string, profiles: string): string {
 }
 
 // The ids of everyone `?1` is friends with.
-const FRIEND_IDS_OF = (parameter: string) => `
+export const FRIEND_IDS_OF = (parameter: string) => `
   SELECT CASE WHEN user_low = ${parameter} THEN user_high ELSE user_low END AS id
   FROM friendships
   WHERE (user_low = ${parameter} OR user_high = ${parameter})

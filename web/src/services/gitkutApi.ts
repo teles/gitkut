@@ -11,6 +11,8 @@ import type {
   GitkutFriendSuggestions,
   GitkutInvite,
   GitkutMe,
+  GitkutNews,
+  GitkutNewsItem,
   GitkutOwnTestimonials,
   GitkutProfile,
   GitkutProfileDraft,
@@ -350,16 +352,17 @@ export async function getReports(
     apiUrl: options.apiUrl,
     headers: options.headers,
   });
-  // An API one release behind sends no testimonials.
-  const { reports, testimonials = [] } = isRecord(data) ? data : {};
+  // An API one release behind sends no news.
+  const { reports, testimonials = [], news = [] } = isRecord(data) ? data : {};
 
-  if (!Array.isArray(reports) || !Array.isArray(testimonials)) {
+  if (!Array.isArray(reports) || !Array.isArray(testimonials) || !Array.isArray(news)) {
     throw new GitkutApiError("Invalid response while loading the reports.");
   }
 
   return [
     ...reports.map((report) => toReport("scrap", report, "scrapId")),
     ...testimonials.map((report) => toReport("testimonial", report, "testimonialId")),
+    ...news.map((report) => toReport("news", report, "newsId")),
   ];
 }
 
@@ -386,8 +389,10 @@ export async function resolveReport(
   action: "remove" | "keep",
   apiUrl?: string,
 ): Promise<void> {
+  const kind = report.kind === "news" ? "news" : `${report.kind}s`;
+
   await requestJson<unknown>(
-    `/api/moderation/${report.kind}s/${encodeURIComponent(report.id)}`,
+    `/api/moderation/${kind}/${encodeURIComponent(report.id)}`,
     { apiUrl, method: "POST", body: { action } },
   );
 }
@@ -772,6 +777,55 @@ export async function getFriendSuggestions(
 }
 
 /** The people someone invited who have not arrived yet. */
+/** What friends told about their projects, and what the signed-in user told. */
+export async function getNews(options: SessionRequest = {}): Promise<GitkutNews> {
+  const data = await requestJson<unknown>("/api/news", {
+    apiUrl: options.apiUrl,
+    headers: options.headers,
+  });
+
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.news) ||
+    !data.news.every(isGitkutNewsItem) ||
+    !(data.mine === null || isGitkutNewsItem(data.mine)) ||
+    !isStringOrNull(data.nextAt)
+  ) {
+    throw new GitkutApiError("Invalid response while loading the news.");
+  }
+
+  return { news: data.news, mine: data.mine, nextAt: data.nextAt };
+}
+
+export async function tellNews(
+  repoId: number,
+  message: string,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>("/api/news", {
+    apiUrl,
+    method: "POST",
+    body: { repoId, message },
+  });
+}
+
+export async function deleteNews(apiUrl?: string): Promise<void> {
+  await requestJson<unknown>("/api/news", { apiUrl, method: "DELETE" });
+}
+
+/** Sends it to the moderators; the person who does it stops seeing it. */
+export async function reportNews(
+  id: string,
+  reason: ReportReason,
+  apiUrl?: string,
+): Promise<void> {
+  await requestJson<unknown>(`/api/news/${encodeURIComponent(id)}/report`, {
+    apiUrl,
+    method: "POST",
+    body: { reason },
+  });
+}
+
 export async function getInvites(
   options: SessionRequest = {},
 ): Promise<GitkutInvite[]> {
@@ -1065,6 +1119,7 @@ function isGitkutRepo(value: unknown): value is GitkutRepo {
     typeof value.name === "string" &&
     typeof value.fullName === "string" &&
     typeof value.url === "string" &&
+    (value.siteUrl === undefined || isStringOrNull(value.siteUrl)) &&
     (typeof value.description === "string" || value.description === null) &&
     (typeof value.language === "string" || value.language === null) &&
     typeof value.stars === "number" &&
@@ -1152,6 +1207,20 @@ function isGitkutFriend(value: unknown): value is GitkutFriend {
     typeof value.name === "string" &&
     typeof value.avatarUrl === "string" &&
     isStringOrNull(value.slug)
+  );
+}
+
+function isGitkutNewsItem(value: unknown): value is GitkutNewsItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isGitkutFriend(value.person) &&
+    typeof value.message === "string" &&
+    typeof value.createdAt === "string" &&
+    isRecord(value.repo) &&
+    typeof value.repo.name === "string" &&
+    typeof value.repo.url === "string" &&
+    isStringOrNull(value.repo.siteUrl)
   );
 }
 

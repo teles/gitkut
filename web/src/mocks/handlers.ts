@@ -10,6 +10,7 @@ import {
 } from "./fixtures/friends";
 import { gitkutEditableProfileFixture, gitkutProfileFixture } from "./fixtures/profile";
 import { gitkutBlockedFixture, gitkutReportsFixture } from "./fixtures/safety";
+import { gitkutNewsFixture } from "./fixtures/news";
 import { gitkutReadmeFixture } from "./fixtures/readme";
 import { gitkutReposFixture } from "./fixtures/repos";
 import { gitkutScrapPageFixture } from "./fixtures/scraps";
@@ -64,6 +65,18 @@ export const handlers = [
   }),
   http.get("*/api/profiles/:slug/readme", () => {
     return HttpResponse.json({ readme: gitkutReadmeFixture });
+  }),
+  http.get("*/api/news", () => {
+    return HttpResponse.json(gitkutNewsFixture);
+  }),
+  http.post("*/api/news", () => {
+    return HttpResponse.json({ ok: true }, { status: 201 });
+  }),
+  http.post("*/api/news/:id/report", () => {
+    return HttpResponse.json({ ok: true }, { status: 201 });
+  }),
+  http.delete("*/api/news", () => {
+    return HttpResponse.json({ ok: true });
   }),
   http.get("*/api/invites", () => {
     return HttpResponse.json({ invites: gitkutInvitesFixture });
@@ -122,11 +135,12 @@ export const handlers = [
     return HttpResponse.json({ ok: true });
   }),
   http.get("*/api/moderation/reports", () => {
-    const [scrap, testimonial] = gitkutReportsFixture;
+    const [scrap, testimonial, news] = gitkutReportsFixture;
 
     return HttpResponse.json({
       reports: [{ ...scrap, scrapId: scrap?.id }],
       testimonials: [{ ...testimonial, testimonialId: testimonial?.id }],
+      news: [{ ...news, newsId: news?.id }],
     });
   }),
   http.post("*/api/moderation/:kind/:id", () => {

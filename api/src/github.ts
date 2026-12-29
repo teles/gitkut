@@ -19,6 +19,8 @@ export type GitHubRepo = {
   name: string;
   full_name: string;
   html_url: string;
+  /** The site of the project, as typed. */
+  homepage?: string | null;
   description: string | null;
   language: string | null;
   stargazers_count: number;

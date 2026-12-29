@@ -6,6 +6,7 @@ export const gitkutReposFixture: GitkutRepo[] = [
     name: "gitkut",
     fullName: "teles/gitkut",
     url: "https://github.com/teles/gitkut",
+    siteUrl: "https://gitkut.com/",
     description: null,
     language: "TypeScript",
     stars: 0,
@@ -44,6 +45,7 @@ export const gitkutReposFixture: GitkutRepo[] = [
     name: "visual-csp",
     fullName: "teles/visual-csp",
     url: "https://github.com/teles/visual-csp",
+    siteUrl: "https://visual-csp.pages.dev/",
     description:
       "Visual editor for Content Security Policy headers with real-time security evaluation, templates and shareable configurations.",
     language: "TypeScript",
@@ -69,6 +71,7 @@ export const gitkutReposFixture: GitkutRepo[] = [
     name: "array-mixer",
     fullName: "teles/array-mixer",
     url: "https://github.com/teles/array-mixer",
+    siteUrl: "https://teles.dev.br/array-mixer",
     description:
       "Powerful, super tiny and easy to use lib to reorder your javascript arrays.",
     language: "HTML",

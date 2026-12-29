@@ -10,7 +10,7 @@ Each person has a public page at `gitkut.com/<username>`. In **Edit profile** th
 - Name (up to 60 characters) and bio (up to 500). Left empty, the ones from GitHub are shown.
 - Mood (up to 40) and "Hacking on" (up to 60). Left empty, they don't appear.
 - Up to 6 public repositories, in any order. With none chosen, the page shows the 4 updated most
-  recently.
+  recently. A repository with a site on GitHub has a button to open it.
 
 Only real data is shown. Stars and main language add up all public repositories (up to 300), and
 disappear when GitHub does not answer.
@@ -100,6 +100,17 @@ little help. Neither is the default, and changing between them keeps the text.
   until it is sent.
 - "Copy text" is there for whoever wants to use it on LinkedIn too. No account is connected.
 
+## News from friends
+
+On their home, a person can pick one of their public repositories and tell their friends about it.
+
+- Only friends see it, on their own home: the 5 latest, newest first. Nothing is posted by itself.
+- Up to 200 characters. The repository comes with it, and its site when GitHub has one.
+- One for each person, and one a week: a new one takes the place of the last. Deleting it makes room for another.
+- The answer is a scrap. There are no likes and no view counter.
+- It goes out of sight with the friendship.
+- A friend can report it: they stop seeing it, and a moderator reads the text and its links.
+
 ## Invites
 
 For someone who has a GitHub account and is not on Gitkut yet.
@@ -140,7 +151,7 @@ signed in links to the latest post. A link with `?lang=` opens in that language.
 ## Safety
 
 - **Block:** the two people can no longer interact.
-- **Report:** a scrap or a testimonial can be reported as spam, abuse or other, up to 30 a day of each. A moderator removes or
+- **Report:** a scrap, a testimonial or news can be reported as spam, abuse or other, up to 30 a day of each. A moderator removes or
   keeps it. The report keeps a copy of the text only until then.
 - **Download your data:** one file with everything stored about you, except what others did in silence,
   such as blocking you, and the text of what other people wrote and you reported.

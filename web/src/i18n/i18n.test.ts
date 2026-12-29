@@ -24,6 +24,7 @@ const params = {
   slug: "teles",
   date: "Dec 18, 2026",
   names: "Ada and Bruno",
+  url: "https://gitkut.com/",
 };
 
 function render(locale: "en" | "pt-BR", key: MessageKey): string {

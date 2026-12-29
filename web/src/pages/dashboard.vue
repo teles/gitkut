@@ -66,10 +66,21 @@ const friendList = useFriendList({
   own: true,
 });
 
+const friendNews = useFriendNews({
+  key: "home-news",
+  enabled: () => Boolean(me.value),
+});
+
 // Without it the page is complete all the same.
 const blogRequest = useFetch("/api/blog", { query: { lang: locale } });
 
-await Promise.all([scrapbook.ready, statsRequest, friendList.ready, blogRequest]);
+await Promise.all([
+  scrapbook.ready,
+  statsRequest,
+  friendList.ready,
+  friendNews.ready,
+  blogRequest,
+]);
 
 const { data: scraps, failed: scrapsFailed } = scrapbook;
 const { data: friends, failed: friendsFailed } = friendList;
@@ -98,6 +109,7 @@ async function refreshHome() {
       statsRequest.refresh(),
       scrapbook.refresh(),
       friendList.refresh(),
+      friendNews.refresh(),
     ]);
   } finally {
     forceRefresh = false;
@@ -140,6 +152,8 @@ useHead(() => ({ title: `${t("nav.home")} | Gitkut` }));
     :reported="scrapbook.reported.value"
     :friends="friends ?? null"
     :friends-failed="friendsFailed"
+    :news="friendNews.data.value"
+    :news-actions="friendNews.actions"
     :latest-post="blogRequest.data.value?.[0] ?? null"
     :loading="loading"
     @refresh="refreshHome"

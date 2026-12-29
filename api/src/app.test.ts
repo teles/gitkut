@@ -58,6 +58,7 @@ const serializedRepo = {
   language: "TypeScript",
   stars: 902,
   forks: 464,
+  siteUrl: null,
   isFork: false,
   updatedAt: "2026-12-14T10:00:00Z",
 };

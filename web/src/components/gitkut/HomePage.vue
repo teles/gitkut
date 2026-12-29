@@ -3,8 +3,10 @@ import { Link as LinkIcon } from "lucide-vue-next";
 import { computed } from "vue";
 import { useGitkutI18n } from "../../i18n";
 import type {
+  FriendNewsActions,
   GitkutFriendPage,
   GitkutMe,
+  GitkutNews,
   GitkutRepoStats,
   GitkutScrap,
   ScrapActions,
@@ -16,6 +18,7 @@ import { TESTIMONIALS_PATH } from "../../utils/testimonials";
 import RetroAvatar from "../retro/RetroAvatar.vue";
 import RetroCard from "../retro/RetroCard.vue";
 import ShareLink from "./ShareLink.vue";
+import FriendNews from "./FriendNews.vue";
 import FriendsCard from "./FriendsCard.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 import ReportedNote from "./ReportedNote.vue";
@@ -43,12 +46,17 @@ const props = withDefaults(
     /** The person's first friends, A to Z. */
     friends?: GitkutFriendPage | null;
     friendsFailed?: boolean;
+    /** What friends told about their projects. Null when it could not be read. */
+    news?: GitkutNews | null;
+    newsActions?: FriendNewsActions;
     /** The newest post of the blog. */
     latestPost?: BlogPostSummary | null;
   }>(),
   {
     friends: null,
     friendsFailed: false,
+    news: null,
+    newsActions: () => ({}),
     latestPost: null,
     totalScraps: undefined,
     scrapsFailed: false,
@@ -210,6 +218,12 @@ const scrapsTitle = computed(() =>
             <p class="mt-1">{{ t("home.noScraps.hint") }}</p>
           </EmptyNote>
         </RetroCard>
+
+        <FriendNews
+          :news="news"
+          :has-friends="!friends || friends.total > 0"
+          :actions="newsActions"
+        />
       </section>
 
       <aside class="space-y-4 lg:col-span-3">

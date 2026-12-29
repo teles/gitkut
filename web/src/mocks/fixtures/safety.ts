@@ -32,4 +32,16 @@ export const gitkutReportsFixture: GitkutReport[] = [
     pageSlug: "teles",
     deleted: true,
   },
+  {
+    kind: "news",
+    id: "news-9",
+    message:
+      "Earn money while you sleep!\n\neasy-money\nhttps://github.com/spammer/easy-money\nhttps://money.example.com/",
+    reasons: ["spam"],
+    reports: 2,
+    firstReportedAt: "2026-12-29T10:00:00.000Z",
+    authorUsername: "spammer",
+    pageSlug: "spammer",
+    deleted: false,
+  },
 ];

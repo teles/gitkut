@@ -11,7 +11,7 @@ import RetroCard from "../retro/RetroCard.vue";
 import GitkutFooter from "./GitkutFooter.vue";
 import GitkutTopbar from "./GitkutTopbar.vue";
 
-// Where moderators look at the scraps and testimonials people reported.
+// Where moderators look at the scraps, testimonials and news people reported.
 withDefaults(
   defineProps<{
     me: GitkutMe;
@@ -73,12 +73,14 @@ const { t, locale } = useGitkutI18n();
         </p>
         <p class="mt-2 text-xs text-gitkut-muted">
           {{
-            t("reports.where", {
+            t(report.kind === "news" ? "reports.whereNews" : "reports.where", {
               name: report.authorUsername ? `@${report.authorUsername}` : "?",
               slug: report.pageSlug,
             })
           }}
+          <!-- News shows on no page: the text above is all there is to see. -->
           <a
+            v-if="report.kind !== 'news'"
             class="font-bold text-gitkut-primary hover:underline"
             :href="
               report.kind === 'scrap'

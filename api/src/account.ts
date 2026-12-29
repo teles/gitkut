@@ -43,6 +43,8 @@ export async function exportAccount(db: D1Database, userId: string) {
     scrapsDeleted,
     friendRequestsToday,
     refused,
+    news,
+    newsReportsMade,
   ] = await Promise.all([
     all(`SELECT github_id, username, name, avatar_url, github_url, bio, location,
         public_repos, followers, following, github_created_at, created_at, updated_at
@@ -118,6 +120,10 @@ export async function exportAccount(db: D1Database, userId: string) {
     all(`SELECT refusals.kind, users.username, refusals.created_at
       FROM refusals INNER JOIN users ON users.id = refusals.refused_user_id
       WHERE refusals.user_id = ?1 ORDER BY refusals.created_at`),
+    all(`SELECT repo_name, repo_url, site_url, message, created_at
+      FROM news WHERE user_id = ?1`),
+    all(`SELECT reason, created_at
+      FROM news_reports WHERE reporter_user_id = ?1 ORDER BY created_at`),
   ]);
 
   return {
@@ -139,5 +145,7 @@ export async function exportAccount(db: D1Database, userId: string) {
     scrapsDeleted,
     friendRequestsToday,
     refused,
+    news,
+    newsReportsMade,
   };
 }

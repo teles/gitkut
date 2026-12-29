@@ -46,6 +46,8 @@ export const en = {
     "From your page: name, bio, mood, links, featured repositories, language and settings.",
   "privacy.keeps.social":
     "What you do here: scraps and which one each reply answers, friendships and requests, compliments, testimonials, blocks and reports. Also whose request you ignored and whose testimonial you declined, so that asking again does not undo your answer.",
+  "privacy.keeps.news":
+    "The last thing you told your friends about a project: the text, the repository, its site and when. A new one erases it.",
   "privacy.keeps.erased":
     "A scrap you delete loses its text; who wrote to whom, and when, stays. A report keeps a copy of the reported text only until a moderator decides. After that, what stays of a testimonial is a code that cannot be read, so the same text is not reported twice.",
   "privacy.keeps.invites":
@@ -55,6 +57,7 @@ export const en = {
   "privacy.who": "Who can see it",
   "privacy.who.everyone":
     "Everyone: your page, your friends list, the scraps, with their replies, the testimonials you accepted, and the average of the compliments you got. Scraps are not private messages.",
+  "privacy.who.friends": "Your friends: the news you tell them about a project.",
   "privacy.who.you":
     "Only you, on the site: testimonials waiting for your answer, which whoever wrote them also sees, requests, invites, the people you blocked and the compliments you gave. Whoever gets a compliment is not told who gave it, but can guess when they have few friends here. Moderators see reported scraps and testimonials.",
   "privacy.who.admin":
@@ -74,7 +77,7 @@ export const en = {
   "privacy.leave.traces":
     "What stays: if someone blocked you, your GitHub account number, so the block keeps working; and reports you made, without your name. Database backups can take up to 30 days to expire.",
   "privacy.contact": "The code is open, so you can check all of this. Questions:",
-  "privacy.updated": "Last changed on December 23, 2026.",
+  "privacy.updated": "Last changed on December 29, 2026.",
   "account.export": "Download my data",
   "account.export.what":
     "A file with your page, your scraps, your friendships and everything else Gitkut keeps about you.",
@@ -161,6 +164,36 @@ export const en = {
   "repos.empty": "No public repositories imported yet.",
   "repos.noDescription": "No description yet. Mystery repo energy.",
   "repos.fork": "Fork",
+  "repos.openSite": "Open site",
+  "repos.openSiteOf": (p: { name: string }) => `Open site: ${p.name}`,
+
+  "news.title": "News from friends",
+  "news.invite": "Launched something? Your friends will want to see it.",
+  "news.tell": "Tell friends",
+  "news.telling": "Telling...",
+  "news.repo": "Which project?",
+  "news.repo.choose": "Choose a repository",
+  "news.repo.loading": "Loading your repositories...",
+  "news.repo.none": "Your public repositories could not be found right now.",
+  "news.repo.site": (p: { url: string }) => `With a button to open ${p.url}`,
+  "news.repo.noSite":
+    "It has no site on GitHub, so the news will only link to the repository.",
+  "news.message": "What's new?",
+  "news.message.placeholder": "It's out! Come and see...",
+  "news.message.hint": "Only your friends see it. You can tell one a week.",
+  "news.scrap": "Leave a scrap",
+  "news.mine": "Only your friends see this.",
+  "news.next": (p: { date: string }) => `You can tell another from ${p.date}.`,
+  "news.deleteConfirm": "Delete this?",
+  "news.report.why": "What is wrong with this news?",
+  "news.report.hint":
+    "You stop seeing it, and we review it. Nobody is told you reported it.",
+  "news.reported": "Thank you. The news is hidden and will be reviewed.",
+  "news.error.signedOut": "Your session has ended. Sign in again.",
+  "news.error.tooSoon": "You already told your friends something this week.",
+  "news.error.github": "GitHub did not answer. Try again in a moment.",
+  "news.error.generic": "Your friends could not be told. Try again in a moment.",
+  "news.error.delete": "It could not be deleted. Try again in a moment.",
 
   "stats.title": "GitHub stats",
   "stats.eyebrow": "from public GitHub data",
@@ -407,6 +440,8 @@ export const en = {
     p.count === 1 ? "1 report" : `${p.count} reports`,
   "reports.where": (p: { name: string; slug: string }) =>
     `By ${p.name}, on gitkut.com/${p.slug}.`,
+  "reports.whereNews": (p: { name: string; slug: string }) =>
+    `By ${p.name} (gitkut.com/${p.slug}), in the news for friends.`,
   "reports.remove": "Remove",
   "reports.keep": "Keep it",
   "reports.deleted": "Already deleted from the page.",
@@ -781,6 +816,8 @@ export const ptBR: Translation = {
     "Da sua página: nome, bio, humor, links, repositórios em destaque, idioma e configurações.",
   "privacy.keeps.social":
     "O que você faz aqui: recados e a qual deles cada resposta se refere, amizades e pedidos, elogios, depoimentos, bloqueios e denúncias. Também de quem você ignorou o pedido e de quem recusou o depoimento, para que pedir de novo não desfaça a sua resposta.",
+  "privacy.keeps.news":
+    "A última novidade que você contou aos amigos: o texto, o repositório, o site dele e quando. Uma nova apaga a anterior.",
   "privacy.keeps.erased":
     "Um recado que você apaga perde o texto; fica quem escreveu para quem, e quando. Uma denúncia guarda uma cópia do texto denunciado só até um moderador decidir. Depois disso, o que fica de um depoimento é um código que não dá para ler, para o mesmo texto não ser denunciado duas vezes.",
   "privacy.keeps.invites":
@@ -790,6 +827,7 @@ export const ptBR: Translation = {
   "privacy.who": "Quem pode ver",
   "privacy.who.everyone":
     "Todo mundo: sua página, sua lista de amigos, os recados, com as respostas, os depoimentos que você aceitou e a média dos elogios que você recebeu. Recado não é mensagem privada.",
+  "privacy.who.friends": "Seus amigos: a novidade que você conta sobre um projeto.",
   "privacy.who.you":
     "Só você, no site: depoimentos esperando sua resposta, que quem escreveu também vê, pedidos, convites, as pessoas que você bloqueou e os elogios que você deu. Quem recebe um elogio não fica sabendo de quem veio, mas pode adivinhar quando tem poucos amigos aqui. Moderadores veem os recados e depoimentos denunciados.",
   "privacy.who.admin":
@@ -809,7 +847,7 @@ export const ptBR: Translation = {
   "privacy.leave.traces":
     "O que fica: se alguém bloqueou você, o número da sua conta do GitHub, para o bloqueio continuar valendo; e as denúncias que você fez, sem o seu nome. As cópias de segurança do banco podem levar até 30 dias para expirar.",
   "privacy.contact": "O código é aberto, então dá para conferir tudo isto. Dúvidas:",
-  "privacy.updated": "Última mudança em 23 de dezembro de 2026.",
+  "privacy.updated": "Última mudança em 29 de dezembro de 2026.",
   "account.export": "Baixar meus dados",
   "account.export.what":
     "Um arquivo com sua página, seus recados, suas amizades e tudo mais que o Gitkut guarda sobre você.",
@@ -896,6 +934,36 @@ export const ptBR: Translation = {
   "repos.empty": "Nenhum repositório público importado ainda.",
   "repos.noDescription": "Sem descrição ainda. Repositório misterioso.",
   "repos.fork": "Fork",
+  "repos.openSite": "Abrir o site",
+  "repos.openSiteOf": (p) => `Abrir o site: ${p.name}`,
+
+  "news.title": "Novidades dos amigos",
+  "news.invite": "Lançou alguma coisa? Seus amigos vão querer ver.",
+  "news.tell": "Contar para os amigos",
+  "news.telling": "Contando...",
+  "news.repo": "Qual projeto?",
+  "news.repo.choose": "Escolha um repositório",
+  "news.repo.loading": "Carregando seus repositórios...",
+  "news.repo.none": "Não deu para achar seus repositórios públicos agora.",
+  "news.repo.site": (p) => `Com um botão para abrir ${p.url}`,
+  "news.repo.noSite":
+    "Ele não tem site no GitHub, então a novidade só leva ao repositório.",
+  "news.message": "O que tem de novo?",
+  "news.message.placeholder": "Saiu do forno! Vem ver...",
+  "news.message.hint": "Só seus amigos veem. Dá para contar uma por semana.",
+  "news.scrap": "Deixar um recado",
+  "news.mine": "Só seus amigos veem isto.",
+  "news.next": (p) => `Você pode contar outra a partir de ${p.date}.`,
+  "news.deleteConfirm": "Apagar esta novidade?",
+  "news.report.why": "O que há de errado com esta novidade?",
+  "news.report.hint":
+    "Você deixa de ver, e nós vamos revisar. Ninguém fica sabendo que foi você.",
+  "news.reported": "Obrigado. A novidade foi escondida e vai ser revisada.",
+  "news.error.signedOut": "Sua sessão terminou. Entre de novo.",
+  "news.error.tooSoon": "Você já contou uma novidade para os amigos nesta semana.",
+  "news.error.github": "O GitHub não respondeu. Tente de novo daqui a pouco.",
+  "news.error.generic": "Não deu para contar aos amigos. Tente de novo daqui a pouco.",
+  "news.error.delete": "Não deu para apagar. Tente de novo daqui a pouco.",
 
   "stats.title": "Números do GitHub",
   "stats.eyebrow": "dados públicos do GitHub",
@@ -1138,6 +1206,8 @@ export const ptBR: Translation = {
   "reports.none": "Nada para revisar. Tudo tranquilo.",
   "reports.count": (p) => (p.count === 1 ? "1 denúncia" : `${p.count} denúncias`),
   "reports.where": (p) => `De ${p.name}, em gitkut.com/${p.slug}.`,
+  "reports.whereNews": (p) =>
+    `De ${p.name} (gitkut.com/${p.slug}), nas novidades para os amigos.`,
   "reports.remove": "Remover",
   "reports.keep": "Manter",
   "reports.deleted": "Já foi apagado da página.",

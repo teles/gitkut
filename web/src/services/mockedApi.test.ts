@@ -5,6 +5,7 @@ import {
   cancelInvite,
   declineTestimonial,
   deleteAccount,
+  deleteNews,
   deleteScrap,
   deleteTestimonial,
   getBlocked,
@@ -16,6 +17,7 @@ import {
   getInvites,
   getMe,
   getMyFriends,
+  getNews,
   getPublicProfile,
   getReadme,
   getSentRequests,
@@ -33,6 +35,7 @@ import {
   markScrapsSeen,
   postScrap,
   removeFriendship,
+  reportNews,
   reportScrap,
   reportTestimonial,
   requestFriendship,
@@ -43,6 +46,7 @@ import {
   setScrapOnReadme,
   setShowReadme,
   setWhoCanWrite,
+  tellNews,
   writeTestimonial,
 } from "./gitkutApi";
 
@@ -64,6 +68,7 @@ describe("the mocked API", () => {
     ["getFriendRequests", () => getFriendRequests({ apiUrl })],
     ["getSentRequests", () => getSentRequests({ apiUrl })],
     ["getFriendSuggestions", () => getFriendSuggestions({ apiUrl })],
+    ["getNews", () => getNews({ apiUrl })],
     ["getInvites", () => getInvites({ apiUrl })],
     ["invitePerson", () => invitePerson("ada", apiUrl)],
     ["getReadme", () => getReadme(slug, { apiUrl })],
@@ -91,6 +96,10 @@ describe("the mocked API", () => {
     await reportScrap("scrap-1", "spam", apiUrl);
     await setScrapOnReadme("scrap-1", true, apiUrl);
     await setScrapOnReadme("scrap-1", false, apiUrl);
+    await tellNews(1, "It is out!", apiUrl);
+    await reportNews("news-1", "spam", apiUrl);
+    await resolveReport({ kind: "news", id: "news-9" }, "keep", apiUrl);
+    await deleteNews(apiUrl);
     await cancelInvite("ada", apiUrl);
     await setBlocked("mona", true, apiUrl);
     await setBlocked("mona", false, apiUrl);

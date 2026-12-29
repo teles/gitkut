@@ -72,7 +72,17 @@ import {
   type GitHubTokenResponse,
   revokeGitHubToken,
 } from "./github.js";
-import { MAX_LINKS, pickLinks, readLinks } from "./links.js";
+import { MAX_LINKS, normalizeLink, pickLinks, readLinks } from "./links.js";
+import {
+  deleteNews,
+  listNews,
+  listReportedNews,
+  NEWS_MAX_LENGTH,
+  normalizeNewsMessage,
+  reportNews,
+  resolveNewsReports,
+  tellNews,
+} from "./news.js";
 import { loadCardImage, type Drawing } from "./cardCache.js";
 import type { FontMetrics } from "./fontMetrics.js";
 import { loadGitHubFollows } from "./githubFollows.js";
@@ -199,6 +209,8 @@ const PRIVATE_ROUTES = [
   "/api/scrapbook/*",
   "/api/friends",
   "/api/friends/*",
+  "/api/news",
+  "/api/news/*",
   "/api/invites",
   "/api/invites/*",
   "/api/profiles/:slug/friendship",
@@ -1301,15 +1313,16 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       return moderator;
     }
 
-    const [reports, testimonials] = await Promise.all([
+    const [reports, testimonials, news] = await Promise.all([
       listReportedScraps(database(c)),
       listReportedTestimonials(database(c)),
+      listReportedNews(database(c)),
     ]);
 
-    return c.json({ reports, testimonials });
+    return c.json({ reports, testimonials, news });
   });
 
-  app.post("/api/moderation/:kind{scraps|testimonials}/:id", async (c) => {
+  app.post("/api/moderation/:kind{scraps|testimonials|news}/:id", async (c) => {
     const moderator = await authenticateModerator(c);
 
     if (moderator instanceof Response) {
@@ -1325,8 +1338,13 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       );
     }
 
+    const kind = c.req.param("kind");
     const resolve =
-      c.req.param("kind") === "scraps" ? resolveReports : resolveTestimonialReports;
+      kind === "scraps"
+        ? resolveReports
+        : kind === "news"
+          ? resolveNewsReports
+          : resolveTestimonialReports;
     const resolved = await resolve(database(c), c.req.param("id"), action);
 
     if (!resolved) {
@@ -1857,6 +1875,127 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       followingNotOnGitkut: Math.max(0, user.following - followingOnGitkut),
       unavailable: follows.source === "unavailable",
     });
+  });
+
+  // What the user's friends told them about their projects, and what they told.
+  app.get("/api/news", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    return c.json(await listNews(database(c), user.userId));
+  });
+
+  app.post("/api/news", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const body = await readJsonBody(c);
+    const message = normalizeNewsMessage(body.message);
+
+    if (!message) {
+      return c.json(
+        {
+          error: `News need between 1 and ${NEWS_MAX_LENGTH} characters.`,
+          code: "invalid_message",
+        },
+        400,
+      );
+    }
+
+    const { repos, source } = await loadRepos(
+      c,
+      user.githubId,
+      GITHUB_DATA_FRESH_FOR_MS,
+    );
+    const repo = repos.find(({ id }) => id === body.repoId);
+
+    if (!repo) {
+      return source === "unavailable"
+        ? c.json(
+            {
+              error: "GitHub could not be reached to check the repository.",
+              code: "github_unavailable",
+            },
+            503,
+          )
+        : c.json(
+            {
+              error: "Only your own public repositories can be news.",
+              code: "invalid_repo",
+            },
+            400,
+          );
+    }
+
+    return (await tellNews(database(c), user.userId, repo, message))
+      ? c.json({ ok: true }, 201)
+      : c.json(
+          { error: "You can tell your friends one thing a week.", code: "too_soon" },
+          429,
+        );
+  });
+
+  app.delete("/api/news", async (c) => {
+    const user = await authenticate(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    await deleteNews(database(c), user.userId);
+
+    return c.json({ ok: true });
+  });
+
+  // Sends it to the moderators and stops showing it to whoever reported it.
+  app.post("/api/news/:id/report", async (c) => {
+    const reporter = await authenticate(c);
+
+    if (reporter instanceof Response) {
+      return reporter;
+    }
+
+    const { reason } = await readJsonBody(c);
+
+    if (!isReportReason(reason)) {
+      return c.json(
+        { error: 'reason must be "spam", "abuse" or "other".', code: "invalid_reason" },
+        400,
+      );
+    }
+
+    const outcome = await reportNews(database(c), {
+      id: c.req.param("id"),
+      reporterId: reporter.userId,
+      reason,
+    });
+
+    switch (outcome) {
+      case "not_found":
+        return c.json({ error: "News was not found." }, 404);
+      case "own":
+        return c.json({ error: "You can delete your own instead.", code: "own" }, 400);
+      case "rate_limited":
+        c.header("Retry-After", "3600");
+
+        return c.json(
+          {
+            error: "You have sent many reports today. Try again later.",
+            code: "rate_limited",
+          },
+          429,
+        );
+      case "reported":
+        logSecurityEvent("news_reported", { reason });
+
+        return c.json({ ok: true }, 201);
+    }
   });
 
   app.get("/api/invites", async (c) => {
@@ -2429,6 +2568,7 @@ function serializeRepo(repo: GitHubRepo) {
     name: repo.name,
     fullName: repo.full_name,
     url: repo.html_url,
+    siteUrl: normalizeLink(repo.homepage),
     description: repo.description,
     language: repo.language,
     stars: repo.stargazers_count,

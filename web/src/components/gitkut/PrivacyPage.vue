@@ -26,6 +26,7 @@ const sections = [
       "privacy.keeps.github",
       "privacy.keeps.page",
       "privacy.keeps.social",
+      "privacy.keeps.news",
       "privacy.keeps.erased",
       "privacy.keeps.invites",
       "privacy.keeps.session",
@@ -33,7 +34,12 @@ const sections = [
   },
   {
     title: "privacy.who",
-    items: ["privacy.who.everyone", "privacy.who.you", "privacy.who.admin"],
+    items: [
+      "privacy.who.everyone",
+      "privacy.who.friends",
+      "privacy.who.you",
+      "privacy.who.admin",
+    ],
   },
   {
     title: "privacy.others",

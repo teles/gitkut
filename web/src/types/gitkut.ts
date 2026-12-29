@@ -46,6 +46,8 @@ export type GitkutRepo = {
   name: string;
   fullName: string;
   url: string;
+  /** The site of the project. Missing from an API one release behind. */
+  siteUrl?: string | null;
   description: string | null;
   language: string | null;
   stars: number;
@@ -287,9 +289,9 @@ export type GitkutBlockedPerson = {
 
 export type ReportReason = "spam" | "abuse" | "other";
 
-/** A reported scrap or testimonial waiting for a moderator. */
+/** A reported scrap, testimonial or news waiting for a moderator. */
 export type GitkutReport = {
-  kind: "scrap" | "testimonial";
+  kind: "scrap" | "testimonial" | "news";
   id: string;
   message: string;
   reasons: ReportReason[];
@@ -311,6 +313,32 @@ export type ScrapActions = {
   report?: (scrap: GitkutScrap, reason: ReportReason) => Promise<string>;
   /** Shows a scrap on the owner's README card, or takes it off. */
   readme?: (scrap: GitkutScrap, shown: boolean) => Promise<string>;
+};
+
+/** What someone told their friends about one of their projects. */
+export type GitkutNewsItem = {
+  id: string;
+  person: GitkutFriend;
+  message: string;
+  createdAt: string;
+  repo: { name: string; url: string; siteUrl: string | null };
+};
+
+export type GitkutNews = {
+  /** What friends told, newest first. */
+  news: GitkutNewsItem[];
+  /** What the reader told. */
+  mine: GitkutNewsItem | null;
+  /** When the reader may tell something else, or null for now. */
+  nextAt: string | null;
+};
+
+/** Like the scrap actions, all but `loadRepos` resolve to an error, or to "". */
+export type FriendNewsActions = {
+  loadRepos?: () => Promise<GitkutRepo[]>;
+  tell?: (repoId: number, message: string) => Promise<string>;
+  remove?: () => Promise<string>;
+  report?: (news: GitkutNewsItem, reason: ReportReason) => Promise<string>;
 };
 
 /** What a friend wrote about someone. */
