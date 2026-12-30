@@ -61,7 +61,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Release
-        uses: zero-release/zero-release@4c1d320ce761cc95254cb796558bb9675039edc9 # v1.3.0
+        uses: zero-release/zero-release@eb538498f8d12a473ceadd49aa3ea47be4ca63dc # v1.3.1
         id: release
         with:
           branches: main
