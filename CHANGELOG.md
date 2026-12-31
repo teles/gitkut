@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.26.0
+
+Released on 2026-12-31.
+
+### Features
+
+- **web**: bad, bad server, no donut for you ([7584db6](https://github.com/teles/gitkut/commit/7584db635a1d3c2fbd0febdda8339cc8d6b248e1))
+
+[Compare changes](https://github.com/teles/gitkut/compare/v0.25.0...v0.26.0)
+
 ## v0.25.0
 
 Released on 2026-12-29.
