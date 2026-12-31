@@ -762,6 +762,13 @@ Passing by? **Leave me a scrap!**
   "profilePage.error.body":
     "Gitkut had trouble reaching its API. Try again in a moment.",
   "profilePage.reservedTitle": "Reserved route",
+
+  "errorPage.broken": "Something broke on our side, not yours.",
+  "errorPage.broken.body": "Give it a moment and try again.",
+  "errorPage.missing": "No donuts here.",
+  "errorPage.missing.body":
+    "This page does not exist, or someone ate it before you got here.",
+  "errorPage.home": "Go to the home page",
 };
 
 export type Messages = typeof en;
@@ -1525,6 +1532,13 @@ Passou por aqui? **Deixa um recado!**
   "profilePage.error.body":
     "O Gitkut teve um problema para falar com a própria API. Tente de novo daqui a pouco.",
   "profilePage.reservedTitle": "Endereço reservado",
+
+  "errorPage.broken": "Algo quebrou do nosso lado, não do seu.",
+  "errorPage.broken.body": "Espere um pouquinho e tente de novo.",
+  "errorPage.missing": "Nenhum donut por aqui.",
+  "errorPage.missing.body":
+    "Esta página não existe, ou alguém comeu antes de você chegar.",
+  "errorPage.home": "Ir para o início",
 };
 
 export const messages = {

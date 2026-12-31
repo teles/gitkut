@@ -78,6 +78,7 @@ useSeoMeta({
     v-else
     :me="me"
     :alert="status === 'error'"
+    :missing="status !== 'error'"
     :eyebrow="t('profilePage.eyebrow')"
     :title="status === 'error' ? t('profilePage.error') : t('profilePage.notFound')"
     :body="status === 'error' ? t('profilePage.error.body') : t('invitePage.notFound')"

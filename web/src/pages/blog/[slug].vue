@@ -88,6 +88,7 @@ useSeoMeta({
     v-else
     :me="me"
     :alert="!missing"
+    :missing="missing"
     eyebrow="Blog"
     :title="missing ? t('blog.missing') : t('blog.error')"
     :body="missing ? t('blog.missing.body') : ''"

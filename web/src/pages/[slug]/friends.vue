@@ -57,6 +57,7 @@ useHead(() => {
     v-else
     :me="me"
     :alert="status === 'error'"
+    :missing="status !== 'error'"
     :eyebrow="t('profilePage.eyebrow')"
     :title="status === 'error' ? t('profilePage.error') : t('profilePage.notFound')"
     :body="
@@ -69,7 +70,7 @@ useHead(() => {
     @login="signIn"
     @logout="signOut"
   >
-    <RetroButton v-if="!me" @click="signIn">
+    <RetroButton v-if="!me && status !== 'error'" @click="signIn">
       <LogIn class="h-4 w-4" />
       {{ t("nav.signInWithGitHub") }}
     </RetroButton>

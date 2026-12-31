@@ -160,6 +160,12 @@ signed in links to the latest post. A link with `?lang=` opens in that language.
   such as blocking you, and the text of what other people wrote and you reported.
 - **Delete your account:** asks for your username to confirm.
 
+## When something goes wrong
+
+- **Something broke on our side:** a guilty server next to a donut, and Orkut's "Bad, bad server. No donut for
+  you.", in English in both languages. Under it, what did not load and a button to try again.
+- **Nothing at that address:** the same server, lost before an empty plate.
+
 ## Icons
 
 Social moments (scraps, friends, mood) use Silk icons, in `web/public/icons/silk`, with the license next

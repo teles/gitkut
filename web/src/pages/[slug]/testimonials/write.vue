@@ -122,6 +122,7 @@ useHead(() => ({
     v-else
     :me="me"
     :alert="status === 'error' || status === 'ok'"
+    :missing="status !== 'error' && status !== 'ok'"
     :eyebrow="t('profilePage.eyebrow')"
     :title="
       status === 'error' || status === 'ok'
