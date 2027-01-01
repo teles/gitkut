@@ -16,6 +16,12 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # vue-tsc cannot run on TypeScript 7 yet: it loads `typescript/lib/tsc`,
+      # which is gone there. Remove this once a vue-tsc that can is in use.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
