@@ -58,6 +58,7 @@ describe("loadCardImage", () => {
       },
     );
 
-    expect([...new Uint8Array(drawn)]).toEqual([1, 2, 3]);
+    expect([...new Uint8Array(drawn.image)]).toEqual([1, 2, 3]);
+    expect(drawn.complete).toBe(false);
   });
 });

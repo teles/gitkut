@@ -157,42 +157,67 @@ export async function requestFriendship(
   requesterId: string,
   otherId: string,
   now: Date = new Date(),
-): Promise<{ relation: Relation; since: string | null; requested: boolean }> {
+): Promise<{
+  relation: Relation;
+  since: string | null;
+  requested: boolean;
+  limited?: boolean;
+}> {
   const row = await findFriendship(db, requesterId, otherId);
   const [low, high] = orderedPair(requesterId, otherId);
   const at = now.toISOString();
 
   if (!row) {
-    await db.batch([
+    const dayAgo = new Date(now.getTime() - DAY).toISOString();
+    const results = await db.batch([
       // Someone the other person ignored before cannot undo that by cancelling
       // and asking again: the new request is ignored from the start, and looks
-      // sent all the same.
+      // sent all the same. The daily limit is checked in the write itself, so
+      // requests that race cannot both slip under a count read a moment before.
       db
         .prepare(
           `
           INSERT INTO friendships (user_low, user_high, requester_user_id, status, created_at)
-          VALUES (
+          SELECT
             ?1, ?2, ?3,
             CASE WHEN EXISTS (
               SELECT 1 FROM refusals
               WHERE kind = 'friend_request' AND user_id = ?5 AND refused_user_id = ?3
             ) THEN 'ignored' ELSE 'pending' END,
             ?4
-          )
+          WHERE (
+            SELECT COUNT(*) FROM friend_request_log
+            WHERE user_id = ?3 AND created_at > ?6
+          ) < ?7
           ON CONFLICT (user_low, user_high) DO NOTHING
         `,
         )
-        .bind(low, high, requesterId, at, otherId),
+        .bind(low, high, requesterId, at, otherId, dayAgo, FRIEND_REQUESTS_PER_DAY),
       changeOfMind(db, requesterId, otherId),
       db
-        .prepare("INSERT INTO friend_request_log (user_id, created_at) VALUES (?1, ?2)")
-        .bind(requesterId, at),
+        .prepare(
+          `
+          INSERT INTO friend_request_log (user_id, created_at)
+          SELECT ?1, ?2
+          WHERE (
+            SELECT COUNT(*) FROM friend_request_log
+            WHERE user_id = ?1 AND created_at > ?3
+          ) < ?4
+        `,
+        )
+        .bind(requesterId, at, dayAgo, FRIEND_REQUESTS_PER_DAY),
       db
         .prepare(
           "DELETE FROM friend_request_log WHERE user_id = ?1 AND created_at < ?2",
         )
-        .bind(requesterId, new Date(now.getTime() - DAY).toISOString()),
+        .bind(requesterId, dayAgo),
     ]);
+
+    if ((results[2]?.meta.changes ?? 0) === 0) {
+      // The limit was reached by a request that raced this one; nothing was
+      // written. The route turns this into a 429.
+      return { relation: "none", since: null, requested: false, limited: true };
+    }
 
     return { relation: "sent", since: null, requested: true };
   }

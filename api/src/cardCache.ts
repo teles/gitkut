@@ -5,7 +5,7 @@ import type { RepoCacheStore } from "./publicRepos.js";
 const KEEP_FOR_SECONDS = 24 * 60 * 60;
 // A drawing that went without a photo GitHub did not hand over in time is kept
 // just long enough not to be drawn again by every request, then tried again.
-const KEEP_INCOMPLETE_FOR_SECONDS = 5 * 60;
+export const KEEP_INCOMPLETE_FOR_SECONDS = 5 * 60;
 // Change it when the drawing changes, so old images stop being served.
 const DESIGN_VERSION = "v1";
 
@@ -26,14 +26,19 @@ export async function loadCardImage<Card>(
     cache: RepoCacheStore | null;
     cacheOrigin: string;
   },
-): Promise<ArrayBuffer> {
+): Promise<{ image: ArrayBuffer; complete: boolean }> {
   const key = `${options.cacheOrigin}/__cache/cards/${options.design ?? DESIGN_VERSION}/${await hash(
     JSON.stringify(card),
   )}`;
   const cached = await options.cache?.match(key).catch(() => undefined);
 
   if (cached) {
-    return cached.arrayBuffer();
+    // Whether the photo made it in is kept on the cached response, so a copy
+    // served later is given the same short or long life as when it was drawn.
+    return {
+      image: await cached.arrayBuffer(),
+      complete: cached.headers.get("x-gitkut-complete") !== "0",
+    };
   }
 
   const drawing = await options.render(card);
@@ -50,6 +55,7 @@ export async function loadCardImage<Card>(
           "Cache-Control": `public, max-age=${
             complete ? KEEP_FOR_SECONDS : KEEP_INCOMPLETE_FOR_SECONDS
           }`,
+          "x-gitkut-complete": complete ? "1" : "0",
         },
       }),
     )
@@ -57,7 +63,7 @@ export async function loadCardImage<Card>(
       console.error("Failed to cache a card image.", cause);
     });
 
-  return image;
+  return { image, complete };
 }
 
 async function hash(value: string): Promise<string> {
