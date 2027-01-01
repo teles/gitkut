@@ -85,7 +85,11 @@ import {
   resolveNewsReports,
   tellNews,
 } from "./news.js";
-import { loadCardImage, type Drawing } from "./cardCache.js";
+import {
+  loadCardImage,
+  KEEP_INCOMPLETE_FOR_SECONDS,
+  type Drawing,
+} from "./cardCache.js";
 import type { FontMetrics } from "./fontMetrics.js";
 import { loadGitHubFollows } from "./githubFollows.js";
 import {
@@ -896,9 +900,13 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
         cacheOrigin: new URL(c.req.url).origin,
       });
 
-      return c.body(image, 200, {
+      return c.body(image.image, 200, {
         "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=3600",
+        // A drawing that went without its photo is kept briefly, so a later
+        // request can show it once GitHub hands the photo over.
+        "Cache-Control": `public, max-age=${
+          image.complete ? 3600 : KEEP_INCOMPLETE_FOR_SECONDS
+        }`,
       });
     },
   );
@@ -957,7 +965,13 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       design: "badge-v1",
     });
 
-    return c.body(image, 200, BADGE_HEADERS);
+    return c.body(image.image, 200, {
+      ...BADGE_HEADERS,
+      // Without the photo, the badge is kept briefly and tried again soon.
+      "Cache-Control": `public, max-age=${
+        image.complete ? 3600 : KEEP_INCOMPLETE_FOR_SECONDS
+      }`,
+    });
   });
 
   // The scraps the owner chose to show. GitHub is asked to check again sooner
@@ -1004,7 +1018,7 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       design: "scraps-v1",
     });
 
-    return c.body(image, 200, {
+    return c.body(image.image, 200, {
       ...BADGE_HEADERS,
       "Cache-Control": "public, max-age=600",
     });
@@ -1123,6 +1137,21 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       message,
       replyTo: typeof body.replyTo === "string" ? body.replyTo : null,
     });
+
+    if (!scrap) {
+      // A racing write pushed the author past the limit between the check above
+      // and the insert; answer just as that check would have.
+      const retry = await scrapCooldownSeconds(database(c), author.userId);
+      c.header("Retry-After", String(Math.max(retry, 1)));
+
+      return c.json(
+        {
+          error: "You are writing scraps too fast. Try again in a moment.",
+          code: "rate_limited",
+        },
+        429,
+      );
+    }
 
     return c.json({ scrap }, 201);
   });
@@ -1548,11 +1577,26 @@ export function createApp(config: GitkutConfig, dependencies: AppDependencies = 
       }
     }
 
-    const { relation, since, requested } = await requestFriendship(
+    const { relation, since, requested, limited } = await requestFriendship(
       database(c),
       viewer.userId,
       owner.userId,
     );
+
+    if (limited) {
+      // A racing request used up the daily allowance between the check above
+      // and the insert; answer just as that check would have.
+      const cooldown = await friendRequestCooldownSeconds(database(c), viewer.userId);
+      c.header("Retry-After", String(Math.max(cooldown, 1)));
+
+      return c.json(
+        {
+          error: "You have sent many friend requests today. Try again later.",
+          code: "rate_limited",
+        },
+        429,
+      );
+    }
 
     return c.json({ relation, since }, requested ? 201 : 200);
   });

@@ -12,8 +12,10 @@ import { createApp } from "./app";
 import { configFromRecord, type WorkerBindings } from "./config";
 import { getGitkutUserId, syncGitHubUserWithD1 } from "./database";
 import type { ProfileCard } from "./cardLayout";
+import { FRIEND_REQUESTS_PER_DAY } from "./friendships";
 import type { GitHubUser } from "./github";
 import type { RepoCacheStore } from "./publicRepos";
+import { SCRAP_LIMITS } from "./scraps";
 import { createSession, hashSessionId } from "./sessions";
 import { createTestDatabase, type TestDatabase } from "./testing/d1";
 
@@ -199,11 +201,22 @@ function stubGitHub(
     repos?: GitHubReply;
     following?: (url: URL) => Response;
     followers?: (url: URL) => Response;
+    avatar?: GitHubReply;
   } = {},
 ) {
   const fetchMock = vi.fn(async (url: string, _init?: FetchInit) => {
     if (url === "https://github.com/login/oauth/access_token") {
       return (replies.token ?? (() => Response.json({ access_token: GITHUB_TOKEN })))();
+    }
+
+    if (url.startsWith("https://avatars.githubusercontent.com/")) {
+      return (
+        replies.avatar ??
+        (() =>
+          new Response(new Uint8Array([137, 80, 78, 71]), {
+            headers: { "content-type": "image/png" },
+          }))
+      )();
     }
 
     if (url.startsWith("https://api.github.com/applications/")) {
@@ -1772,6 +1785,18 @@ describe("scrapbook", () => {
       expect((await postScrap({ message: "after the wait" })).status).toBe(201);
     });
 
+    it("does not let scraps racing each other slip past the minute limit", async () => {
+      const attempts = await Promise.all(
+        Array.from({ length: SCRAP_LIMITS.perMinute + 5 }, (_, index) =>
+          postScrap({ message: `race ${index}` }),
+        ),
+      );
+      const written = attempts.filter((response) => response.status === 201);
+
+      expect(written).toHaveLength(SCRAP_LIMITS.perMinute);
+      expect(await scrapRows()).toBe(SCRAP_LIMITS.perMinute);
+    });
+
     it("keeps counting scraps that were deleted", async () => {
       for (let index = 0; index < 5; index += 1) {
         const scrap = await writeScrap(`scrap ${index}`);
@@ -1804,7 +1829,12 @@ describe("scrapbook", () => {
       const blocked = await postScrap();
 
       expect(blocked.status).toBe(429);
-      expect(blocked.headers.get("retry-after")).toBe("3600");
+      // The author waits until the oldest of the day's scraps leaves the 24h
+      // window and frees a slot, not a flat hour that would only earn a 429.
+      const oldest = NOW - 2 * 60 * MINUTE - 99 * 1000;
+      expect(blocked.headers.get("retry-after")).toBe(
+        String(Math.ceil((oldest + DAY - NOW) / 1000)),
+      );
 
       vi.setSystemTime(NOW + DAY);
 
@@ -2257,6 +2287,18 @@ describe("friendships", () => {
       expect(response.headers.get("retry-after")).toBe("3600");
       expect(await response.json()).toMatchObject({ code: "rate_limited" });
       expect(await rowCount("friendships")).toBe(0);
+    });
+
+    it("does not let requests racing each other slip past the daily limit", async () => {
+      await fillLog(octocat, FRIEND_REQUESTS_PER_DAY - 1, 23 * 60 * MINUTE);
+
+      const attempts = await Promise.all(
+        Array.from({ length: 5 }, () => ask(octo, "teles")),
+      );
+      const sent = attempts.filter((response) => response.status === 201);
+
+      expect(sent).toHaveLength(1);
+      expect(await rowCount("friend_request_log")).toBe(FRIEND_REQUESTS_PER_DAY);
     });
 
     it("forgets requests older than a day", async () => {
@@ -3070,6 +3112,54 @@ describe("the image of a shared profile", () => {
         avatarUrl: githubUser.avatar_url,
       },
     ]);
+  });
+
+  it("asks for a short cache when the photo did not make it in time", async () => {
+    const env = createEnv();
+    const app = createApp(configFromRecord(env), {
+      repoCache: null,
+      renderCard: async () => ({
+        image: new TextEncoder().encode("no photo"),
+        complete: false,
+      }),
+      fontMetrics: () => ({
+        has: () => true,
+        width: (text, size) => text.length * size * 0.5,
+      }),
+    });
+
+    const response = await app.request(
+      "https://api.gitkut.com/api/profiles/teles/card.png",
+      { headers: { Origin: "https://gitkut.com" } },
+      env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
+  });
+
+  it("gives the card badge a short cache when the photo is missing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const env = createEnv();
+    const app = createApp(configFromRecord(env), {
+      repoCache: null,
+      fontMetrics: () => ({
+        has: () => true,
+        width: (text, size) => text.length * size * 0.5,
+      }),
+    });
+
+    const response = await app.request(
+      "https://api.gitkut.com/api/profiles/teles/badge-card.svg",
+      {},
+      env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=300");
   });
 
   it("is drawn once, whatever the address says, until the profile changes", async () => {

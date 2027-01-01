@@ -234,22 +234,34 @@ export async function scrapCooldownSeconds(
       `
       SELECT
         COUNT(*) AS last_day,
-        COALESCE(SUM(created_at > ?2), 0) AS last_minute
+        COALESCE(SUM(created_at > ?2), 0) AS last_minute,
+        MIN(created_at) AS oldest_day
       FROM scraps
       WHERE author_user_id = ?1
         AND created_at > ?3
     `,
     )
     .bind(authorUserId, minuteAgo, dayAgo)
-    .first<{ last_day: number; last_minute: number }>();
+    .first<{ last_day: number; last_minute: number; oldest_day: string | null }>();
 
-  if ((row?.last_day ?? 0) >= SCRAP_LIMITS.perDay) {
-    return 60 * 60;
+  if ((row?.last_day ?? 0) >= SCRAP_LIMITS.perDay && row?.oldest_day) {
+    // Wait until the oldest of the day's scraps leaves the window and frees a
+    // slot: telling the author to come back in an hour would only earn another
+    // 429.
+    const freesAt = Date.parse(row.oldest_day) + DAY;
+
+    return Math.max(1, Math.ceil((freesAt - now.getTime()) / 1000));
   }
 
   return (row?.last_minute ?? 0) >= SCRAP_LIMITS.perMinute ? 60 : 0;
 }
 
+/**
+ * Writes a scrap, as long as the author is within their limits. The counts are
+ * checked inside the insert itself, so two scraps racing cannot both slip under
+ * a count read a moment before. Returns null when the write was over the limit,
+ * which the caller turns into a 429.
+ */
 export async function createScrap(
   db: D1Database,
   input: {
@@ -263,10 +275,12 @@ export async function createScrap(
     replyTo?: string | null;
   },
   now: Date = new Date(),
-): Promise<ScrapRecord> {
+): Promise<ScrapRecord | null> {
   const id = crypto.randomUUID();
+  const minuteAgo = new Date(now.getTime() - MINUTE).toISOString();
+  const dayAgo = new Date(now.getTime() - DAY).toISOString();
 
-  await db
+  const result = await db
     .prepare(
       `
       INSERT INTO scraps (
@@ -280,13 +294,20 @@ export async function createScrap(
         created_at,
         reply_to_scrap_id
       )
-      VALUES (
+      SELECT
         ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
         (
           SELECT id FROM scraps
           WHERE id = ?9 AND author_user_id = ?2 AND deleted_at IS NULL
         )
-      )
+      WHERE (
+          SELECT COUNT(*) FROM scraps
+          WHERE author_user_id = ?3 AND created_at > ?10
+        ) < ?12
+        AND (
+          SELECT COUNT(*) FROM scraps
+          WHERE author_user_id = ?3 AND created_at > ?11
+        ) < ?13
     `,
     )
     .bind(
@@ -299,8 +320,16 @@ export async function createScrap(
       input.message,
       now.toISOString(),
       input.replyTo ?? null,
+      dayAgo,
+      minuteAgo,
+      SCRAP_LIMITS.perDay,
+      SCRAP_LIMITS.perMinute,
     )
     .run();
+
+  if ((result.meta.changes ?? 0) === 0) {
+    return null;
+  }
 
   const row = await db
     .prepare(`SELECT ${SCRAP_COLUMNS} FROM scraps ${SCRAP_JOINS} WHERE scraps.id = ?1`)
